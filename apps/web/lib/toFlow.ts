@@ -76,6 +76,11 @@ export interface ArchNodeData extends Record<string, unknown> {
   shape?: Exclude<Shape, "box">;
   /** Components nested in it, shown when it's opened; components only. */
   childCount: number;
+  /**
+   * The file its inside is kept in (`use`, `import`: spec §2.2), as written;
+   * components only.
+   */
+  file?: string;
   payloadCount: number;
   /** Its type's color. */
   accent?: string;
@@ -142,6 +147,12 @@ export interface ArchEdgeData extends Record<string, unknown> {
   endSelected?: boolean;
   /** Set by the canvas while it's picked out in the inspector's list: drawn like a selected one. */
   highlighted?: boolean;
+  /**
+   * Set by the canvas while a playback step travels on it: it fills with
+   * colour from the sender's end (the target when `reverse`); a new token
+   * refills it.
+   */
+  travel?: { token: string; reverse: boolean };
 }
 
 export type ArchEdge = Edge<ArchEdgeData>;
@@ -269,6 +280,7 @@ export function toFlow(
             ...(shape !== "box" ? { shape } : {}),
             ...(isIcon(item.icon) ? { icon: item.icon } : {}),
             childCount: item.children.length,
+            ...(item.use !== undefined ? { file: item.use } : {}),
             payloadCount: item.payloads.length,
             minSize: [...MIN_LEAF_SIZE],
             ...style(item, path),
