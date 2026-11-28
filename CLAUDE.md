@@ -77,7 +77,14 @@ Router + React Flow + Convex).
   `middleware.ts` rewrites `/` to `/welcome` for signed-out visitors; signed-in
   users get the dashboard at `/`. The sandbox is the real `ArchCanvas` in
   `embedded` mode on a local `useArchDoc` (no Convex), lazy-loaded so React
-  Flow stays out of the first paint. Absolute URLs come from `lib/site.ts`
+  Flow stays out of the first paint. Its tabs (`SandboxTabs`) open the
+  sample's views in the canvas's place (`SandboxView`: the editor's diagrams
+  shrunk to fit); sequences and flows play on its canvas through
+  `lib/playback.ts`, shared with the editor, and the code pane lights the
+  open view's block and what's selected or playing (`lib/sourceLines.ts`).
+  The sample (`lib/landingSample.ts`) keeps one view of each kind, plays
+  along its connections and fits a desktop sandbox
+  (`test/landingSample.test.ts`). Absolute URLs come from `lib/site.ts`
   (`NEXT_PUBLIC_SITE_URL`, default `https://tryarcher.dev`).
 - Docs: `/language` (the spec) and `/language/examples` (worked examples from
   `packages/mcp/src/examples.ts`, which agents also read through the MCP
