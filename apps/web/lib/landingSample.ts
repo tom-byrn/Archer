@@ -1,4 +1,10 @@
-/** The document the landing-page sandbox starts from: small enough to read at a glance. */
+/**
+ * The document the landing-page sandbox starts from: small enough to read at
+ * a glance, with one view of each kind (spec §6) over the same components,
+ * each sized to fit the sandbox without scrolling on a desktop. Every call in
+ * the sequence and every lane change in the flow travels along a connection
+ * (in its direction), so both light their path when played on the canvas.
+ */
 const BODY = `arch "Acme" v0.2
 
 component web "Web app" @vercel.nextjs {
@@ -19,6 +25,57 @@ web -> api @http
 web -> auth @http : "sign in"
 api -> db @sql
 api -> billing @http : "checkout"
+
+sequence checkout "Check out" {
+  web -> api : "POST /checkout"
+  api -> billing : "create payment"
+  alt "paid" {
+    billing --> api : "succeeded"
+    api -> db : "INSERT order"
+    api --> web : "receipt"
+  } else "declined" {
+    billing --> api : "declined"
+    api --> web : "try another card"
+  }
+}
+
+flow plan "Choose a plan" {
+  start begin "Sign up" in web
+  decision paid "Paid plan?" in api
+  step subscribe "Subscribe" in billing
+  step free "Save free plan" in db
+  end subscribed in billing
+  end saved in db
+  begin -> paid
+  paid -> subscribe : "yes"
+  paid -> free : "no"
+  subscribe -> subscribed
+  free -> saved
+}
+
+states payment "Payment" of billing {
+  state pending "Pending" initial
+  state processing "Processing"
+  state succeeded "Succeeded" final
+  state failed "Failed"
+  pending -> processing : "confirm"
+  processing -> succeeded : "paid"
+  processing -> failed : "declined"
+  failed -> processing : "retry"
+}
+
+entities schema "Orders" on db {
+  entity user "User" {
+    id uuid pk
+    email text unique
+  }
+  entity order "Order" {
+    id uuid pk
+    user_id uuid -> user.id
+    total int
+    paid_at timestamp optional
+  }
+}
 `;
 
 // API and Postgres sit on the Backend plane, so their `at` is relative to it.

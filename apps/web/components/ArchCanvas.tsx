@@ -160,6 +160,12 @@ export interface ArchCanvasProps {
    * wheel scrolls the page instead of zooming, no controls, no deleting.
    */
   embedded?: boolean;
+  /**
+   * Room (px) to keep clear under the diagram for a bar laid over the
+   * canvas's bottom edge (the sandbox's playback). When it changes the
+   * diagram is fitted again, into what's left.
+   */
+  fitBottom?: number;
 }
 
 type Hover = { kind: "node"; id: string } | { kind: "edge"; id: string } | null;
@@ -226,6 +232,7 @@ function CanvasInner({
   apiRef,
   readOnly = false,
   embedded = false,
+  fitBottom = 0,
 }: ArchCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<ArchNode>(derivedNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<ArchEdge>(derivedEdges);
@@ -352,6 +359,25 @@ function CanvasInner({
     }, 60);
     return () => clearTimeout(t);
   }, [reveal, initialized, getNodes, fitView, onRevealed]);
+
+  // A bar over the bottom edge came or went: fit the diagram into the rest.
+  // Starts from 0, so a canvas mounted under a bar moves up out of its way
+  // once its first fit is done (hence the wait, as for a reveal).
+  const fittedBottom = useRef(0);
+  useEffect(() => {
+    if (!initialized || fittedBottom.current === fitBottom) return;
+    const t = setTimeout(() => {
+      fittedBottom.current = fitBottom;
+      const h = wrapper.current?.clientHeight ?? 0;
+      // A padding of 0.2 is a twelfth of each side; the bar's room replaces that at the bottom.
+      void fitView({
+        padding: { x: 0.2, top: 0.2, bottom: `${Math.max(Math.round(h / 12), fitBottom + 12)}px` },
+        maxZoom: 1,
+        duration: 300,
+      });
+    }, 60);
+    return () => clearTimeout(t);
+  }, [fitBottom, initialized, fitView]);
 
   // Hover highlighting: the hovered node/edge and what it connects stay lit
   // (lit edges show their label chips); everything else fades.

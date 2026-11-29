@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 import { VIEW_LABELS, sequenceUses, viewsWith, type ArchDoc, type ConnectionNode } from "@archer/lang";
-import { VIEW_ICONS, viewSize } from "./ViewSwitcher";
+import { VIEW_ICONS, viewSize } from "./viewKinds";
 import { Chip, Icon, IconButton, Section } from "./ui";
 
 /** How the inspector reaches the document's sequences; absent outside the editor. */

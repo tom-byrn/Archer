@@ -48,7 +48,6 @@ import {
   messageConnection,
   pathToString,
   sequenceMessages,
-  sequenceParticipants,
   stepsFromConnections,
   addView,
   allViews,
@@ -93,7 +92,6 @@ import {
   ArchCanvas,
   type CanvasApi,
   type CanvasCallbacks,
-  type CanvasPlayback,
   type ContextTarget,
 } from "./ArchCanvas";
 import { CodePane } from "./CodePane";
@@ -118,8 +116,17 @@ import { SequenceNavContext, type SequenceNav } from "./InSequences";
 import { SequenceInspector } from "./SequenceInspector";
 import { SequenceView } from "./SequenceView";
 import { FlowPlaybackBar, PlaybackBar } from "./PlaybackBar";
-import { NewViewDialog, VIEW_ICONS, ViewSwitcher, type EditorView, type NewViewRequest } from "./ViewSwitcher";
+import { NewViewDialog, ViewSwitcher, type EditorView, type NewViewRequest } from "./ViewSwitcher";
+import { VIEW_ICONS } from "./viewKinds";
 import { ViewCanvas } from "./ViewCanvas";
+import {
+  flowStart,
+  playbackMotion,
+  playbackSpotlight,
+  type FlowPlayback,
+  type PlaybackStep,
+  type SequencePlayback,
+} from "@/lib/playback";
 import { ViewInspector } from "./ViewInspector";
 import {
   Button,
@@ -418,9 +425,9 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   /** The selected step of the open sequence (its address key). */
   const [stepSel, setStepSel] = useState<string | null>(null);
   /** A sequence playing on the architecture: which, and the index of the message it's on. */
-  const [playback, setPlayback] = useState<{ id: string; step: number; playing: boolean } | null>(null);
+  const [playback, setPlayback] = useState<SequencePlayback | null>(null);
   /** A flow playing on the architecture: the nodes stepped through so far. */
-  const [flowPlay, setFlowPlay] = useState<{ id: string; path: string[]; playing: boolean } | null>(null);
+  const [flowPlay, setFlowPlay] = useState<FlowPlayback | null>(null);
   /** "New view…" is open, starting on this kind. */
   const [newView, setNewView] = useState<ViewKind | null>(null);
   const [codeOpen, setCodeOpen] = useState(false);
@@ -504,57 +511,19 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   const playing = playback ? derived.doc.sequences.find((q) => q.id === playback.id) : undefined;
   const playMessage = playing && playback ? sequenceMessages(playing)[playback.step] : undefined;
   const playingFlow = flowPlay ? derived.doc.flows.find((f) => f.id === flowPlay.id) : undefined;
-  /** A flow's current node and the one before it: their lanes are what's lit. */
-  const flowLanes = useMemo(() => {
-    if (!playingFlow || !flowPlay) return null;
-    const laneOf = (id: string | undefined) => playingFlow.nodes.find((n) => n.id === id)?.lane;
-    return { now: laneOf(flowPlay.path[flowPlay.path.length - 1]), before: laneOf(flowPlay.path[flowPlay.path.length - 2]) };
-  }, [playingFlow, flowPlay]);
-  /**
-   * What the canvas shows for the current playback step: who sends, who
-   * receives, and the connection (key) it travels on, with `reverse` when it
-   * runs against the connection's direction (a reply). The token changes on
-   * every step so the connection refills.
-   */
-  const playMotion = useMemo((): CanvasPlayback | null => {
-    let from: string[] | undefined;
-    let to: string[] | undefined;
-    let token: string;
-    let i = -1;
-    if (flowLanes && flowPlay) {
-      // Control crossing from one lane to another goes along their connection, if there is one.
-      ({ before: from, now: to } = flowLanes);
-      token = `flow:${flowPlay.id}:${flowPlay.path.length}`;
-      if (!to) return null;
-      if (!from) from = to;
-      else if (from.join(".") !== to.join("."))
-        i = messageConnection(derived.doc.connections, { from, to, arrow: "->" });
-    } else if (playMessage && playback) {
-      ({ from, to } = playMessage.step);
-      token = `seq:${playback.id}:${playback.step}`;
-      i = messageConnection(derived.doc.connections, playMessage.step);
-    } else return null;
-    const c = i >= 0 ? derived.doc.connections[i]! : undefined;
-    return {
-      token,
-      from: from.join("."),
-      to: to.join("."),
-      edge: c ? connectionKey(c) : null,
-      reverse: c ? pathToString(c.source) !== from.join(".") : false,
-    };
-  }, [playMessage, playback, flowLanes, flowPlay, derived.doc.connections]);
+  /** The step playing on the architecture, if any: a flow's node or a sequence's message. */
+  const playStep = useMemo((): PlaybackStep | null => {
+    if (playingFlow && flowPlay) return { kind: "flow", flow: playingFlow, path: flowPlay.path };
+    if (playing && playback) return { kind: "sequence", sequence: playing, step: playback.step };
+    return null;
+  }, [playingFlow, flowPlay, playing, playback]);
+  /** What the canvas shows for it: the connection that fills in and the receiver it reaches. */
+  const playMotion = useMemo(
+    () => (playStep ? playbackMotion(derived.doc, playStep) : null),
+    [playStep, derived.doc],
+  );
   /** While playing: the participants and everything they sit in, so the rest fades. */
-  const playNodes = useMemo(() => {
-    const paths = flowLanes
-      ? [flowLanes.now, flowLanes.before].filter((p): p is string[] => p !== undefined)
-      : playing
-        ? sequenceParticipants(playing)
-        : null;
-    if (!paths) return null;
-    const out = new Set<string>();
-    for (const p of paths) for (let i = 1; i <= p.length; i++) out.add(p.slice(0, i).join("."));
-    return out;
-  }, [playing, flowLanes]);
+  const playNodes = useMemo(() => (playStep ? playbackSpotlight(playStep) : null), [playStep]);
   /** The open sequence's calls that no connection carries (W307), by address key. */
   const warnedSteps = useMemo(() => {
     const out = new Set<string>();
@@ -579,16 +548,13 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   const playFlow = useCallback(
     (id: string) => {
       const flow = derived.doc.flows.find((f) => f.id === id);
-      if (!flow || flow.nodes.length === 0) return;
-      const first =
-        flow.nodes.find((n) => n.node === "start") ??
-        flow.nodes.find((n) => !flow.edges.some((e) => e.to === n.id)) ??
-        flow.nodes[0]!;
+      const first = flow && flowStart(flow);
+      if (!first) return;
       setView({ kind: "architecture" });
       setFocus([]);
       setStepSel(null);
       setPlayback(null);
-      setFlowPlay({ id, path: [first.id], playing: true });
+      setFlowPlay({ id, path: [first], playing: true });
     },
     [derived.doc.flows],
   );
