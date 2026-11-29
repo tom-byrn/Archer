@@ -49,6 +49,34 @@ export const archerHighlightStyle = HighlightStyle.define([
   { tag: t.punctuation, color: "var(--code-fg)" },
 ]);
 
+/**
+ * Highlighting for source code in any language (the code viewer): the same
+ * tokens as `.arch`, mapped onto the tags every CodeMirror grammar emits.
+ */
+export const sourceHighlightStyle = HighlightStyle.define([
+  { tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.definitionKeyword, t.operatorKeyword, t.modifier, t.self], color: "var(--tok-kw)" },
+  { tag: [t.string, t.special(t.string), t.character, t.attributeValue, t.docString], color: "var(--tok-string)" },
+  { tag: [t.regexp, t.escape, t.url], color: "var(--tok-version)" },
+  { tag: [t.number, t.bool, t.null, t.atom, t.unit], color: "var(--tok-num)" },
+  { tag: t.comment, color: "var(--tok-comment)", fontStyle: "italic" },
+  { tag: [t.typeName, t.className, t.namespace, t.tagName, t.standard(t.variableName)], color: "var(--tok-type)" },
+  {
+    tag: [t.function(t.variableName), t.function(t.propertyName), t.function(t.definition(t.variableName)), t.macroName],
+    color: "var(--tok-version)",
+  },
+  { tag: [t.attributeName, t.labelName, t.constant(t.variableName)], color: "var(--tok-num)" },
+  { tag: [t.meta, t.annotation, t.processingInstruction, t.documentMeta], color: "var(--tok-fence)" },
+  { tag: [t.operator, t.punctuation, t.bracket], color: "var(--code-fg)" },
+  { tag: t.heading, fontWeight: "700", color: "var(--tok-kw)" },
+  { tag: t.emphasis, fontStyle: "italic" },
+  { tag: t.strong, fontWeight: "700" },
+  { tag: t.strikethrough, textDecoration: "line-through" },
+  { tag: t.link, color: "var(--tok-version)", textDecoration: "underline" },
+  { tag: t.monospace, color: "var(--tok-string)" },
+  { tag: [t.inserted], color: "var(--tok-string)" },
+  { tag: [t.deleted, t.invalid], color: "var(--danger)" },
+]);
+
 export const archerTheme = EditorView.theme({
   "&": {
     backgroundColor: "var(--code-bg)",
@@ -114,7 +142,7 @@ export const archerTheme = EditorView.theme({
 });
 
 /** Sensible editing defaults shared by every editor instance. */
-export const baseExtensions = (opts: { lineNumbers?: boolean } = {}): Extension => [
+export const baseExtensions = (opts: { lineNumbers?: boolean; highlight?: HighlightStyle } = {}): Extension => [
   ...(opts.lineNumbers === false ? [] : [lineNumbers(), highlightActiveLineGutter()]),
   history(),
   drawSelection(),
@@ -122,7 +150,7 @@ export const baseExtensions = (opts: { lineNumbers?: boolean } = {}): Extension 
   bracketMatching(),
   highlightActiveLine(),
   keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-  syntaxHighlighting(archerHighlightStyle),
+  syntaxHighlighting(opts.highlight ?? archerHighlightStyle),
   archerTheme,
   EditorState.tabSize.of(2),
 ];
@@ -137,6 +165,8 @@ export interface CodeEditorProps {
   extensions?: Extension;
   readOnly?: boolean;
   lineNumbers?: boolean;
+  /** Token colors; `.arch`'s by default. Fixed at mount. */
+  highlightStyle?: HighlightStyle;
   placeholder?: string;
   className?: string;
   /** Extra styles for the outer element. */
@@ -155,6 +185,7 @@ export function CodeEditor({
   extensions,
   readOnly,
   lineNumbers: showLines,
+  highlightStyle,
   placeholder,
   className,
   style,
@@ -175,7 +206,7 @@ export function CodeEditor({
       state: EditorState.create({
         doc: value,
         extensions: [
-          baseExtensions({ lineNumbers: showLines }),
+          baseExtensions({ lineNumbers: showLines, highlight: highlightStyle }),
           ...(placeholder ? [cmPlaceholder(placeholder)] : []),
           extCompartment.current.of(extensions ?? []),
           roCompartment.current.of(EditorState.readOnly.of(!!readOnly)),

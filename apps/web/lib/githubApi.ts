@@ -205,12 +205,13 @@ const enc = encodeURIComponent;
 const encPath = (path: string): string => path.split("/").map(enc).join("/");
 
 // Base64 that works in any runtime (the Contents API speaks base64; files are UTF-8).
-const fromBase64 = (b64: string): string => {
+const bytesOf = (b64: string): Uint8Array => {
   const bin = atob(b64.replace(/\s/g, ""));
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new TextDecoder().decode(bytes);
+  return bytes;
 };
+const fromBase64 = (b64: string): string => new TextDecoder().decode(bytesOf(b64));
 const toBase64 = (text: string): string => {
   const bytes = new TextEncoder().encode(text);
   let bin = "";
@@ -256,6 +257,79 @@ export async function getFile(
     return { path: data.path, sha: data.sha, content: fromBase64(blob.data.content) };
   }
   return { path: data.path, sha: data.sha, content: fromBase64(data.content) };
+}
+
+/** One entry of a folder listing. */
+export interface GitHubDirEntry {
+  name: string;
+  path: string;
+  type: "file" | "dir" | "symlink" | "submodule";
+  size: number;
+}
+
+/**
+ * What a source path holds: a file's text, or a folder's entries (folders
+ * first, then by name). A file comes without text when it is binary or larger
+ * than `SOURCE_MAX_BYTES`; `omitted` says which.
+ */
+export type GitHubSource =
+  | { kind: "file"; path: string; sha: string; size: number; content: string }
+  | { kind: "file"; path: string; sha: string; size: number; content: null; omitted: "binary" | "too_large" }
+  | { kind: "dir"; path: string; entries: GitHubDirEntry[] };
+
+/** The largest file the code viewer reads (bigger ones open on GitHub). */
+export const SOURCE_MAX_BYTES = 1024 * 1024;
+
+const ENTRY_TYPES = new Set(["file", "dir", "symlink", "submodule"]);
+
+/** Bytes that look like a binary file: a NUL in the first 8 KB, as git itself decides. */
+const looksBinary = (bytes: Uint8Array): boolean => bytes.subarray(0, 8000).includes(0);
+
+/**
+ * A file or folder at a ref, for reading (the code viewer), or null when
+ * nothing is at that path. The root folder is the empty path.
+ */
+export async function getSource(
+  token: string | null,
+  owner: string,
+  name: string,
+  path: string,
+  ref: string,
+): Promise<GitHubSource | null> {
+  const clean = path.split("/").filter(Boolean).join("/");
+  type Item = { type: string; sha: string; path: string; name: string; size: number; content?: string; encoding?: string };
+  let data: Item | Item[];
+  try {
+    ({ data } = await github<Item | Item[]>(
+      `/repos/${enc(owner)}/${enc(name)}/contents/${encPath(clean)}?ref=${enc(ref)}`,
+      token,
+    ));
+  } catch (e) {
+    if (e instanceof GitHubError && e.code === "not_found") return null;
+    throw e;
+  }
+  if (Array.isArray(data)) {
+    const entries = data
+      .filter((e) => ENTRY_TYPES.has(e.type))
+      .map((e) => ({ name: e.name, path: e.path, type: e.type as GitHubDirEntry["type"], size: e.size ?? 0 }))
+      .sort((a, b) => Number(b.type === "dir") - Number(a.type === "dir") || a.name.localeCompare(b.name));
+    return { kind: "dir", path: clean, entries };
+  }
+  if (data.type !== "file")
+    throw new GitHubError(`${clean} is a ${data.type}, which can't be shown here.`, 400, "invalid");
+  const file = { kind: "file" as const, path: data.path, sha: data.sha, size: data.size };
+  if (data.size > SOURCE_MAX_BYTES) return { ...file, content: null, omitted: "too_large" };
+  // Files over 1 MB come without content; the blob API still serves them.
+  const b64 =
+    data.encoding === "base64" && data.content
+      ? data.content
+      : data.size === 0
+        ? ""
+        : (await github<{ content: string }>(`/repos/${enc(owner)}/${enc(name)}/git/blobs/${enc(data.sha)}`, token))
+            .data.content;
+  const bytes = bytesOf(b64);
+  if (looksBinary(bytes)) return { ...file, content: null, omitted: "binary" };
+  return { ...file, content: new TextDecoder().decode(bytes) };
 }
 
 /** Every `.arch` file on a ref, sorted. `truncated`: the repo is too big to list completely. */

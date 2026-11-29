@@ -1,7 +1,7 @@
 "use client";
 
 import { ComponentSequences, ConnectionSequences } from "./InSequences";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, createContext, lazy, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   checkPayload,
   componentToPlane,
@@ -44,6 +44,7 @@ import { markdown } from "@codemirror/lang-markdown";
 import type { UserLibrary } from "@/lib/userLibrary";
 import { githubTreeUrl } from "@/lib/githubApi";
 import type { RepoLink } from "@/lib/github";
+import { repoSourcePath } from "@/lib/sourceView";
 import { displayColor, useIsDark } from "@/lib/useIsDark";
 import { connectionsOf, type ComponentLink, type LinkDirection } from "@/lib/connectionsOf";
 import { CodeEditor } from "./CodeMirror";
@@ -101,6 +102,27 @@ const ARROW_NAMES: Record<Arrow, string> = {
 };
 
 const isHttpUrl = (v: string): boolean => /^https?:\/\//i.test(v.trim());
+
+// The code viewer loads when someone first opens a source.
+const SourceViewer = lazy(() => import("./SourceViewer").then((m) => ({ default: m.SourceViewer })));
+
+/**
+ * The code viewer for a component's sources: `view(src)` opens one (a repo
+ * path in the linked repository), and `viewer` renders it. `canView(src)`
+ * says whether a source opens here or only as a link.
+ */
+function useSourceViewer(repo: RepoLink | null) {
+  const [open, setOpen] = useState<string | null>(null);
+  const canView = (src: string): boolean => repo !== null && repoSourcePath(src) !== null;
+  const view = (src: string) => setOpen(repoSourcePath(src));
+  const viewer =
+    repo && open !== null ? (
+      <Suspense fallback={null}>
+        <SourceViewer key={open} repo={repo} path={open} onClose={() => setOpen(null)} />
+      </Suspense>
+    ) : null;
+  return { canView, view, viewer };
+}
 
 /* ------------------------------------------------------------ Text fields */
 
@@ -161,14 +183,21 @@ function SourcesField({
 }) {
   const replace = (i: number, v: string) => onChange(sources.map((s, j) => (j === i ? v : s)));
   const remove = (i: number) => onChange(sources.filter((_, j) => j !== i));
+  const code = useSourceViewer(repo);
   return (
     <PropertyRow label={sources.length > 1 ? "Sources" : "Source"} align="start">
       <div className="flex flex-col gap-1.5">
+        {code.viewer}
         {sources.map((src, i) => {
           const href = sourceHref(src, repo);
           return (
             <div key={`${path}:${i}:${src}`} className="flex items-center gap-1">
               <CommitInput className="min-w-0 flex-1" mono defaultValue={src} onCommit={(v) => replace(i, v)} />
+              {code.canView(src) && (
+                <IconButton label="View code" size="sm" onClick={() => code.view(src)}>
+                  <Icon.Code />
+                </IconButton>
+              )}
               {href ? (
                 <IconButton
                   label={isHttpUrl(src) ? "Open" : "Open on GitHub"}
@@ -452,8 +481,10 @@ export function ComponentDetails({
   const typeName = custom?.name ?? lookupType(node.type)?.name;
   const sources = node.src ?? [];
   const inside = node.children.length;
+  const code = useSourceViewer(repo);
   return (
     <>
+      {code.viewer}
       <Section title="Component">
         <dl>
           <ReadRow label="Type">
@@ -495,7 +526,31 @@ export function ComponentDetails({
                   const href = sourceHref(src, repo);
                   return (
                     <li key={`${i}:${src}`}>
-                      {href ? (
+                      {code.canView(src) ? (
+                        <span className="flex items-start gap-1">
+                          <button
+                            type="button"
+                            onClick={() => code.view(src)}
+                            title="View code"
+                            className="mono min-w-0 break-all text-left text-sm text-accent hover:underline"
+                          >
+                            <Icon.Code className="mr-1 inline h-3 w-3 align-[-1px]" />
+                            {src}
+                          </button>
+                          {href && (
+                            <a
+                              href={href}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label={`Open ${src} on GitHub`}
+                              title="Open on GitHub"
+                              className="mt-0.5 shrink-0 text-ink-3 hover:text-ink"
+                            >
+                              <Icon.External className="h-3 w-3" />
+                            </a>
+                          )}
+                        </span>
+                      ) : href ? (
                         <a
                           href={href}
                           target="_blank"
