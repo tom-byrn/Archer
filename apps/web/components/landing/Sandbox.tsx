@@ -276,7 +276,7 @@ export default function Sandbox() {
           </Link>
         </div>
       </div>
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="landing-canvas relative h-[440px] overflow-hidden bg-ground sm:h-[528px]">
           {open ? (
             <SandboxView

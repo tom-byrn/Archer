@@ -27,7 +27,7 @@ function Placeholder() {
           </Link>
         </div>
       </div>
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="h-[440px] bg-ground p-16 sm:h-[528px]">
           <DocPreview source={LANDING_SAMPLE} />
         </div>
