@@ -6,21 +6,25 @@ import { Icon, IconButton } from "./ui";
 /**
  * The code popout: a document's `.arch` source in a large sheet over the page
  * (full screen on phones). The editor's code view (`CodePane`) and the docs
- * examples' "View code" both open it, so the two look the same. Escape or a
- * click outside closes it.
+ * examples' "View code" both open it, so the two look the same; the code
+ * viewer (`SourceViewer`, a component's files on GitHub) uses it too, as
+ * `kind="source"`. Escape or a click outside closes it.
  */
 export function CodeDialog({
   open,
   onClose,
   title,
+  kind = "arch",
   status,
   actions,
   children,
 }: {
   open: boolean;
   onClose: () => void;
-  /** Document title, shown in the top bar. */
+  /** Document title (or file name), shown in the top bar. */
   title: string;
+  /** "arch": a document's source, with a link to the spec. "source": any file. */
+  kind?: "arch" | "source";
   /** After the title: the editor's error and warning counts. */
   status?: ReactNode;
   /** Buttons before the close button. */
@@ -52,23 +56,25 @@ export function CodeDialog({
       <div
         role="dialog"
         aria-modal
-        aria-label={`${title} — .arch source`}
+        aria-label={kind === "arch" ? `${title} — .arch source` : `${title} — source code`}
         className="flex h-dvh w-screen flex-col overflow-hidden border-line shadow-md md:h-[85vh] md:w-[85vw] md:rounded-xl md:border"
         style={{ background: "var(--code-bg)" }}
       >
         <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface pl-3 pr-2 md:pl-4">
           <Icon.Code className="h-4 w-4 text-ink-3" />
           <span className="min-w-0 truncate text-base font-medium text-ink">{title}</span>
-          <span className="mono text-xs text-ink-3">.arch</span>
-          <a
-            href="/language"
-            target="_blank"
-            rel="noreferrer"
-            className="hidden h-6 select-none items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-xs font-medium text-ink-3 transition-colors duration-100 hover:bg-surface-2 hover:text-ink md:inline-flex"
-          >
-            Language spec
-            <Icon.External className="h-3 w-3" />
-          </a>
+          {kind === "arch" && <span className="mono text-xs text-ink-3">.arch</span>}
+          {kind === "arch" && (
+            <a
+              href="/language"
+              target="_blank"
+              rel="noreferrer"
+              className="hidden h-6 select-none items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-xs font-medium text-ink-3 transition-colors duration-100 hover:bg-surface-2 hover:text-ink md:inline-flex"
+            >
+              Language spec
+              <Icon.External className="h-3 w-3" />
+            </a>
+          )}
           {status}
           <div className="ml-auto flex items-center gap-1.5">
             {actions}

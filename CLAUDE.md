@@ -70,7 +70,13 @@ Router + React Flow + Convex).
   user. ALL GitHub REST calls go through `apps/web/lib/githubApi.ts` (pure
   client) via `apps/web/lib/server/github.ts` (token = the user's Clerk GitHub
   OAuth token from `getUserOauthAccessToken(userId, "github")`, or the App's
-  installation token); routes live under `app/api/github/*`. Clerk's default
+  installation token); routes live under `app/api/github/*`. A component's `src`
+  repo paths open in the code viewer (`components/SourceViewer.tsx`, in the
+  code popout; "View code" in the inspector): `/api/github/source` reads a file
+  or folder with the viewer's own GitHub token (`getSource`; binary and >1 MB
+  files are left out), and `lib/sourceLanguage.ts` picks the grammar from
+  CodeMirror's language data, one lazily loaded chunk per language, colored by
+  `sourceHighlightStyle` (the `--tok-*` tokens). Clerk's default
   GitHub scopes read public repos only — private repos (and publishing) need
   the `repo` scope on the Clerk GitHub connection.
 - Landing page: `app/welcome` (static) renders `components/landing/*`.

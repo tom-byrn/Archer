@@ -23,6 +23,8 @@ import {
 import {
   ArrowCounterClockwiseIcon,
   FileTextIcon,
+  FolderSimpleIcon,
+  FolderOpenIcon,
   ArrowDownIcon,
   ArrowElbowDownRightIcon,
   ArrowLeftIcon,
@@ -987,6 +989,8 @@ export const Icon = {
   Code: (p: IconProps) => <CodeIcon {...UI} {...p} />,
   /** A file of the document's own (`use`): tabs, chips, "Stored in". */
   File: (p: IconProps) => <FileTextIcon {...UI} {...p} />,
+  Folder: (p: IconProps) => <FolderSimpleIcon {...UI} {...p} />,
+  FolderOpen: (p: IconProps) => <FolderOpenIcon {...UI} {...p} />,
   Copy: (p: IconProps) => <CopyIcon {...UI} {...p} />,
   Download: (p: IconProps) => <DownloadSimpleIcon {...UI} {...p} />,
   Sparkle: (p: IconProps) => <SparkleIcon {...UI} {...p} />,
