@@ -1,7 +1,8 @@
 /* Landing page. Colors come from the tokens in globals.css; this file only
    holds what utilities can't express: the page color, the headline setting,
-   the dither fallback, the one load sequence, the agent prompt's cursor and
-   the source pane's changed-line flash. */
+   the dither fallback, the one load sequence, the agent prompt's cursor, the
+   sandbox's tabs and view fade, and the source pane's changed-line flash,
+   spotlight and marked lines. */
 
 /* The landing sits on its own page color (black in dark mode). Setting --bg
    carries it to everything filled with the page color: the diamond joints,
@@ -47,12 +48,38 @@
   padding: 0 16px;
   min-height: 20px;
   border-left: 2px solid transparent;
+  transition:
+    opacity 200ms ease,
+    background-color 200ms ease;
+}
+/* The view open beside the code stays lit; the rest of the file steps back. */
+.landing-source-line.is-dim {
+  opacity: 0.4;
+}
+/* What's selected, or the step playing. */
+.landing-source-line.is-marked {
+  background: var(--accent-soft);
+  border-left-color: var(--accent);
+}
+
+/* The sandbox's view tabs scroll sideways on a phone, without a scrollbar. */
+.landing-tabs {
+  scrollbar-width: none;
+}
+.landing-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 @keyframes landing-rise {
   from {
     opacity: 0;
     transform: translateY(10px);
+  }
+}
+/* A tab's diagram (or the canvas) fades in over the last one. */
+@keyframes landing-view-in {
+  from {
+    opacity: 0;
   }
 }
 @keyframes landing-flash {
@@ -69,6 +96,9 @@
   }
   .landing-source-line.is-changed {
     animation: landing-flash 1400ms ease-out;
+  }
+  .landing-view {
+    animation: landing-view-in 220ms ease-out;
   }
   .landing-glyph-track {
     animation: landing-glyph-run 40s linear infinite;

@@ -43,6 +43,8 @@ interface DiagramProps {
   onPlace?: (id: string, at: [number, number], lane?: string | null) => void;
   /** Light this node (playback, simulation). */
   current?: string | null;
+  /** The scale it's drawn at (a diagram shrunk to fit), so a dragged node keeps up with the pointer. */
+  zoom?: number;
 }
 
 /**
@@ -54,6 +56,7 @@ function useNodeDrag(
   boxes: Map<string, Box>,
   onSelect: ((key: string | null) => void) | undefined,
   onDrop: ((id: string, box: Box) => void) | undefined,
+  zoom = 1,
 ) {
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
   const start = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null);
@@ -78,7 +81,7 @@ function useNodeDrag(
       const dy = e.clientY - s.y;
       if (!s.moved && Math.hypot(dx, dy) < 4) return;
       s.moved = true;
-      setDrag({ id, dx, dy });
+      setDrag({ id, dx: dx / zoom, dy: dy / zoom });
     },
     onPointerUp: () => {
       const s = start.current;
@@ -182,14 +185,14 @@ const clear = (onSelect?: (k: string | null) => void) => (e: React.MouseEvent) =
 
 /* ---------------------------------------------------------------- Flow */
 
-export function FlowDiagram({ doc, flow, selected, onSelect, className, placed, onPlace, current }: DiagramProps & { flow: FlowNode }) {
+export function FlowDiagram({ doc, flow, selected, onSelect, className, placed, onPlace, current, zoom }: DiagramProps & { flow: FlowNode }) {
   const layout = useMemo(() => layoutFlow(flow, placed), [flow, placed]);
   const drag = useNodeDrag(layout.boxes, onSelect, onPlace && ((id, b) => {
     const cy = b.y + b.h / 2;
     const i = layout.lanes.findIndex((l) => cy >= l.y && cy < l.y + l.h);
     const lane = i < 0 ? undefined : layout.laneKeys[i]!;
     onPlace(id, toCells(b), lane);
-  }));
+  }), zoom);
   const routes = useMemo(() => routeEdges(flow.edges, drag.boxes), [flow.edges, drag.boxes]);
   const uid = useId().replace(/:/g, "");
   const marker = (on: boolean) => `flow-${uid}-${on ? "on" : "off"}`;
@@ -284,9 +287,9 @@ export function FlowDiagram({ doc, flow, selected, onSelect, className, placed, 
 
 /* -------------------------------------------------------- State machine */
 
-export function StatesDiagram({ doc, machine, selected, onSelect, className, placed, onPlace, current }: DiagramProps & { machine: MachineNode }) {
+export function StatesDiagram({ doc, machine, selected, onSelect, className, placed, onPlace, current, zoom }: DiagramProps & { machine: MachineNode }) {
   const layout = useMemo(() => layoutMachine(machine, placed), [machine, placed]);
-  const drag = useNodeDrag(layout.boxes, onSelect, onPlace && ((id, b) => onPlace(id, toCells(b))));
+  const drag = useNodeDrag(layout.boxes, onSelect, onPlace && ((id, b) => onPlace(id, toCells(b))), zoom);
   const routes = useMemo(() => routeEdges(machine.transitions, drag.boxes), [machine.transitions, drag.boxes]);
   const uid = useId().replace(/:/g, "");
   const marker = (on: boolean) => `st-${uid}-${on ? "on" : "off"}`;
@@ -344,9 +347,9 @@ export function StatesDiagram({ doc, machine, selected, onSelect, className, pla
 
 /* ----------------------------------------------------------- Data model */
 
-export function ModelDiagram({ doc, model, selected, onSelect, className, placed, onPlace }: DiagramProps & { model: ModelNode }) {
+export function ModelDiagram({ doc, model, selected, onSelect, className, placed, onPlace, zoom }: DiagramProps & { model: ModelNode }) {
   const base = useMemo(() => layoutModel(model, placed), [model, placed]);
-  const drag = useNodeDrag(base.boxes, onSelect, onPlace && ((id, b) => onPlace(id, toCells(b))));
+  const drag = useNodeDrag(base.boxes, onSelect, onPlace && ((id, b) => onPlace(id, toCells(b))), zoom);
   // Mid-drag, the references re-route around the moved table.
   const layout = useMemo(() => {
     if (drag.boxes === base.boxes || !drag.dragging) return base;

@@ -1,38 +1,13 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import {
-  VIEW_KINDS,
-  VIEW_LABELS,
-  allViews,
-  sequenceMessages,
-  type ArchDoc,
-  type ViewKind,
-  type ViewRef,
-} from "@archer/lang";
+import { useEffect, useState } from "react";
+import { VIEW_KINDS, VIEW_LABELS, allViews, type ArchDoc, type ViewKind } from "@archer/lang";
 import { ComponentPicker } from "./ViewInspector";
 import { Button, Dialog, Icon, Input, Menu, cx, type MenuItem } from "./ui";
+import { VIEW_ICONS, viewSize } from "./viewKinds";
 
 /** What the editor's main area shows: the architecture canvas, or one of the document's views. */
 export type EditorView = { kind: "architecture" } | { kind: ViewKind; id: string };
-
-export const VIEW_ICONS: Record<ViewKind, (p: { className?: string }) => ReactNode> = {
-  sequence: Icon.Sequence,
-  flow: Icon.Flow,
-  states: Icon.States,
-  entities: Icon.Entities,
-};
-
-/** "9 steps", "6 nodes", "4 states", "3 entities". */
-export function viewSize(v: ViewRef): string {
-  const n = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
-  if (v.kind === "sequence") return n(sequenceMessages(v.node as ArchDoc["sequences"][number]).length, "step");
-  if (v.kind === "flow") return n((v.node as ArchDoc["flows"][number]).nodes.length, "node");
-  if (v.kind === "states") return n((v.node as ArchDoc["machines"][number]).states.length, "state");
-  return (v.node as ArchDoc["models"][number]).entities.length === 1
-    ? "1 entity"
-    : `${(v.node as ArchDoc["models"][number]).entities.length} entities`;
-}
 
 /**
  * The header's view switcher, after the title: the architecture, then every
