@@ -698,8 +698,18 @@ function CanvasInner({
               ? callbacks.onOpenContext?.(n.data.path)
               : callbacks.onSelectNode(n.id, isAdditive(e))
           }
-          onNodeDoubleClick={(_e, n) => {
-            if (n.type === "archComponent") callbacks.onDrillIn(n.id);
+          // Double-click opens a component. Caught on the way down: over a node
+          // that can't be dragged (read-only), React Flow's double-click zoom
+          // takes the event before onNodeDoubleClick would get it.
+          onDoubleClickCapture={(e) => {
+            const target = e.target as Element;
+            const id = target.closest(".react-flow__node")?.getAttribute("data-id");
+            const n = id == null ? undefined : nodes.find((x) => x.id === id);
+            // The corner button opens on its first click.
+            if (n?.type !== "archComponent" || target.closest("button")) return;
+            e.stopPropagation();
+            // Read-only, an empty component has nothing to show.
+            if (editable || n.data.childCount > 0) callbacks.onDrillIn(n.id);
           }}
           onEdgeClick={(e, edge) => {
             const i = (edge.data as { index?: number } | undefined)?.index;
