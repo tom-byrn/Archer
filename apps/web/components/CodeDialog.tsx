@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Icon, IconButton } from "./ui";
 
 /**
@@ -32,11 +32,14 @@ export function CodeDialog({
   /** Everything under the top bar, laid out in a flex column. */
   children: ReactNode;
 }) {
-  // Escape closes it (capture, so it wins over the canvas shortcuts).
+  // Escape closes it (capture, so it wins over the canvas shortcuts), unless
+  // a menu is open inside it (the code viewer's Symbols): that closes first.
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      if (ref.current?.querySelector('[role="menu"]')) return;
       e.stopPropagation();
       onClose();
     };
@@ -54,6 +57,7 @@ export function CodeDialog({
       }}
     >
       <div
+        ref={ref}
         role="dialog"
         aria-modal
         aria-label={kind === "arch" ? `${title} — .arch source` : `${title} — source code`}

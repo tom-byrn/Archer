@@ -236,6 +236,14 @@ const isTyping = (target: EventTarget | null): boolean => {
   );
 };
 
+/**
+ * A modal dialog is open over the editor (a code popout, a `Dialog`, the
+ * command palette): it owns the keyboard and the clipboard. The editor's shortcuts listen on
+ * window in the capture phase, so they run before a dialog's own Escape and
+ * would otherwise also act on the canvas behind it (Escape deselecting).
+ */
+const dialogOpen = (): boolean => document.querySelector('[aria-modal="true"]') !== null;
+
 /** Focus on the canvas or on nothing in particular (not a panel control that uses arrows itself). */
 const onCanvas = (target: EventTarget | null): boolean => {
   const el = target as HTMLElement | null;
@@ -937,6 +945,8 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
     const onKey = (e: KeyboardEvent) => {
       const a = actions.current;
       if (!a) return;
+      // The palette is a dialog too, but ⌘K closes it and it has its own keys.
+      if (!a.paletteOpen && dialogOpen()) return;
       const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
       if (mod && key === "k") {
@@ -989,7 +999,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       isTyping(e.target) || (window.getSelection()?.toString() ?? "") !== "";
     const onCopy = (e: ClipboardEvent) => {
       const a = actions.current;
-      if (!a || a.paletteOpen || textCopy(e)) return;
+      if (!a || a.paletteOpen || dialogOpen() || textCopy(e)) return;
       const text = a.copyText();
       if (text === null) return;
       e.clipboardData?.setData("text/plain", text);
@@ -999,7 +1009,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
     };
     const onPaste = (e: ClipboardEvent) => {
       const a = actions.current;
-      if (!a || !a.editable || a.paletteOpen || isTyping(e.target)) return;
+      if (!a || !a.editable || a.paletteOpen || dialogOpen() || isTyping(e.target)) return;
       const fragment = parseFragment(e.clipboardData?.getData("text/plain") ?? "");
       if (!fragment) return;
       e.preventDefault();
