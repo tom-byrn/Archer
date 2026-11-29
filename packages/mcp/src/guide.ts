@@ -260,6 +260,12 @@ that branch, is the source of truth:
   with its own \`src\`, connected or nested). Prefer the component's folder
   over a list of the files in it. One to a few \`src\` lines is normal; a
   long list means you are cataloguing imports.
+- A file's \`src\` can name one declaration in it after \`#\`:
+  \`src "apps/api/invoices.ts#createInvoice"\`, \`#InvoiceService.refund\` for a
+  member (TypeScript, JavaScript, Python, Rust, Go and Java files). Do this
+  only when the user asks for components tied to functions or classes;
+  otherwise cite files and folders. Keep the name in step with the code:
+  \`archer check\` warns (W310) when the file no longer declares it.
 
 ### Drift check (does the code still match the architecture?)
 0. If \`get_project\` returns a \`repository\`, that repo at that branch is

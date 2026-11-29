@@ -76,7 +76,16 @@ Router + React Flow + Convex).
   or folder with the viewer's own GitHub token (`getSource`; binary and >1 MB
   files are left out), and `lib/sourceLanguage.ts` picks the grammar from
   CodeMirror's language data, one lazily loaded chunk per language, colored by
-  `sourceHighlightStyle` (the `--tok-*` tokens). Clerk's default
+  `sourceHighlightStyle` (the `--tok-*` tokens). A `src` file path can name
+  one declaration (`invoices.ts#InvoiceService.refund`, spec §3.2):
+  `packages/lang/src/sources.ts` reads the entry and lists the languages
+  (TS/JS, Python, Rust, Go, Java; anything else is `W309`), and
+  `symbols.ts` finds it in a Lezer tree the caller parses, so lang stays
+  parser-free: the viewer reuses its highlighting grammar
+  (`lib/sourceSymbols.ts`; it opens on the symbol, with an outline and, in
+  the edit form, "Link this symbol"), and `archer check` parses with
+  `@lezer/*` and reads the repo on disk (`cli/src/symbols.ts`, `W310`).
+  Agents add symbols only when the user asks. Clerk's default
   GitHub scopes read public repos only — private repos (and publishing) need
   the `repo` scope on the Clerk GitHub connection.
 - Landing page: `app/welcome` (static) renders `components/landing/*`.

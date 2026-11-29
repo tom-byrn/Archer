@@ -17,7 +17,9 @@ const PREAMBLE = `# This is an Archer architecture document — a complete, mach
 #   connection ends on one.
 # - \`desc\` is the author's human-readable intent for that component.
 # - \`src\` points at where the component lives in code: a repo path (a file or
-#   a folder) or a URL, one \`src\` line per place when it spans several.
+#   a folder) or a URL, one \`src\` line per place when it spans several. A
+#   file path may end in \`#Name\` (\`#InvoiceService.refund\`): one declaration
+#   in that file.
 #   Start there when implementing or verifying that component.
 # - \`shape\` (cylinder, cloud, person, robot, …) is how the canvas draws a
 #   component: a hint at what it is (a store, an outside service, a user, an

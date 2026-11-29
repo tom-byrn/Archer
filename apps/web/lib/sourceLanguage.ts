@@ -22,6 +22,7 @@ const arch = LanguageDescription.of({
 const ALIASES: Record<string, string> = {
   // Extensions
   mdx: "Markdown",
+  pyi: "Python",
   jsonc: "JSON",
   json5: "JSON",
   zsh: "Shell",

@@ -156,6 +156,21 @@ importers:
 
   packages/cli:
     dependencies:
+      '@lezer/go':
+        specifier: ^1.0.1
+        version: 1.0.1
+      '@lezer/java':
+        specifier: ^1.2.1
+        version: 1.2.1
+      '@lezer/javascript':
+        specifier: ^1.5.4
+        version: 1.5.4
+      '@lezer/python':
+        specifier: ^1.1.20
+        version: 1.1.20
+      '@lezer/rust':
+        specifier: ^1.0.3
+        version: 1.0.3
       '@modelcontextprotocol/sdk':
         specifier: ^1.30.0
         version: 1.30.0(zod@3.25.76)
@@ -197,6 +212,21 @@ importers:
         specifier: ^2.9.0
         version: 2.9.0
     devDependencies:
+      '@lezer/go':
+        specifier: ^1.0.1
+        version: 1.0.1
+      '@lezer/java':
+        specifier: ^1.2.1
+        version: 1.2.1
+      '@lezer/javascript':
+        specifier: ^1.5.4
+        version: 1.5.4
+      '@lezer/python':
+        specifier: ^1.1.20
+        version: 1.1.20
+      '@lezer/rust':
+        specifier: ^1.0.3
+        version: 1.0.3
       '@types/node':
         specifier: ^26.4.0
         version: 26.4.0

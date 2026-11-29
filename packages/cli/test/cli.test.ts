@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -23,7 +23,10 @@ const archer = (args: string[], input?: string) => {
   });
   return { code: r.status, out: r.stdout, err: r.stderr };
 };
-const write = (name: string, text: string) => writeFileSync(join(dir, name), text);
+const write = (name: string, text: string) => {
+  mkdirSync(dirname(join(dir, name)), { recursive: true });
+  writeFileSync(join(dir, name), text);
+};
 const read = (name: string) => readFileSync(join(dir, name), "utf8");
 
 const BAD = `arch "Bad" v0.2
@@ -73,6 +76,35 @@ describe("check", () => {
     const r = archer(["check", "--offline"]);
     expect(r.code).toBe(0);
     expect(r.out).toContain("warning W301");
+  });
+
+  it("looks up src symbols in the repository the document is in", () => {
+    mkdirSync(join(dir, ".git"));
+    write("apps/api/invoices.ts", "export function createInvoice() {}\nexport class InvoiceService {\n  refund() {}\n}\n");
+    write("apps/worker/main.go", "package main\n\ntype Worker struct{}\n\nfunc (w *Worker) Run() {}\n");
+    write(
+      "docs/architecture.arch",
+      `arch "T" v0.2
+component api {
+  src "apps/api/invoices.ts#createInvoice"
+  src "apps/api/invoices.ts#InvoiceService.refund"
+  src "apps/api/invoices.ts#refund"
+}
+component worker {
+  src "apps/worker/main.go#Worker.Run"
+  src "apps/worker/gone.go#Worker"
+  src "app/models/user.rb#User"
+}
+`,
+    );
+    const r = archer(["check", "docs/architecture.arch"]);
+    expect(r.code).toBe(0); // warnings only
+    const lines = r.out.trim().split("\n");
+    expect(lines).toEqual([
+      expect.stringMatching(/^docs\/architecture\.arch:7:1: warning W309: src "app\/models\/user\.rb#User" on 'worker': Archer can't find symbols in \.rb files/),
+      `docs/architecture.arch:2:1: warning W310: src "apps/api/invoices.ts#refund" on 'api': apps/api/invoices.ts has no 'refund'. Did you mean 'InvoiceService.refund'?`,
+      `docs/architecture.arch:7:1: warning W310: src "apps/worker/gone.go#Worker" on 'worker': there's no file apps/worker/gone.go in the repository.`,
+    ]);
   });
 
   it("reads stdin and treats usage problems as exit 2", () => {

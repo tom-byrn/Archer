@@ -25,6 +25,8 @@ import {
   FileTextIcon,
   FolderSimpleIcon,
   FolderOpenIcon,
+  FunctionIcon,
+  ListBulletsIcon,
   ArrowDownIcon,
   ArrowElbowDownRightIcon,
   ArrowLeftIcon,
@@ -733,12 +735,15 @@ export function Menu({
   header,
   align = "end",
   width = 220,
+  maxHeight,
 }: {
   trigger: (props: { open: boolean; toggle: () => void }) => ReactNode;
   items: (MenuItem | MenuControl | "separator")[];
   header?: ReactNode;
   align?: "start" | "end";
   width?: number;
+  /** Past this height the items scroll (a long list: a file's symbols). */
+  maxHeight?: number;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -776,7 +781,13 @@ export function Menu({
               <div className="my-1 h-px bg-line" />
             </>
           )}
-          <MenuRows items={items} onClose={() => setOpen(false)} />
+          {maxHeight ? (
+            <div className="overflow-y-auto" style={{ maxHeight }}>
+              <MenuRows items={items} onClose={() => setOpen(false)} />
+            </div>
+          ) : (
+            <MenuRows items={items} onClose={() => setOpen(false)} />
+          )}
         </div>
       )}
     </div>
@@ -991,6 +1002,10 @@ export const Icon = {
   File: (p: IconProps) => <FileTextIcon {...UI} {...p} />,
   Folder: (p: IconProps) => <FolderSimpleIcon {...UI} {...p} />,
   FolderOpen: (p: IconProps) => <FolderOpenIcon {...UI} {...p} />,
+  /** A symbol in code: a function, class or other declaration a \`src\` names. */
+  Symbol: (p: IconProps) => <FunctionIcon {...UI} {...p} />,
+  /** A file's symbols, listed (the code viewer's outline). */
+  Outline: (p: IconProps) => <ListBulletsIcon {...UI} {...p} />,
   Copy: (p: IconProps) => <CopyIcon {...UI} {...p} />,
   Download: (p: IconProps) => <DownloadSimpleIcon {...UI} {...p} />,
   Sparkle: (p: IconProps) => <SparkleIcon {...UI} {...p} />,

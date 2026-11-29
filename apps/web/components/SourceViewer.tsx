@@ -7,18 +7,28 @@
  * tree beside a listing, and every file under it opens the same way. Reads go
  * through `/api/github/source` with the viewer's own GitHub access, so it
  * shows what they could see on GitHub and nothing more.
+ *
+ * A source that names a symbol (`invoices.ts#createInvoice`) opens on just
+ * that declaration, with its real line numbers; "Whole file" shows the rest
+ * with it lit. Any file in a language Archer reads symbols in has an outline
+ * to jump between them, and from the edit form one can be linked
+ * (`onLink`), which makes the source `file#Symbol`.
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { Extension } from "@codemirror/state";
+import { RangeSetBuilder, type Extension } from "@codemirror/state";
+import type { LanguageSupport } from "@codemirror/language";
+import { Decoration, EditorView, highlightActiveLineGutter, lineNumbers } from "@codemirror/view";
+import { lookupSymbol, symbolLanguage, type SourceSymbol, type SymbolLookup } from "@archer/lang";
 import { githubTreeUrl, type GitHubDirEntry, type GitHubSource } from "@/lib/githubApi";
 import type { RepoLink } from "@/lib/github";
 import { loadLanguage } from "@/lib/sourceLanguage";
-import { baseName, crumbs, formatBytes, parentPath } from "@/lib/sourceView";
+import { baseName, crumbs, formatBytes, parentPath, sliceLines } from "@/lib/sourceView";
+import { fileSymbols } from "@/lib/sourceSymbols";
 import { CodeDialog } from "./CodeDialog";
 import { CodeEditor, sourceHighlightStyle } from "./CodeMirror";
-import { Button, GitHubMark, Icon, IconButton, SwapIcon, cx } from "./ui";
+import { Button, GitHubMark, Icon, IconButton, Menu, Segmented, SwapIcon, cx } from "./ui";
 
 /* ------------------------------------------------------------------ Data */
 
@@ -70,16 +80,16 @@ function useSource(repo: RepoLink, path: string | null): Loaded | null {
 
 const NO_EXTENSIONS: Extension = [];
 
+type Lang = { name: string; support: LanguageSupport };
+
 /** A file's grammar: undefined while it loads, null for plain text. */
-function useLanguage(path: string | null): { name: string; extension: Extension } | null | undefined {
-  const [state, setState] = useState<{ path: string; lang: { name: string; extension: Extension } | null } | null>(
-    null,
-  );
+function useLanguage(path: string | null): Lang | null | undefined {
+  const [state, setState] = useState<{ path: string; lang: Lang | null } | null>(null);
   useEffect(() => {
     if (path === null) return;
     let live = true;
     loadLanguage(path).then(
-      (l) => live && setState({ path, lang: l && { name: l.name, extension: l.support } }),
+      (l) => live && setState({ path, lang: l }),
       () => live && setState({ path, lang: null }),
     );
     return () => {
@@ -91,17 +101,32 @@ function useLanguage(path: string | null): { name: string; extension: Extension 
 
 /* ---------------------------------------------------------------- Viewer */
 
+/** The lines a symbol's declarations cover (all of an overloaded one's). */
+const symbolLines = (lookup: SymbolLookup | null) =>
+  lookup && lookup.matches.length > 0
+    ? { first: lookup.matches[0]!.line, last: Math.max(...lookup.matches.map((m) => m.endLine)) }
+    : null;
+
 export function SourceViewer({
   repo,
   path: root,
+  symbol,
+  onLink,
   onClose,
 }: {
   repo: RepoLink;
-  /** The `src` entry, as a repo path (`repoSourcePath`). */
+  /** The `src` entry, as a repo path (`repoSource`). */
   path: string;
+  /** The symbol it names (`file#Symbol`): the viewer opens on it. */
+  symbol?: string;
+  /** In the edit form: make the source this file's symbol (`file#Symbol`). */
+  onLink?: (symbol: string) => void;
   onClose: () => void;
 }) {
   const [current, setCurrent] = useState(root);
+  // The symbol shown, in the file it's in; "Whole file" shows the rest around it.
+  const [focus, setFocus] = useState<{ path: string; name: string } | null>(symbol ? { path: root, name: symbol } : null);
+  const [whole, setWhole] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const rootSource = useSource(repo, root);
   const source = useSource(repo, current);
@@ -126,7 +151,20 @@ export function SourceViewer({
   const file = source?.ok && source.source.kind === "file" ? source.source : null;
   const lang = useLanguage(file ? file.path : null);
   const lines = file?.content != null ? file.content.split("\n").length - (file.content.endsWith("\n") ? 1 : 0) : 0;
-  const href = githubTreeUrl(repo.owner, repo.name, repo.branch, current);
+  const symbols = useMemo(
+    () => (file?.content != null && lang ? fileSymbols(file.path, file.content, lang.support) : null),
+    [file, lang],
+  );
+  const name = focus && focus.path === current ? focus.name : null;
+  const lookup = name !== null && symbols ? lookupSymbol(symbols, name) : null;
+  const range = symbolLines(lookup);
+  const excerpt = range !== null && !whole;
+  const fileHref = githubTreeUrl(repo.owner, repo.name, repo.branch, current);
+  const href = file && range ? `${fileHref.replace("/tree/", "/blob/")}#L${range.first}-L${range.last}` : fileHref;
+  const showSymbol = (n: string) => {
+    setFocus({ path: current, name: n });
+    setWhole(false);
+  };
 
   return createPortal(
     <CodeDialog
@@ -160,6 +198,20 @@ export function SourceViewer({
       }
     >
       <Breadcrumb repo={repo} path={current} root={root} onOpen={open} />
+      {file?.content != null && lang !== undefined && (name !== null || (symbols && symbols.length > 0)) && (
+        <SymbolBar
+          path={current}
+          name={name}
+          lookup={lookup}
+          symbols={symbols}
+          langName={lang?.name ?? null}
+          whole={whole}
+          onWhole={setWhole}
+          onShow={showSymbol}
+          linked={current === root ? (symbol ?? null) : undefined}
+          onLink={onLink && current === root ? onLink : undefined}
+        />
+      )}
       <div className="flex min-h-0 flex-1">
         {rootIsDir && (
           <nav
@@ -190,6 +242,8 @@ export function SourceViewer({
             source={source}
             href={href}
             lang={lang}
+            range={range}
+            excerpt={excerpt}
             onOpen={open}
             canGoUp={current !== root && current.startsWith(root)}
             onUp={() => setCurrent(parentPath(current))}
@@ -385,13 +439,18 @@ function Pane({
   source,
   href,
   lang,
+  range,
+  excerpt,
   onOpen,
   canGoUp,
   onUp,
 }: {
   source: Loaded | null;
   href: string;
-  lang: { name: string; extension: Extension } | null | undefined;
+  lang: Lang | null | undefined;
+  /** The symbol's lines: lit in the whole file, or all that's shown (`excerpt`). */
+  range: { first: number; last: number } | null;
+  excerpt: boolean;
   onOpen: (path: string) => void;
   canGoUp: boolean;
   onUp: () => void;
@@ -418,15 +477,218 @@ function Pane({
           : `This file is too large to show here (${formatBytes(s.size)}).`}
       </Notice>
     );
+  return <FileCode path={s.path} content={s.content} lang={lang} range={range} excerpt={excerpt} />;
+}
+
+const symbolLineTheme = EditorView.theme({
+  ".cm-symbol-line": { backgroundColor: "var(--accent-soft)", boxShadow: "inset 2px 0 0 var(--accent)" },
+});
+
+/** Lights lines `first`–`last` of the document. */
+const litLines = (first: number, last: number): Extension => [
+  symbolLineTheme,
+  EditorView.decorations.of((view) => {
+    const b = new RangeSetBuilder<Decoration>();
+    const doc = view.state.doc;
+    const deco = Decoration.line({ class: "cm-symbol-line" });
+    for (let n = Math.max(1, first); n <= Math.min(last, doc.lines); n++) b.add(doc.line(n).from, doc.line(n).from, deco);
+    return b.finish();
+  }),
+];
+
+/**
+ * A file's code, highlighted. With a symbol's `range`, either just those
+ * lines (`excerpt`, numbered as in the file) or the whole file scrolled to
+ * them, lit.
+ */
+function FileCode({
+  path,
+  content,
+  lang,
+  range,
+  excerpt,
+}: {
+  path: string;
+  content: string;
+  lang: Lang | null | undefined;
+  range: { first: number; last: number } | null;
+  excerpt: boolean;
+}) {
+  const offset = excerpt && range ? range.first - 1 : 0;
+  const value = useMemo(
+    () => (excerpt && range ? sliceLines(content, range.first, range.last) : content),
+    [content, excerpt, range?.first, range?.last],
+  );
+  const extensions = useMemo<Extension>(
+    () => [
+      lang?.support ?? NO_EXTENSIONS,
+      lineNumbers({ formatNumber: (n) => String(n + offset) }),
+      highlightActiveLineGutter(),
+      range && !excerpt ? litLines(range.first, range.last) : NO_EXTENSIONS,
+    ],
+    [lang, offset, range?.first, range?.last, excerpt],
+  );
   return (
     <CodeEditor
-      key={s.path}
-      value={s.content}
+      key={`${path}:${excerpt ? "excerpt" : "file"}:${range?.first ?? 0}:${range?.last ?? 0}`}
+      value={value}
       readOnly
-      extensions={lang?.extension ?? NO_EXTENSIONS}
+      lineNumbers={false}
+      extensions={extensions}
       highlightStyle={sourceHighlightStyle}
+      onViewReady={(view) => {
+        if (!range || excerpt) return;
+        const line = view.state.doc.line(Math.min(range.first, view.state.doc.lines));
+        requestAnimationFrame(() =>
+          view.dispatch({ effects: EditorView.scrollIntoView(line.from, { y: "start", yMargin: 48 }) }),
+        );
+      }}
       className="min-h-0 flex-1 overflow-hidden"
     />
+  );
+}
+
+/* ---------------------------------------------------------------- Symbols */
+
+const KIND_LABEL: Record<SourceSymbol["kind"], string> = {
+  function: "function",
+  method: "method",
+  class: "class",
+  interface: "interface",
+  struct: "struct",
+  trait: "trait",
+  enum: "enum",
+  type: "type",
+  module: "module",
+  variable: "variable",
+  constant: "constant",
+  property: "property",
+  macro: "macro",
+};
+
+/**
+ * Above a file's code: the symbol it's open on (or why it can't be found),
+ * Symbol / Whole file, the file's outline, and in the edit form "Link this
+ * symbol".
+ */
+function SymbolBar({
+  path,
+  name,
+  lookup,
+  symbols,
+  langName,
+  whole,
+  onWhole,
+  onShow,
+  linked,
+  onLink,
+}: {
+  path: string;
+  /** The symbol asked for, if any. */
+  name: string | null;
+  lookup: SymbolLookup | null;
+  /** The file's symbols; null when Archer can't read its language. */
+  symbols: SourceSymbol[] | null;
+  langName: string | null;
+  whole: boolean;
+  onWhole: (whole: boolean) => void;
+  onShow: (name: string) => void;
+  /** The symbol the source names now (undefined: not the source's own file). */
+  linked?: string | null;
+  onLink?: (symbol: string) => void;
+}) {
+  const found = lookup && lookup.matches.length > 0 ? lookup.matches : null;
+  const first = found?.[0];
+  const last = found ? Math.max(...found.map((m) => m.endLine)) : 0;
+  const file = baseName(path);
+  return (
+    <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-surface px-3 py-1.5 text-sm md:px-4">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        {name === null ? (
+          <span className="text-ink-3">
+            {symbols!.length} symbol{symbols!.length === 1 ? "" : "s"}
+          </span>
+        ) : first ? (
+          <>
+            <Icon.Symbol className="h-3.5 w-3.5 shrink-0 text-ink-2" />
+            <span className="mono min-w-0 truncate font-medium text-ink">{name}</span>
+            <span className="shrink-0 text-xs text-ink-3">
+              {KIND_LABEL[first.kind]} · {first.line === last ? `line ${first.line}` : `lines ${first.line}–${last}`}
+              {found!.length > 1 && ` · ${found!.length} declarations`}
+            </span>
+          </>
+        ) : (
+          <>
+            <Icon.Warning className="h-3.5 w-3.5 shrink-0 text-warn" />
+            <span className="min-w-0 text-ink-2">
+              {symbols === null ? (
+                <>
+                  Archer can&apos;t find symbols in {langName ? `${langName} files` : file}, so this is the whole file.
+                </>
+              ) : (
+                <>
+                  No <span className="mono font-medium text-ink">{name}</span> in {file}, so this is the whole file.
+                  {lookup!.suggestions.length > 0 && (
+                    <>
+                      {" "}
+                      Did you mean{" "}
+                      {lookup!.suggestions.map((s, i) => (
+                        <span key={s}>
+                          {i > 0 && " or "}
+                          <button type="button" onClick={() => onShow(s)} className="mono font-medium text-ink underline">
+                            {s}
+                          </button>
+                        </span>
+                      ))}
+                      ?
+                    </>
+                  )}
+                </>
+              )}
+            </span>
+          </>
+        )}
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        {onLink && first && name !== null && name !== linked && (
+          <Button size="sm" variant="primary" icon={<Icon.Link />} onClick={() => onLink(name)}>
+            Link this symbol
+          </Button>
+        )}
+        {first && (
+          <Segmented
+            label="Show"
+            value={whole ? "file" : "symbol"}
+            options={[
+              { value: "symbol", label: "Symbol" },
+              { value: "file", label: "Whole file" },
+            ]}
+            onChange={(v) => onWhole(v === "file")}
+          />
+        )}
+        {symbols && symbols.length > 0 && (
+          <Menu
+            width={300}
+            maxHeight={360}
+            header={<p className="px-2 py-1 text-xs font-medium text-ink-3">Symbols in {file}</p>}
+            items={symbols.map((sym) => {
+              const depth = sym.name.split(".").length - 1;
+              return {
+                label: `${"\u2003".repeat(depth)}${sym.name.slice(sym.name.lastIndexOf(".") + 1)}`,
+                hint: `${"\u2003".repeat(depth)}${KIND_LABEL[sym.kind]} · line ${sym.line}`,
+                icon: sym.name === name ? <Icon.Check /> : undefined,
+                onSelect: () => onShow(sym.name),
+              };
+            })}
+            trigger={({ toggle }) => (
+              <Button size="sm" icon={<Icon.Outline />} onClick={toggle}>
+                Symbols
+              </Button>
+            )}
+          />
+        )}
+      </div>
+    </div>
   );
 }
 

@@ -139,6 +139,15 @@ component <id> ["Display Name"] [@<type>] [{ <body> }]
     or a URL. Single-line string only. A component that lives in several places
     has one `src` line for each, kept in the order written. Agents start here when
     implementing or verifying the component; the app renders each one as a link.
+    A path to a file can name one declaration in it after `#`:
+    `src "apps/api/src/billing/invoices.ts#createInvoice"`, with `.` between a type
+    and its member (`service.ts#InvoiceService.refund`; a Rust `impl` method is
+    `Server.new`, a Go method `Server.Handle`). Archer finds symbols in TypeScript,
+    JavaScript, Python, Rust, Go and Java files: a symbol on any other file or on a
+    folder, or one that isn't a name, is `W309`, and one the file doesn't declare is
+    `W310`, which only tools that read the code report (`archer check`). Name a
+    symbol only when asked to; by default a component's `src` is its files and
+    folders.
     Cite only where the component itself is implemented — its entry points, its
     own folder — not every file it touches: shared helpers, UI primitives (a table
     or button component), imported libraries and utilities it merely uses are not
@@ -724,6 +733,8 @@ A document is **valid** when:
 | `W306` | color is a palette name or `#rrggbb` (§3.3)                      | warning (type's color drawn) |
 | `W307` | every call in a sequence travels on a connection (§6.1)          | warning  |
 | `W308` | a state machine has an initial state (§6.3)                      | warning  |
+| `W309` | a `src` symbol is a name, in a file Archer finds symbols in (§3.2) | warning  |
+| `W310` | a `src` symbol is declared in its file (§3.2; tools that read the code) | warning  |
 
 Errors block agent export ("copy as prompt") and mark the document invalid in the UI;
 the canvas still renders as much as it can. Warnings never block anything.

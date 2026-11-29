@@ -44,7 +44,8 @@ import { markdown } from "@codemirror/lang-markdown";
 import type { UserLibrary } from "@/lib/userLibrary";
 import { githubTreeUrl } from "@/lib/githubApi";
 import type { RepoLink } from "@/lib/github";
-import { repoSourcePath } from "@/lib/sourceView";
+import { repoSource } from "@/lib/sourceView";
+import { sourceWithSymbol } from "@archer/lang";
 import { displayColor, useIsDark } from "@/lib/useIsDark";
 import { connectionsOf, type ComponentLink, type LinkDirection } from "@/lib/connectionsOf";
 import { CodeEditor } from "./CodeMirror";
@@ -108,20 +109,50 @@ const SourceViewer = lazy(() => import("./SourceViewer").then((m) => ({ default:
 
 /**
  * The code viewer for a component's sources: `view(src)` opens one (a repo
- * path in the linked repository), and `viewer` renders it. `canView(src)`
- * says whether a source opens here or only as a link.
+ * path in the linked repository, on its symbol when it names one), and
+ * `viewer` renders it. `canView(src)` says whether a source opens here or
+ * only as a link. `onLink` (the edit form) lets the viewer point the source
+ * at one of the file's symbols.
  */
 function useSourceViewer(repo: RepoLink | null) {
-  const [open, setOpen] = useState<string | null>(null);
-  const canView = (src: string): boolean => repo !== null && repoSourcePath(src) !== null;
-  const view = (src: string) => setOpen(repoSourcePath(src));
+  const [open, setOpen] = useState<{ path: string; symbol?: string; onLink?: (src: string) => void } | null>(null);
+  const canView = (src: string): boolean => repo !== null && repoSource(src) !== null;
+  const view = (src: string, onLink?: (src: string) => void) => {
+    const at = repoSource(src);
+    if (at) setOpen({ ...at, onLink });
+  };
   const viewer =
     repo && open !== null ? (
       <Suspense fallback={null}>
-        <SourceViewer key={open} repo={repo} path={open} onClose={() => setOpen(null)} />
+        <SourceViewer
+          key={open.path}
+          repo={repo}
+          path={open.path}
+          symbol={open.symbol}
+          onLink={
+            open.onLink &&
+            ((symbol) => {
+              open.onLink!(sourceWithSymbol(open.path, symbol));
+              setOpen({ ...open, symbol });
+            })
+          }
+          onClose={() => setOpen(null)}
+        />
       </Suspense>
     ) : null;
   return { canView, view, viewer };
+}
+
+/** A `src` entry as it reads: its path, and the symbol it names set apart. */
+function SourceLabel({ src }: { src: string }) {
+  const at = repoSource(src);
+  if (!at?.symbol) return <>{src}</>;
+  return (
+    <>
+      {at.path}
+      <span className="font-semibold">#{at.symbol}</span>
+    </>
+  );
 }
 
 /* ------------------------------------------------------------ Text fields */
@@ -194,7 +225,7 @@ function SourcesField({
             <div key={`${path}:${i}:${src}`} className="flex items-center gap-1">
               <CommitInput className="min-w-0 flex-1" mono defaultValue={src} onCommit={(v) => replace(i, v)} />
               {code.canView(src) && (
-                <IconButton label="View code" size="sm" onClick={() => code.view(src)}>
+                <IconButton label="View code" size="sm" onClick={() => code.view(src, (v) => replace(i, v))}>
                   <Icon.Code />
                 </IconButton>
               )}
@@ -452,8 +483,11 @@ function PayloadReadouts({ payloads }: { payloads: PayloadNode[] }) {
  * Where a `src` entry opens: a URL as it is, a repo path (file or folder) in the
  * linked repository on GitHub. Null when there's nowhere to open it.
  */
-const sourceHref = (src: string, repo: RepoLink | null): string | null =>
-  isHttpUrl(src) ? src : repo ? githubTreeUrl(repo.owner, repo.name, repo.branch, src) : null;
+const sourceHref = (src: string, repo: RepoLink | null): string | null => {
+  if (isHttpUrl(src)) return src;
+  const at = repoSource(src);
+  return repo && at ? githubTreeUrl(repo.owner, repo.name, repo.branch, at.path) : null;
+};
 
 /**
  * A component as it reads: what it is, what it's for, where its code lives
@@ -535,7 +569,7 @@ export function ComponentDetails({
                             className="mono min-w-0 break-all text-left text-sm text-accent hover:underline"
                           >
                             <Icon.Code className="mr-1 inline h-3 w-3 align-[-1px]" />
-                            {src}
+                            <SourceLabel src={src} />
                           </button>
                           {href && (
                             <a

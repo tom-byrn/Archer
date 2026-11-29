@@ -17,6 +17,7 @@ import type {
 import * as account from "./auth";
 import { APP_URL, MCP_URL } from "./config";
 import { starterSource } from "./starter";
+import { repoRoot, symbolDiagnostics } from "./symbols";
 import { ToolError, callTool } from "./tools";
 
 /** Exit codes: 0 ok, 1 the documents have problems, 2 usage / IO / auth. */
@@ -92,8 +93,11 @@ export async function check(
   };
   for (const target of files) {
     if (target === STDIN) {
-      const a = analyzeFiles("-", () => readSource(STDIN), types);
+      const text = readSource(STDIN);
+      const a = analyzeFiles("-", () => text, types);
       for (const d of a.diagnostics) entry(STDIN).diagnostics.push(d);
+      // `src "file#Symbol"`: looked up in the repository the shell is in.
+      for (const d of symbolDiagnostics(parse(text).doc, repoRoot("."))) entry(STDIN).diagnostics.push(d);
       continue;
     }
     const dir = dirname(target);
@@ -106,7 +110,19 @@ export async function check(
         return undefined;
       }
     }, types);
-    for (const d of a.diagnostics) {
+    // `src "file#Symbol"`: each file's own components, looked up in the
+    // repository the document is in (src paths are repo-relative).
+    const root = repoRoot(dir);
+    const symbols = a.files.flatMap((f) => {
+      let text: string;
+      try {
+        text = readFileSync(join(dir, f), "utf8");
+      } catch {
+        return [];
+      }
+      return symbolDiagnostics(parse(text).doc, root).map((d) => ({ ...d, file: f }));
+    });
+    for (const d of [...a.diagnostics, ...symbols]) {
       const file = show(d.file);
       const key = `${file} ${d.code} ${d.span?.start.offset ?? ""} ${d.message}`;
       if (seen.has(key)) continue;

@@ -3,17 +3,38 @@
  * `src` entries it can open, and how a path reads in its breadcrumb.
  */
 
+import { normalizeRepoPath, parseSource } from "@archer/lang";
+
+/** A `src` entry the viewer opens: a repo path, and the symbol it names in it (`#…`). */
+export interface RepoSource {
+  path: string;
+  symbol?: string;
+}
+
 /**
- * A `src` entry as a repo path the viewer can read ("apps/api/src/" →
- * "apps/api/src"), or null for a URL or anything that leaves the repo.
+ * A `src` entry as a repo source the viewer can read
+ * ("apps/api/src/" → "apps/api/src", "a.ts#run" → a.ts and `run`), or null
+ * for a URL or anything that leaves the repo.
  */
-export function repoSourcePath(src: string): string | null {
-  const s = src.trim();
+export function repoSource(src: string): RepoSource | null {
+  const ref = parseSource(src);
   // A URL (or any scheme: mailto:, file:…) opens as a link instead.
-  if (s === "" || /^[a-z][a-z0-9+.-]*:/i.test(s)) return null;
-  const parts = s.split(/[\\/]+/).filter((p) => p !== "" && p !== ".");
-  if (parts.includes("..")) return null;
-  return parts.join("/");
+  if (ref.kind === "url" || ref.path.trim() === "") return null;
+  const path = normalizeRepoPath(ref.path.trim());
+  if (path === null) return null;
+  return ref.symbol ? { path, symbol: ref.symbol } : { path };
+}
+
+/** Just the path of `repoSource` (its symbol dropped). */
+export const repoSourcePath = (src: string): string | null => repoSource(src)?.path ?? null;
+
+/**
+ * Lines `first`–`last` (1-based, inclusive) of a text: what the viewer shows
+ * of a file when it opens on one symbol.
+ */
+export function sliceLines(text: string, first: number, last: number): string {
+  const lines = text.split("\n");
+  return lines.slice(Math.max(0, first - 1), Math.max(first - 1, last)).join("\n");
 }
 
 /** The last segment of a path ("" for the repo root). */

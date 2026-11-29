@@ -99,6 +99,19 @@ the request fails, it checks against the built-in catalog only. An unknown
 type is just a warning (`W301`), so this never turns a passing file into a
 failing one.
 
+A `src` that names a symbol (`src "apps/api/invoices.ts#createInvoice"`, see
+the language spec §3.2) is looked up in the code: `src` paths are
+repo-relative, so `check` reads them from the repository the document is in
+(the nearest folder above it with a `.git`, else the document's own folder).
+A symbol the file doesn't declare, or a file that isn't there, is a warning
+(`W310`), with the names it might have meant:
+
+```console
+$ archer check
+architecture.arch:12:1: warning W310: src "apps/api/invoices.ts#refund" on 'billing': apps/api/invoices.ts has no 'refund'. Did you mean 'InvoiceService.refund'?
+ok — 1 file, 0 errors, 1 warning
+```
+
 ### `archer fmt`
 
 ```

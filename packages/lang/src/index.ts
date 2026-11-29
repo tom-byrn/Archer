@@ -192,3 +192,16 @@ export {
   dirOf,
 } from "./files";
 export type { FileDiagnostic, ReadFile, Expanded, Mount } from "./files";
+export {
+  SYMBOL_LANGUAGES,
+  SYMBOL_LANGUAGE_NAMES,
+  symbolLanguage,
+  isSymbolName,
+  parseSource,
+  normalizeRepoPath,
+  sourceWithSymbol,
+  symbolProblem,
+} from "./sources";
+export type { SourceRef, SymbolLanguage, SymbolLanguageId } from "./sources";
+export { listSymbols, findSymbol, lookupSymbol, checkSourceSymbols } from "./symbols";
+export type { SourceSymbol, SymbolKind, SymbolLookup, SymbolCheckOptions, SyntaxNodeLike, TreeLike } from "./symbols";

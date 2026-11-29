@@ -11,6 +11,7 @@ import { COLORS, isColor } from "./colors";
 import { messageConnection, sequenceRows } from "./sequence";
 import { VIEW_LABELS, allViews, placeableIds } from "./views";
 import { resolveFile } from "./files";
+import { symbolProblem } from "./sources";
 import {
   pathToString,
   type ArchDoc,
@@ -128,7 +129,7 @@ export function validate(doc: ArchDoc, opts: ValidateOptions = {}): Diagnostic[]
 
   // E002 (unique ids per scope, components and planes alike), E003 (unique
   // payload names), E201 (payload formats), W301 (types), W304 (shapes),
-  // W305 (icons), W306 (colors)
+  // W305 (icons), W306 (colors), W309 (src symbols)
   forEachScope(doc, (scopePath, scope) => {
     const prefix = scopePath.join(".");
     const where = prefix === "" ? "the top level" : `'${prefix}'`;
@@ -188,6 +189,12 @@ export function validate(doc: ArchDoc, opts: ValidateOptions = {}): Diagnostic[]
           message: `Unknown icon '${n.icon}' on '${p}' — ignoring it. Icons are Phosphor names in snake case (list_types lists them).`,
           span: n.span,
         });
+      }
+
+      for (const src of n.src ?? []) {
+        const problem = symbolProblem(src);
+        if (problem)
+          diagnostics.push({ code: "W309", severity: "warning", message: `src "${src}" on '${p}': ${problem}`, span: n.span });
       }
 
       if (n.color !== undefined && !isColor(n.color)) {

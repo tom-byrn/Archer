@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SOURCE_MAX_BYTES, getSource } from "../lib/githubApi";
-import { languageFor } from "../lib/sourceLanguage";
-import { baseName, crumbs, formatBytes, parentPath, repoSourcePath } from "../lib/sourceView";
+import { languageFor, loadLanguage } from "../lib/sourceLanguage";
+import { fileSymbols } from "../lib/sourceSymbols";
+import { baseName, crumbs, formatBytes, parentPath, repoSource, repoSourcePath, sliceLines } from "../lib/sourceView";
 
 const respond = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -18,6 +19,20 @@ describe("repoSourcePath", () => {
     expect(repoSourcePath("mailto:team@example.com")).toBeNull();
     expect(repoSourcePath("../secrets")).toBeNull();
     expect(repoSourcePath("  ")).toBeNull();
+  });
+
+  it("reads the symbol a source names, after its path", () => {
+    expect(repoSource("./apps/api/invoices.ts#InvoiceService.refund")).toEqual({
+      path: "apps/api/invoices.ts",
+      symbol: "InvoiceService.refund",
+    });
+    expect(repoSource("apps/api/")).toEqual({ path: "apps/api" });
+    expect(repoSource("apps/api/invoices.ts#")).toEqual({ path: "apps/api/invoices.ts" });
+    expect(repoSourcePath("apps/api/invoices.ts#createInvoice")).toBe("apps/api/invoices.ts");
+    expect(repoSource("#createInvoice")).toBeNull();
+    expect(repoSource("https://github.com/acme/shop#readme")).toBeNull();
+    expect(sliceLines("a\nb\nc\nd", 2, 3)).toBe("b\nc");
+    expect(sliceLines("a\nb", 2, 2)).toBe("b");
   });
 
   it("splits paths for the breadcrumb, marking what lies inside the source", () => {
@@ -127,5 +142,30 @@ describe("getSource", () => {
     );
     expect(await getSource("t", "acme", "shop", "logo.png", "main")).toMatchObject({ content: null, omitted: "binary" });
     expect(await getSource("t", "acme", "shop", "dump.sql", "main")).toMatchObject({ content: null, omitted: "too_large" });
+  });
+});
+
+describe("fileSymbols", () => {
+  // The viewer finds symbols with the grammar it highlights with; these are
+  // the languages `#Symbol` covers, read through CodeMirror's own grammars.
+  const cases: Record<string, [string, string[]]> = {
+    "a.ts": ["export class Billing {\n  charge(): void {}\n}\nexport const send = 1;\n", ["Billing", "Billing.charge", "send"]],
+    "a.tsx": ["export default function Page() { return <main />; }\n", ["Page"]],
+    "a.js": ["export function Button() { return <b />; }\n", ["Button"]],
+    "a.py": ["class Billing:\n    def charge(self):\n        pass\n", ["Billing", "Billing.charge"]],
+    "a.pyi": ["def charge() -> None: ...\n", ["charge"]],
+    "a.rs": ["struct Billing;\nimpl Billing { fn charge(&self) {} }\n", ["Billing", "Billing.charge"]],
+    "a.go": ["package a\n\ntype Billing struct{}\n\nfunc (b *Billing) Charge() {}\n", ["Billing", "Billing.Charge"]],
+    "A.java": ["class Billing { void charge() {} }\n", ["Billing", "Billing.charge"]],
+  };
+  for (const [path, [text, want]] of Object.entries(cases))
+    it(`reads ${path}`, async () => {
+      const lang = (await loadLanguage(path))!;
+      expect(fileSymbols(path, text, lang.support)?.map((s) => s.name)).toEqual(want);
+    });
+
+  it("has no symbols for other languages", async () => {
+    const lang = (await loadLanguage("a.rb"))!;
+    expect(fileSymbols("a.rb", "class A\nend\n", lang.support)).toBeNull();
   });
 });
