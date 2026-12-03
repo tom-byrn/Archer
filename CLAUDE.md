@@ -35,6 +35,20 @@ Router + React Flow + Convex).
   workspaces. Env: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` + `CLERK_SECRET_KEY` in
   `.env.local`, `CLERK_JWT_ISSUER_DOMAIN` on the Convex deployment. Deploy
   runbook: `docs/deploy.md`.
+- Project limit: an account owns at most 15 projects (`PROJECT_LIMIT` in
+  `convex/limits.ts`). The account is the owner of the workspace a document
+  is made in, so an editor's documents in a team workspace count against its
+  owner, and the count covers the owner's personal workspace plus every team
+  workspace they own. `projectQuota` is the one check, run in the only two
+  places that insert documents (`documents.create`, `repoSync.create`);
+  `documents.quota` lets the dashboard disable its create buttons and say
+  why. Accounts already over the limit keep their documents. The admin (the
+  person `lib/admin.ts` names) has no limit: their Clerk user ids, one per
+  Clerk instance, are hard-coded in `convex/limits.ts`, since Convex sees only
+  a user id on the service path. An error meant for users must be a
+  `ConvexError` carrying the sentence: production Convex redacts a plain
+  `Error`'s message to "Server Error". The MCP tools, the GitHub routes and
+  `/new` show a string `ConvexError`'s data as written.
 - Hosted MCP: `apps/web/app/mcp/route.ts` serves the MCP server at `/mcp`
   (Streamable HTTP, stateless). Auth is MCP-standard OAuth with Clerk as the
   authorization server (dynamic client registration is ON in the Clerk
