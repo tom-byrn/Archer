@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { getFunctionName } from "convex/server";
+import { ConvexError } from "convex/values";
 import { parse } from "@archer/lang";
 import { fileSource, syncStatus, type StoredFile } from "../lib/repoSync";
 
@@ -120,6 +121,7 @@ process.env.GITHUB_API_URL = "https://gh.test";
 const { createFromRepo, handleWebhook, publishDocument, resolveConflict, syncDocument, linkFile } = await import(
   "../lib/server/repoSync"
 );
+const { POST: createProject } = await import("../app/api/github/projects/route");
 
 // -------------------------------------------------------------- fake GitHub
 
@@ -329,6 +331,29 @@ describe("From GitHub", () => {
     repo = new FakeRepo(true);
     repo.commit("main", { "architecture.arch": FILE }, "x", "sam");
     await expect(createFromRepo({ userId: "user_me", token: null }, WS, REF)).rejects.toMatchObject({ code: "no_access" });
+  });
+
+  it("answers with Convex's refusal when it is worded for the user (the project limit)", async () => {
+    const full = "You've reached the limit of 15 projects. Delete one to make room for another.";
+    // What ConvexHttpClient throws for a ConvexError: the server's message, with the data put back.
+    const refusal = new ConvexError<string>(`[CONVEX M(repoSync:create)] Server Error\nUncaught ConvexError: ${full}`);
+    refusal.data = full;
+    const call = convex.call;
+    const spy = vi
+      .spyOn(convex, "call")
+      .mockImplementation((name, a) => (name === "repoSync:create" ? Promise.reject(refusal) : call(name, a)));
+    try {
+      const res = await createProject(
+        new Request("https://app.test/api/github/projects", {
+          method: "POST",
+          body: JSON.stringify({ workspaceId: WS, repo: "acme/shop", branch: "main", path: "architecture.arch" }),
+        }),
+      );
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: full, code: "refused" });
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
