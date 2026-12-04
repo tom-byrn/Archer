@@ -65,12 +65,14 @@ const withTitle = (source: string, title: string): string => {
 function DocCard({
   doc,
   readOnly,
+  canDuplicate,
   onRename,
   onDuplicate,
   onDelete,
 }: {
   doc: DocRow;
   readOnly: boolean;
+  canDuplicate: boolean;
   onRename: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -130,7 +132,7 @@ function DocCard({
               : [
                   { label: "Open", icon: <Icon.External />, onSelect: () => router.push(`/documents/${doc._id}`) },
                   { label: "Rename", icon: <Icon.Pencil />, onSelect: onRename },
-                  { label: "Duplicate", icon: <Icon.Duplicate />, onSelect: onDuplicate },
+                  { label: "Duplicate", icon: <Icon.Duplicate />, disabled: !canDuplicate, onSelect: onDuplicate },
                   "separator",
                   { label: "Delete", icon: <Icon.Trash />, danger: true, onSelect: onDelete },
                 ]
@@ -478,6 +480,8 @@ function Dashboard() {
     api.documents.list,
     workspaceId ? { workspaceId } : "skip",
   ) as DocRow[] | undefined;
+  const quota = useQuery(api.documents.quota, workspaceId && canEdit ? { workspaceId } : "skip");
+  const blocked = quota?.blocked ?? null;
   const create = useMutation(api.documents.create);
   const remove = useMutation(api.documents.remove);
   const updateSource = useMutation(api.documents.updateSource);
@@ -534,10 +538,14 @@ function Dashboard() {
   const createButtons = (
     <>
       <span data-tour="import" className="flex gap-2">
-        <Button icon={<Icon.Diagram />} onClick={() => setSampleOpen(true)}>
+        <Button icon={<Icon.Diagram />} disabled={blocked !== null} onClick={() => setSampleOpen(true)}>
           From sample
         </Button>
-        <Button icon={<GitHubMark className="h-3.5 w-3.5" />} onClick={() => setGithubOpen(true)}>
+        <Button
+          icon={<GitHubMark className="h-3.5 w-3.5" />}
+          disabled={blocked !== null}
+          onClick={() => setGithubOpen(true)}
+        >
           From GitHub
         </Button>
       </span>
@@ -545,6 +553,7 @@ function Dashboard() {
         data-tour="new-document"
         variant="primary"
         icon={<Icon.Plus />}
+        disabled={blocked !== null}
         onClick={() => void (touring ? startFirst() : newDoc(BLANK, "Untitled"))}
       >
         New document
@@ -596,6 +605,9 @@ function Dashboard() {
         </>
       }
     >
+      {blocked && !empty && (
+        <p className="fade-in px-5 pt-6 text-right text-sm text-ink-3 sm:px-10">{blocked}</p>
+      )}
       {empty ? (
         <section className="landing-joints fade-in border-b border-line">
           <div className="relative overflow-hidden bg-ground px-6 py-20 text-center">
@@ -611,7 +623,10 @@ function Dashboard() {
                 coding agents read and write, so the diagram and the code never drift.
               </p>
               {canEdit ? (
-                <div className="flex justify-center gap-2 pt-6">{createButtons}</div>
+                <>
+                  <div className="flex justify-center gap-2 pt-6">{createButtons}</div>
+                  {blocked && <p className="pt-3 text-sm text-ink-3">{blocked}</p>}
+                </>
               ) : (
                 <p className="pt-6 text-sm text-ink-3">You have view access. Ask an owner to add documents.</p>
               )}
@@ -635,6 +650,7 @@ function Dashboard() {
                 key={d._id}
                 doc={d}
                 readOnly={!canEdit}
+                canDuplicate={blocked === null}
                 onRename={() => setPending({ kind: "rename", doc: d })}
                 onDuplicate={() => void duplicate(d)}
                 onDelete={() => setPending({ kind: "delete", doc: d })}

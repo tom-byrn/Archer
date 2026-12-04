@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { ConvexError } from "convex/values";
 import { z } from "zod";
 import {
   autoLayout,
@@ -113,6 +114,7 @@ const wrap =
       try {
         return await fn(args);
       } catch (e) {
+        if (e instanceof ConvexError && typeof e.data === "string") return fail(e.data);
         return fail(e instanceof Error ? e.message : String(e));
       }
     };

@@ -1,7 +1,8 @@
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { generateSlug, requireWorkspace, roleFor } from "./access";
-import { v, type Infer } from "convex/values";
+import { effectiveUser, generateSlug, requireWorkspace, roleFor } from "./access";
+import { ConvexError, v, type Infer } from "convex/values";
+import { projectQuota } from "./limits";
 import { author } from "./schema";
 
 type Author = Infer<typeof author>;
@@ -30,6 +31,16 @@ export const list = query({
           ? { owner: repo.owner, name: repo.name, branch: repo.branch, linkedAt: repo.linkedAt, ...(repo.path ? { path: repo.path } : {}) }
           : undefined,
       }));
+  },
+});
+
+/** How the workspace's owner stands against the project limit (convex/limits.ts), as the caller sees it. */
+export const quota = query({
+  args: { workspaceId: v.string(), apiKey: v.optional(v.string()) },
+  handler: async (ctx, { workspaceId, apiKey }) => {
+    await requireWorkspace(ctx, workspaceId, apiKey);
+    const caller = await effectiveUser(ctx, apiKey);
+    return projectQuota(ctx, workspaceId, caller!.userId);
   },
 });
 
@@ -155,6 +166,9 @@ export const create = mutation({
   },
   handler: async (ctx, { workspaceId, title, source, author: who, summary, apiKey }) => {
     await requireWorkspace(ctx, workspaceId, apiKey, "editor");
+    const caller = await effectiveUser(ctx, apiKey);
+    const quota = await projectQuota(ctx, workspaceId, caller!.userId);
+    if (quota?.blocked) throw new ConvexError(quota.blocked);
     const now = Date.now();
     const id = await ctx.db.insert("documents", {
       workspaceId,

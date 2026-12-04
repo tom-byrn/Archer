@@ -44,7 +44,8 @@ export type GitHubErrorCode =
   | "no_access"
   | "no_branch"
   | "no_write_access"
-  | "busy";
+  | "busy"
+  | "refused";
 
 export class GitHubClientError extends Error {
   constructor(

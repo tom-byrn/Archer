@@ -1,8 +1,9 @@
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { v, type Infer } from "convex/values";
+import { ConvexError, v, type Infer } from "convex/values";
 import { requireServer, requireServiceUser, requireWorkspace } from "./access";
 import { recordRevision } from "./documents";
+import { projectQuota } from "./limits";
 import { fileVersion, repoLink } from "./schema";
 
 /**
@@ -100,6 +101,8 @@ export const create = mutation({
   handler: async (ctx, a) => {
     const userId = requireServiceUser(a.apiKey);
     await requireWorkspace(ctx, a.workspaceId, a.apiKey, "editor");
+    const quota = await projectQuota(ctx, a.workspaceId, userId);
+    if (quota?.blocked) throw new ConvexError(quota.blocked);
     const file = checkFileRef(a.file);
     const now = Date.now();
     const repo: RepoLink = {

@@ -1,6 +1,7 @@
 import "server-only";
 import { ConvexHttpClient } from "convex/browser";
 import type { FunctionArgs } from "convex/server";
+import { ConvexError } from "convex/values";
 import { CURRENT_VERSION, format, isEmptyDiff, mountsOf, parse, splitFiles, type FileDiagnostic } from "@archer/lang";
 import { analyzeFiles, analyzeSource, formatDiagnostic, prepareSource, typeTags } from "@archer/mcp/analysis";
 import { api } from "@/convex/_generated/api";
@@ -766,8 +767,10 @@ export async function handleWebhook(event: string, payload: PushPayload): Promis
   return out;
 }
 
-/** JSON error response for a thrown SyncError / GitHubError. */
+/** JSON error response for a thrown SyncError / GitHubError, or a Convex refusal worded for the user. */
 export function syncErrorResponse(e: unknown): Response {
+  if (e instanceof ConvexError && typeof e.data === "string")
+    return Response.json({ error: e.data, code: "refused" }, { status: 403 });
   if (e instanceof SyncError)
     return Response.json(
       { error: e.message, code: e.code, ...(e.details ? { details: e.details } : {}) },

@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
 import { findExample } from "@archer/mcp/examples";
 import { api } from "@/convex/_generated/api";
 import { useWorkspace } from "@/lib/workspace";
@@ -43,7 +44,8 @@ function NewFromExample() {
   );
   const create = useMutation(api.documents.create);
   const started = useRef(false);
-  const [failed, setFailed] = useState(false);
+  /** Why the copy couldn't be made, once it failed. */
+  const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
     if (!example || !target || docs === undefined || started.current) return;
@@ -54,24 +56,23 @@ function NewFromExample() {
     const copy = docs.find((d) => d.source === example.source);
     if (copy) open(copy._id);
     else
-      create({ workspaceId: target, title: example.title, source: example.source }).then(
-        open,
-        () => setFailed(true),
+      create({ workspaceId: target, title: example.title, source: example.source }).then(open, (e: unknown) =>
+        setFailed(
+          e instanceof ConvexError && typeof e.data === "string"
+            ? e.data
+            : "Check that you can edit this workspace, then try again.",
+        ),
       );
   }, [example, target, docs, workspaceId, select, create, router]);
 
-  if (example && !failed) return <Opening title={example.title} />;
+  if (example && failed === null) return <Opening title={example.title} />;
   return (
     <div className="grid h-dvh place-items-center bg-bg text-base text-ink-2">
       <div className="text-center">
         <p className="font-display text-xl text-ink">
-          {failed ? "Couldn't create the document" : "Example not found"}
+          {failed !== null ? "Couldn't create the document" : "Example not found"}
         </p>
-        <p className="pt-1 text-sm text-ink-3">
-          {failed
-            ? "Check that you can edit this workspace, then try again."
-            : "The link may be out of date."}
-        </p>
+        <p className="pt-1 text-sm text-ink-3">{failed ?? "The link may be out of date."}</p>
         <Link
           href="/language/examples"
           className="mt-4 inline-block rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-surface-2"
