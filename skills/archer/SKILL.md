@@ -17,8 +17,6 @@ Run the CLI as `archer`, or as `npx -y archerctl` when it isn't installed.
 
 - `git ls-files '*.arch'`. The root is the file no other file names in a `use`
   or `import` line, usually `architecture.arch`.
-- `archer.json`, if present, links a file to an Archer project:
-  `{ "projects": { "architecture.arch": "<id>" } }`.
 - No `.arch` file: there is nothing to keep. Don't create one unless asked
   (`archer init` starts one).
 
@@ -113,8 +111,9 @@ diagram knowing the reason.
 ## Link to what you changed
 
 Hand the user a link to exactly what you changed:
-`https://tryarcher.dev/documents/<id>`, with the id from `archer.json`, an
-`editor_url` from the MCP tools, or Archer's pull request comment. Add a hash:
+`https://tryarcher.dev/documents/<id>`, with the project id from
+`archer.json`, an `editor_url` from the MCP tools, or Archer's pull request
+comment. Add a hash:
 
 | Hash | Opens |
 | --- | --- |
@@ -123,7 +122,7 @@ Hand the user a link to exactly what you changed:
 | `#view=checkout` | the view with id `checkout` |
 | `#c=orders.api&trace=down` | everything `orders.api` reaches: `down` what it calls, `up` what calls it, or `both` |
 
-`in` is the component whose inside is open; select a nested component there.
+A nested component is selected inside its parent: `in` is the parent's path.
 
 ## Documents stored in Archer
 
@@ -138,6 +137,6 @@ Code; https://tryarcher.dev/docs/mcp for other clients. Then:
 - If `get_project` returns `repository.path`, the document is stored in that
   file: edit the file in its repository instead.
 
-A file linked in `archer.json` is a copy of its project: `archer pull <file>
---force` before you edit, `archer push <file> -m "<why>"` after. Both need
-`archer login`.
+A file that `archer.json` links to a project is a copy of it: run
+`archer pull <file> --force` before you edit and `archer push <file> -m "<why>"`
+after. Both need `archer login`.
