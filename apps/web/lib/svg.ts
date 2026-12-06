@@ -10,12 +10,14 @@ import {
   EMPTY_PLANE_SIZE,
   LEAF_SIZE,
   autoLayout,
+  connectionKey,
   layoutMap,
   parse,
   planeTree,
   resolveColor,
   shapeOf,
   type ArchDoc,
+  type ChangeKind,
   type ComponentNode,
   type PlaneNode,
 } from "@archer/lang";
@@ -50,6 +52,19 @@ export interface RenderOptions {
    * them every type draws its glyph, as on the landing page.
    */
   logos?: Readonly<Record<string, Logo>>;
+  /**
+   * Mark changes the way the editor's diff mode does (canvas.css
+   * `arch-diff-*`), with a legend in the title row. Pass what `mergeForDiff`
+   * returned along with the document drawn (its `doc`).
+   */
+  diff?: DiffMarks;
+}
+
+/** What the diff mode marks: components and planes by path, connections by `connectionKey`. */
+export interface DiffMarks {
+  components: ReadonlyMap<string, ChangeKind>;
+  planes: ReadonlyMap<string, ChangeKind>;
+  connections: ReadonlyMap<string, ChangeKind>;
 }
 
 interface Palette {
@@ -63,6 +78,10 @@ interface Palette {
   line2: string;
   edge: string;
   fallback: string;
+  /** Diff marks: added, changed, removed. */
+  accent: string;
+  warn: string;
+  danger: string;
 }
 
 /* Copied from app/globals.css tokens. */
@@ -77,6 +96,9 @@ const LIGHT: Palette = {
   line2: "#d2ccc3",
   edge: "#8a8479",
   fallback: "#64748b",
+  accent: "#1a1916",
+  warn: "#b54708",
+  danger: "#b42318",
 };
 const DARK: Palette = {
   ground: "#121315",
@@ -89,7 +111,20 @@ const DARK: Palette = {
   line2: "#383c42",
   edge: "#7c8088",
   fallback: "#94a3b8",
+  accent: "#ecebe7",
+  warn: "#f2a33a",
+  danger: "#f0655a",
 };
+
+/**
+ * A change's mark (canvas.css "Diff view"): its color, and the fill it tints
+ * a box with (the `--*-soft` tokens, laid over the ground so it's opaque).
+ */
+const markOf = (kind: ChangeKind, P: Palette, dark: boolean): { color: string; fill: string } => {
+  const color = kind === "added" ? P.accent : kind === "changed" ? P.warn : P.danger;
+  return { color, fill: mix(color, P.ground, dark ? 0.14 : kind === "changed" ? 0.12 : 0.1) };
+};
+const MARK_LABELS: Record<ChangeKind, string> = { added: "Added", changed: "Changed", removed: "Removed" };
 
 const SANS = `-apple-system, "Inter", "Segoe UI", Roboto, sans-serif`;
 const MONO = `ui-monospace, "SF Mono", Menlo, monospace`;
@@ -203,7 +238,17 @@ interface Box {
   shape?: ShapeGeometry;
   /** It picked its own color (`color blue`), which `color` is: its card or outline takes a tint of it. */
   colored?: boolean;
+  /** How it changed, when drawing a diff (RenderOptions.diff). */
+  diff?: ChangeKind;
 }
+
+/** A ring 2px outside a box, as the canvas's `box-shadow: 0 0 0 2px` draws it. */
+const ringSvg = (x: number, y: number, w: number, h: number, rx: number, color: string): string =>
+  `<rect x="${x - 1}" y="${y - 1}" width="${w + 2}" height="${h + 2}" rx="${rx + 1}" fill="none" stroke="${color}" stroke-width="2"/>`;
+/** A removed box: faded, its name struck through. */
+const FADED = ` opacity="0.7"`;
+const STRUCK = ` text-decoration="line-through"`;
+const DASHED = ` stroke-width="1.5" stroke-dasharray="4 3"`;
 
 /**
  * How many components are nested in one, in its bottom-right corner (mirrors
@@ -219,6 +264,33 @@ const nestedBadge = (x: number, y: number, w: number, h: number, count: number, 
     glyphSvg("stack", 11, P.ink3, px + 4, py + 2.5) +
     `<text x="${px + 18}" y="${py + 11.5}" font-family='${SANS}' font-size="11" fill="${P.ink3}">${text}</text>`
   );
+};
+
+/**
+ * The marks a diff uses, each a swatch drawn like the mark and its name,
+ * right-aligned to `right`: how wide it is, and its markup.
+ */
+const legendSvg = (changes: ReadonlySet<ChangeKind>, P: Palette, dark: boolean) => {
+  const GAP = 14;
+  const items = (["added", "changed", "removed"] as const)
+    .filter((k) => changes.has(k))
+    .map((kind) => ({ kind, w: 22 + Math.ceil(MARK_LABELS[kind].length * 6.2) }));
+  const width = items.reduce((sum, i) => sum + i.w, 0) + GAP * (items.length - 1);
+  const svg = (right: number, baseline: number): string => {
+    let x = right - width;
+    return items
+      .map(({ kind, w }) => {
+        const m = markOf(kind, P, dark);
+        const outline = kind === "removed" ? ` stroke-width="1.5" stroke-dasharray="3 2"` : ` stroke-width="2"`;
+        const s =
+          `<rect x="${x + 1}" y="${baseline - 10}" width="14" height="11" rx="3" fill="${m.fill}" stroke="${m.color}"${outline}/>` +
+          `<text x="${x + 22}" y="${baseline}" font-family='${SANS}' font-size="11" fill="${P.ink2}">${MARK_LABELS[kind]}</text>`;
+        x += w + GAP;
+        return s;
+      })
+      .join("");
+  };
+  return { width, svg };
 };
 
 /** How far in from each side of a box its edges end: a shape's outline, or the card's border. */
@@ -259,6 +331,7 @@ export function renderArchSvg(source: string, opts: RenderOptions = {}): string 
       const own = item.kind === "component" ? resolveColor(item.color) : undefined;
       const w = size[0] * CELL;
       const h = size[1] * CELL;
+      const diff = (plane ? opts.diff?.planes : opts.diff?.components)?.get(path);
       boxes.push({
         path,
         node: item,
@@ -274,6 +347,7 @@ export function renderArchSvg(source: string, opts: RenderOptions = {}): string 
         ...(icon !== undefined ? { icon } : {}),
         ...(shape !== "box" ? { shape: shapeGeometry(shape, w, h) } : {}),
         ...(own !== undefined ? { colored: true } : {}),
+        ...(diff !== undefined ? { diff } : {}),
       });
       if (item.kind === "plane") walk(item, abs, [path, ...chain]);
     }
@@ -302,15 +376,20 @@ export function renderArchSvg(source: string, opts: RenderOptions = {}): string 
     const x = b.x + dx;
     const y = b.y + dy;
     const name = b.node.name ?? b.node.id;
+    // Diff marks: a ring (added, changed) or a dashed outline, faded (removed).
+    const mark = b.diff ? markOf(b.diff, P, dark) : undefined;
+    const removed = b.diff === "removed";
+    const ring = mark && !removed ? mark.color : undefined;
     if (b.plane) {
-      const stroke = alpha(b.color, 0.35);
-      const fill = b.node.type ? alpha(b.color, 0.05) : alpha(P.surface2, 0.5);
+      const stroke = removed ? mark!.color : alpha(b.color, 0.35);
+      const fill = b.node.type ? alpha(b.color, 0.05) : (mark?.fill ?? alpha(P.surface2, 0.5));
       out.push(
-        `<g>` +
-          `<rect x="${x}" y="${y}" width="${b.w}" height="${b.h}" rx="8" fill="${fill}" stroke="${stroke}"/>` +
+        `<g${removed ? FADED : ""}>` +
+          `<rect x="${x}" y="${y}" width="${b.w}" height="${b.h}" rx="8" fill="${fill}" stroke="${stroke}"${removed ? DASHED : ""}/>` +
+          (ring ? ringSvg(x, y, b.w, b.h, 8, ring) : "") +
           `<path d="M${x + 0.5} ${y + 32}h${b.w - 1}" stroke="${alpha(b.color, 0.2)}"/>` +
           iconSvg(b, 16, x + 10, y + 8, dark) +
-          `<text x="${x + 32}" y="${y + 20.5}" font-family='${SANS}' font-size="12" font-weight="600" fill="${P.ink}">${esc(fit(name, b.w - 44 - (b.node.type ? b.node.type.length * 6 + 10 : 0), 6.8))}</text>` +
+          `<text x="${x + 32}" y="${y + 20.5}" font-family='${SANS}' font-size="12" font-weight="600" fill="${P.ink}"${removed ? STRUCK : ""}>${esc(fit(name, b.w - 44 - (b.node.type ? b.node.type.length * 6 + 10 : 0), 6.8))}</text>` +
           (b.node.type
             ? `<text x="${x + b.w - 10}" y="${y + 20.5}" text-anchor="end" font-family='${MONO}' font-size="10" fill="${P.ink3}">${esc(b.node.type)}</text>`
             : "") +
@@ -327,15 +406,17 @@ export function renderArchSvg(source: string, opts: RenderOptions = {}): string 
       const textX = tile ? x + 12 + 32 + 10 : x + 12;
       const textW = b.w - (textX - x) - 10;
       const midY = y + b.h / 2;
+      const fill = mark?.fill ?? (b.colored ? mix(b.color, P.surface, 0.05) : P.surface);
+      const stroke = removed ? mark!.color : b.colored ? mix(b.color, P.line2, 0.45) : P.line2;
       out.push(
-        `<g>` +
-          // A second card behind it, like a stack, when components are nested in it.
-          (nested > 0
+        `<g${removed ? FADED : ""}>` +
+          // A second card behind it, like a stack, when components are nested in it
+          // (a ring takes its place, as the canvas's box-shadow does).
+          (nested > 0 && !ring
             ? `<rect x="${x + 3}" y="${y + 3}" width="${b.w}" height="${b.h}" rx="6" fill="${P.surface}" stroke="${P.line2}"/>`
             : "") +
-          (b.colored
-            ? `<rect x="${x}" y="${y}" width="${b.w}" height="${b.h}" rx="6" fill="${mix(b.color, P.surface, 0.05)}" stroke="${mix(b.color, P.line2, 0.45)}"/>`
-            : `<rect x="${x}" y="${y}" width="${b.w}" height="${b.h}" rx="6" fill="${P.surface}" stroke="${P.line2}"/>`) +
+          `<rect x="${x}" y="${y}" width="${b.w}" height="${b.h}" rx="6" fill="${fill}" stroke="${stroke}"${removed ? DASHED : ""}/>` +
+          (ring ? ringSvg(x, y, b.w, b.h, 6, ring) : "") +
           // A vendor's square icon (AWS) takes the tinted tile's place.
           (!tile
             ? ""
@@ -343,7 +424,7 @@ export function renderArchSvg(source: string, opts: RenderOptions = {}): string 
               ? logoSvg(b.logo, 32, tileX, tileY, dark)
               : `<rect x="${tileX}" y="${tileY}" width="32" height="32" rx="6" fill="${alpha(b.color, 0.14)}"/>` +
                 iconSvg(b, 18, tileX + 7, tileY + 7, dark)) +
-          `<text x="${textX}" y="${midY - 2}" font-family='${SANS}' font-size="13" font-weight="600" fill="${P.ink}">${esc(fit(name, textW, 6.8))}</text>` +
+          `<text x="${textX}" y="${midY - 2}" font-family='${SANS}' font-size="13" font-weight="600" fill="${P.ink}"${removed ? STRUCK : ""}>${esc(fit(name, textW, 6.8))}</text>` +
           `<text x="${textX}" y="${midY + 12}" font-family='${MONO}' font-size="10" fill="${P.ink3}">${esc(fit(sub, textW, 6.2))}</text>` +
           (nested > 0 ? nestedBadge(x, y, b.w, b.h, nested, P) : "") +
           `</g>`,
@@ -359,8 +440,15 @@ export function renderArchSvg(source: string, opts: RenderOptions = {}): string 
     .filter((b) => !b.plane)
     .map((b) => ({ x: b.x + dx, y: b.y + dy, w: b.w, h: b.h }));
   const chipRects: { x: number; y: number; w: number; h: number }[] = [];
-  let needEnd = false;
-  let needStart = false;
+  /** Arrowheads in use, by marker id: one per direction and color. */
+  const markers = new Map<string, { start: boolean; color: string }>();
+  const arrowhead = (start: boolean, change: ChangeKind | undefined, color: string): string => {
+    const id = `arrow-${start ? "start" : "end"}${change ? `-${change}` : ""}`;
+    markers.set(id, { start, color });
+    return `url(#${id})`;
+  };
+  const changes = new Set<ChangeKind>();
+  for (const b of boxes) if (b.diff) changes.add(b.diff);
   // Routed like the canvas (lib/edgeRoute.ts): bends go where the path clears
   // boxes and plane title bars, and around unrelated planes when possible.
   const obstaclesFor = (source: string, target: string): Obstacle[] => {
@@ -467,13 +555,16 @@ export function renderArchSvg(source: string, opts: RenderOptions = {}): string 
         ...(fanOut ? [far, bend, near] : fanIn ? [near, bend, far] : [bend, near, far]),
       );
     }
-    const markerEnd = c.arrow !== "--" ? ` marker-end="url(#arrow-end)"` : "";
-    const markerStart = c.arrow === "<->" ? ` marker-start="url(#arrow-start)"` : "";
-    if (c.arrow !== "--") needEnd = true;
-    if (c.arrow === "<->") needStart = true;
-    edgeOut.push(
-      `<path d="${d}" fill="none" stroke="${P.edge}" stroke-width="1.5"${markerEnd}${markerStart}/>`,
-    );
+    // Diff marks (canvas.css `arch-edge-diff-*`): colored and thicker, dashed when removed.
+    const change = opts.diff?.connections.get(connectionKey(c));
+    if (change) changes.add(change);
+    const color = change ? markOf(change, P, dark).color : P.edge;
+    const markerEnd = c.arrow !== "--" ? ` marker-end="${arrowhead(false, change, color)}"` : "";
+    const markerStart = c.arrow === "<->" ? ` marker-start="${arrowhead(true, change, color)}"` : "";
+    const stroke = change
+      ? `stroke="${color}" stroke-width="2"${change === "removed" ? ` stroke-dasharray="6 4"` : ""}`
+      : `stroke="${P.edge}" stroke-width="1.5"`;
+    edgeOut.push(`<path d="${d}" fill="none" ${stroke}${markerEnd}${markerStart}/>`);
     const parts: string[] = [];
     if (c.type) parts.push(c.type);
     if (c.label) parts.push(c.label);
@@ -503,15 +594,16 @@ export function renderArchSvg(source: string, opts: RenderOptions = {}): string 
       const lx = spot.x;
       const ly = spot.y;
       chipRects.push({ x: lx - lw / 2, y: ly - 9, w: lw, h: 18 });
+      const struck = change === "removed" ? STRUCK : "";
       chipOut.push(
         `<g>` +
-          `<rect x="${lx - lw / 2}" y="${ly - 9}" width="${lw}" height="18" rx="4" fill="${P.surface}" stroke="${P.line}"/>` +
+          `<rect x="${lx - lw / 2}" y="${ly - 9}" width="${lw}" height="18" rx="4" fill="${P.surface}" stroke="${change ? color : P.line}"/>` +
           (c.type
-            ? `<text x="${lx - lw / 2 + 6}" y="${ly + 3.5}" font-family='${MONO}' font-size="10" fill="${P.ink2}">${esc(c.type)}</text>` +
+            ? `<text x="${lx - lw / 2 + 6}" y="${ly + 3.5}" font-family='${MONO}' font-size="10" fill="${P.ink2}"${struck}>${esc(c.type)}</text>` +
               (c.label
-                ? `<text x="${lx - lw / 2 + 6 + c.type.length * 6 + 4}" y="${ly + 3.5}" font-family='${SANS}' font-size="10" fill="${P.ink}">· ${esc(c.label)}</text>`
+                ? `<text x="${lx - lw / 2 + 6 + c.type.length * 6 + 4}" y="${ly + 3.5}" font-family='${SANS}' font-size="10" fill="${P.ink}"${struck}>· ${esc(c.label)}</text>`
                 : "")
-            : `<text x="${lx - lw / 2 + 6}" y="${ly + 3.5}" font-family='${SANS}' font-size="10" fill="${P.ink}">${esc(c.label ?? "")}</text>`) +
+            : `<text x="${lx - lw / 2 + 6}" y="${ly + 3.5}" font-family='${SANS}' font-size="10" fill="${P.ink}"${struck}>${esc(c.label ?? "")}</text>`) +
           `</g>`,
       );
     }
@@ -519,24 +611,30 @@ export function renderArchSvg(source: string, opts: RenderOptions = {}): string 
 
   const defs =
     `<defs>` +
-    (needEnd
-      ? `<marker id="arrow-end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="${P.edge}"/></marker>`
-      : "") +
-    (needStart
-      ? `<marker id="arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M9 1L1 5L9 9z" fill="${P.edge}"/></marker>`
-      : "") +
+    [...markers]
+      .map(([id, m]) =>
+        m.start
+          ? `<marker id="${id}" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M9 1L1 5L9 9z" fill="${m.color}"/></marker>`
+          : `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="${m.color}"/></marker>`,
+      )
+      .join("") +
     `</defs>`;
 
+  // A diff's legend takes the wordmark's place, and widens the image when the title needs the room.
+  const legend = showTitle && changes.size > 0 ? legendSvg(changes, P, dark) : null;
+  const W = legend ? Math.max(width, Math.ceil(PAD + doc.title.length * 9 + 32 + legend.width + PAD)) : width;
   const title = showTitle
     ? `<text x="${PAD}" y="${PAD + 12}" font-family='${SANS}' font-size="16" font-weight="700" fill="${P.ink}">${esc(doc.title)}</text>` +
-      `<text x="${width - PAD}" y="${PAD + 12}" text-anchor="end" font-family='${SANS}' font-size="11" font-weight="600" letter-spacing="0.04em" fill="${P.ink3}">ARCHER</text>`
+      (legend
+        ? legend.svg(W - PAD, PAD + 12)
+        : `<text x="${W - PAD}" y="${PAD + 12}" text-anchor="end" font-family='${SANS}' font-size="11" font-weight="600" letter-spacing="0.04em" fill="${P.ink3}">ARCHER</text>`)
     : "";
 
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(doc.title)}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${height}" viewBox="0 0 ${W} ${height}" role="img" aria-label="${esc(doc.title)}">` +
     `<title>${esc(doc.title)}</title>` +
     defs +
-    (background ? `<rect width="${width}" height="${height}" fill="${P.ground}"/>` : "") +
+    (background ? `<rect width="${W}" height="${height}" fill="${P.ground}"/>` : "") +
     title +
     out.join("") +
     edgeOut.join("") +
@@ -556,8 +654,12 @@ function shapeSvg(b: Box, x: number, y: number, P: Palette, dark: boolean): stri
   // Tinted by its own color or a type that resolves; an unknown type keeps the
   // plain outline, as on the canvas.
   const tinted = b.colored === true || lookupType(b.node.type) !== undefined;
-  const stroke = tinted ? mix(b.color, P.line2, 0.45) : P.line2;
-  const fill = tinted ? mix(b.color, P.surface, 0.05) : P.surface;
+  // A shape shows its diff on the outline (canvas.css), not as a ring round its box.
+  const mark = b.diff ? markOf(b.diff, P, dark).color : undefined;
+  const removed = b.diff === "removed";
+  const stroke = mark ?? (tinted ? mix(b.color, P.line2, 0.45) : P.line2);
+  const fill = mark ? mix(mark, P.surface, removed ? 0.1 : 0.12) : tinted ? mix(b.color, P.surface, 0.05) : P.surface;
+  const outline = mark ? (removed ? ` stroke-width="1.5" stroke-dasharray="5 3"` : ` stroke-width="2"`) : "";
   const inside = b.node.kind === "component" ? b.node.children.length : 0;
   const sub = b.node.type ?? "";
   const c = g.content;
@@ -573,7 +675,7 @@ function shapeSvg(b: Box, x: number, y: number, P: Palette, dark: boolean): stri
 
   let svg =
     `<g transform="translate(${x} ${y})">` +
-    g.parts.map((d) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-linejoin="round"/>`).join("") +
+    g.parts.map((d) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-linejoin="round"${outline}/>`).join("") +
     (g.details ? `<path d="${g.details}" fill="none" stroke="${stroke}"/>` : "") +
     (g.dots ? `<path d="${g.dots}" fill="${stroke}"/>` : "") +
     `</g>`;
@@ -582,7 +684,7 @@ function shapeSvg(b: Box, x: number, y: number, P: Palette, dark: boolean): stri
     top += LABEL.glyph + LABEL.gap;
   }
   const name = (text: string, tx: number, ty: number, anchor: string) =>
-    `<text x="${tx}" y="${ty}"${anchor} font-family='${SANS}' font-size="13" font-weight="600" fill="${P.ink}">${esc(text)}</text>`;
+    `<text x="${tx}" y="${ty}"${anchor} font-family='${SANS}' font-size="13" font-weight="600" fill="${P.ink}"${removed ? STRUCK : ""}>${esc(text)}</text>`;
   lines.forEach((line, i) => {
     const lineTop = top + i * LABEL.nameLine;
     if (i === 0 && inline > 0) {
@@ -595,7 +697,7 @@ function shapeSvg(b: Box, x: number, y: number, P: Palette, dark: boolean): stri
   if (layout.sub)
     svg += `<text x="${mid}" y="${top + LABEL.subGap + 10}" text-anchor="middle" font-family='${typed ? MONO : SANS}' font-size="10" fill="${P.ink3}">${esc(fit(sub, c.w, 6.2))}</text>`;
   if (inside > 0) svg += nestedBadge(x, y, b.w, b.h, inside, P);
-  return `<g>${svg}</g>`;
+  return `<g${removed ? FADED : ""}>${svg}</g>`;
 }
 
 const invalidSvg = (P: Palette, background: boolean): string =>
