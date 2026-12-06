@@ -456,7 +456,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   const [menu, setMenu] = useState<{ target: ContextTarget; at: { x: number; y: number } } | null>(
     null,
   );
-  const [reveal, setReveal] = useState<{ path: string; nonce: number } | null>(null);
+  const [reveal, setReveal] = useState<{ paths: string[]; nonce: number } | null>(null);
   const exportRef = useRef<(() => void) | null>(null);
   const canvasApi = useRef<CanvasApi | null>(null);
   /** Where "Add component…" from the canvas menu should put the new one. */
@@ -1069,6 +1069,11 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   };
   // Lit only while the list it was picked from shows (the form doesn't list connections).
   const spotlit = spotlight !== null && spotlight.path === selectedPath && !editing ? spotlight.key : null;
+  /** The connection picked in the inspector's list, drawn lit. */
+  const litEdges = useMemo(
+    (): ReadonlySet<string> | null => (playMotion || spotlit === null ? null : new Set([spotlit])),
+    [playMotion, spotlit],
+  );
   const selCount = liveSel.nodes.length;
   const selPaths = () => liveSel.nodes.map((p) => p.split("."));
   /** The selection's planes, if any: they can't be nested in a component. */
@@ -1286,7 +1291,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
     if (scope.join(".") !== liveFocus.join(".")) setFocus(scope);
     setDiffView(null);
     setSel(only(path));
-    setReveal((r) => ({ path, nonce: (r?.nonce ?? 0) + 1 }));
+    setReveal((r) => ({ paths: [path], nonce: (r?.nonce ?? 0) + 1 }));
   };
 
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -2145,7 +2150,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               exportRef={exportRef}
               apiRef={canvasApi}
               readOnly={!editable}
-              highlightedEdge={playMotion ? null : spotlit}
+              highlightedEdges={litEdges}
               spotlightNodes={playNodes}
               playback={playMotion}
             />
