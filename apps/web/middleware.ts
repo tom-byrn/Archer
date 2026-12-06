@@ -19,6 +19,7 @@ const isPublic = createRouteMatcher([
   "/.well-known(.*)",
   // GitHub webhook deliveries: authenticated by their signature.
   "/api/github/webhook",
+  "/api/github/walkthrough",
 ]);
 
 const configured =

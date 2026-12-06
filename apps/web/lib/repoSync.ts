@@ -13,16 +13,23 @@
  */
 
 import {
+  autoLayout,
   diffDocs,
   format,
   isEmptyDiff,
   mergeDocs,
+  mergeForDiff,
   parse,
   summarizeDiff,
+  type ArchDoc,
+  type ChangeKind,
+  type ConnectionNode,
   type DiffSummary,
   type DocDiff,
   type MergeConflict,
 } from "@archer/lang";
+import { componentLink } from "./deepLink";
+import type { DiffMarks } from "./svg";
 
 /** What the repository file holds for a document: canonical form, layout stripped. */
 export const fileSource = (source: string): string => format(parse(source).doc, { stripLayout: true });
@@ -178,6 +185,7 @@ const FIELD_WORDS: Record<string, string> = {
   name: "name",
   type: "type",
   plane: "plane",
+  use: "file",
 };
 
 /** Default commit message / pull request title for publishing `diff`. */
@@ -225,5 +233,142 @@ export function publishBody(diff: DocDiff, editorUrl: string): string {
     ...(lines.length ? lines : ["- No architectural changes (formatting only)."]),
     "",
     `Edit it on the canvas: ${editorUrl}`,
+  ].join("\n");
+}
+
+/* ------------------------------------------- Pull request walkthrough */
+
+/** How the webhook finds a document's walkthrough comment on a pull request again. */
+export const walkthroughMarker = (documentId: string): string => `<!-- archer:walkthrough ${documentId} -->`;
+
+const emptyLike = (d: ArchDoc): ArchDoc => ({ ...d, components: [], planes: [], connections: [], sequences: [], flows: [], machines: [], models: [], layout: [], viewLayout: [] });
+
+/** What `head` changes in `base` (null: the file is new). */
+export function fileDiff(base: string | null, head: string): DocDiff {
+  const next = parse(head).doc;
+  return diffDocs(base === null ? emptyLike(next) : parse(base).doc, next);
+}
+
+/**
+ * `to` with `from`'s positions, as an import keeps them (`mergeLayout`):
+ * each item keeps its place unless it now sits on another plane, where it
+ * is placed afresh.
+ */
+function borrowLayout(from: ArchDoc, to: ArchDoc): ArchDoc {
+  const d = diffDocs(from, to);
+  const moved = new Set([...d.components, ...d.planes].filter((c) => c.fields?.includes("plane")).map((c) => c.path));
+  const layout = from.layout.map((e) => {
+    if (!moved.has(e.path.join("."))) return e;
+    const { at: _moved, ...rest } = e;
+    return rest;
+  });
+  return { ...to, layout };
+}
+
+/**
+ * The diagram of a change to the file, drawn the way the editor's diff mode
+ * draws one (`mergeForDiff`): `head`, with what it removed from `base` put
+ * back, and every change marked. The files have no layout, so both borrow
+ * the document's (`document`, the stored source); what it doesn't place is
+ * placed around the rest. `base` is null when the file is new.
+ */
+export function changeDiagram(document: string, base: string | null, head: string): { source: string; diff: DiffMarks } {
+  const positions = parse(document).doc;
+  const next = parse(head).doc;
+  const merged = mergeForDiff(
+    borrowLayout(positions, base === null ? emptyLike(next) : parse(base).doc),
+    borrowLayout(positions, next),
+  );
+  return {
+    source: format(autoLayout(merged.doc)),
+    diff: { components: merged.components, planes: merged.planes, connections: merged.connections },
+  };
+}
+
+/** What a pull request does to a document's architecture. */
+export type Walkthrough =
+  /** It changes it: how, and the diagram, light and dark. */
+  | { kind: "changes"; diff: DocDiff; images: { light: string; dark: string } }
+  /** It changes nothing (any more). */
+  | { kind: "none" }
+  /** The file at its head isn't a document Archer can read. */
+  | { kind: "problem"; message: string };
+
+export interface WalkthroughContext {
+  documentId: string;
+  /** The document's title in Archer. */
+  title: string;
+  /** The document in Archer (`/documents/<id>`). */
+  documentUrl: string;
+  /** Whether the document in Archer has this component or plane, so a link can open it. */
+  has: (path: string) => boolean;
+  /** The commit described (the pull request's head). */
+  head: string;
+}
+
+/** Text for markdown: no emphasis, links, HTML or @mentions from a title or a message. */
+const mdText = (s: string): string => s.replace(/[\\`*_[\]<>|~!#]/g, "\\$&").replace(/@/g, "@\u200b");
+/** A code span that holds `s` whatever backticks it has. */
+const code = (s: string): string => {
+  const run = Math.max(0, ...[...s.matchAll(/`+/g)].map((m) => m[0].length));
+  const fence = "`".repeat(run + 1);
+  return run > 0 ? `${fence} ${s} ${fence}` : `${fence}${s}${fence}`;
+};
+const attr = (s: string): string =>
+  s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const capitalized = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+const words = (list: string[]): string =>
+  list.length <= 1 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
+const connectionText = (c: ConnectionNode): string =>
+  `${c.source.join(".")} ${c.arrow} ${c.target.join(".")}${c.type !== undefined ? ` @${c.type}` : ""}${c.label !== undefined ? ` : ${JSON.stringify(c.label)}` : ""}`;
+const VERB: Record<ChangeKind, string> = { added: "Added", changed: "Changed", removed: "Removed" };
+const ORDER: Record<ChangeKind, number> = { added: 0, changed: 1, removed: 2 };
+const byKind = <T extends { kind: ChangeKind }>(list: readonly T[]): T[] =>
+  [...list].sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
+const VIEW_NOUN = { sequence: "sequence", flow: "flow", states: "state machine", entities: "data model" } as const;
+/** Most changes listed: a comment has a size limit, and a long list says little. */
+const MAX_LINES = 50;
+
+/**
+ * The walkthrough comment on a pull request for one document: its title,
+ * the change in one line, the diagram (light and dark, picked by the
+ * reader's GitHub theme), what changed, and a link to the document.
+ * Everything taken from the file is escaped or in a code span, since anyone
+ * can open a pull request.
+ */
+export function walkthroughComment(ctx: WalkthroughContext, w: Walkthrough): string {
+  const head = [walkthroughMarker(ctx.documentId), `### ${mdText(ctx.title)}`];
+  const open = `[Open in Archer](${ctx.documentUrl})`;
+  if (w.kind === "none") return [...head, "This pull request no longer changes the architecture.", "", open].join("\n");
+  if (w.kind === "problem") return [...head, mdText(w.message), "", open].join("\n");
+
+  const s = summarizeDiff(w.diff);
+  const item = (path: string) =>
+    ctx.has(path) ? `[${code(path)}](${ctx.documentUrl}${componentLink(path.split("."))})` : code(path);
+  const fields = (f: string[] | undefined) => (f?.length ? `: ${words(f.map((x) => FIELD_WORDS[x] ?? x))}` : "");
+  const lines = [
+    ...(w.diff.title ? [`- Renamed to ${mdText(w.diff.title.to)}`] : []),
+    ...byKind(w.diff.components).map((c) => `- ${VERB[c.kind]} ${item(c.path)}${fields(c.fields)}`),
+    ...byKind(w.diff.planes).map((p) => `- ${VERB[p.kind]} plane ${item(p.path)}${fields(p.fields)}`),
+    ...byKind(w.diff.connections).map(
+      (c) => `- ${VERB[c.kind]} connection ${code(connectionText(c.connection))}${c.kind === "changed" ? ": payloads" : ""}`,
+    ),
+    ...byKind(w.diff.views).map((v) => `- ${VERB[v.kind]} ${VIEW_NOUN[v.view]} ${code(v.id)}`),
+  ];
+  const listed =
+    lines.length > MAX_LINES ? [...lines.slice(0, MAX_LINES - 1), `- …and ${lines.length - MAX_LINES + 1} more`] : lines;
+  return [
+    ...head,
+    `${changeCount(s) > 0 ? capitalized(describeChanges(s)) : "Renamed"}, as of ${code(ctx.head.slice(0, 7))}.`,
+    "",
+    "<picture>",
+    `  <source media="(prefers-color-scheme: dark)" srcset="${attr(w.images.dark)}">`,
+    `  <source media="(prefers-color-scheme: light)" srcset="${attr(w.images.light)}">`,
+    `  <img alt="The architecture with this pull request's changes marked" src="${attr(w.images.light)}">`,
+    "</picture>",
+    "",
+    ...listed,
+    "",
+    open,
   ].join("\n");
 }

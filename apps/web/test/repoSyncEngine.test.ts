@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import { getFunctionName } from "convex/server";
 import { ConvexError } from "convex/values";
 import { parse } from "@archer/lang";
@@ -85,6 +85,11 @@ const convex = vi.hoisted(() => {
         doc!.repo = repo as unknown as Doc["repo"];
         return null;
       }
+      case "repoSync:storedDocument": {
+        if (a.serviceKey !== "svc_test-secret-0123456789abcdefghijklmnop") throw new Error("Not authorized.");
+        const d = state.docs.get(a.id);
+        return d?.repo.path && d.repo.linkedBy ? { workspaceId: d.workspaceId, linkedBy: d.repo.linkedBy } : null;
+      }
       case "repoSync:documentsForPush":
         if (a.serviceKey !== "svc_test-secret-0123456789abcdefghijklmnop") throw new Error("Not authorized.");
         return [...state.docs.values()]
@@ -107,10 +112,16 @@ vi.mock("convex/browser", () => ({
     }
   },
 }));
+const clerk = vi.hoisted(() => ({ tokenReads: 0 }));
 vi.mock("@clerk/nextjs/server", () => ({
   auth: async () => ({ userId: "user_me" }),
   clerkClient: async () => ({
-    users: { getUserOauthAccessToken: async () => ({ data: [{ token: "tok_me" }] }) },
+    users: {
+      getUserOauthAccessToken: async () => {
+        clerk.tokenReads++;
+        return { data: [{ token: "tok_me" }] };
+      },
+    },
   }),
 }));
 
@@ -122,6 +133,7 @@ const { createFromRepo, handleWebhook, publishDocument, resolveConflict, syncDoc
   "../lib/server/repoSync"
 );
 const { POST: createProject } = await import("../app/api/github/projects/route");
+const { GET: walkthroughImage } = await import("../app/api/github/walkthrough/route");
 
 // -------------------------------------------------------------- fake GitHub
 
@@ -135,6 +147,10 @@ class FakeRepo {
   blobs = new Map<string, string>();
   trees = new Map<string, { base: string; entries: { path: string; sha: string | null }[] }>();
   pending = new Map<string, { tree: string; parent: string; message: string }>();
+  comments: { id: number; issue: number; body: string; author: string }[] = [];
+  lastComment = 1000;
+  /** The Archer GitHub App is installed on the repository. */
+  app = false;
   private seq = 0;
   constructor(readonly isPrivate = false) {}
 
@@ -156,6 +172,23 @@ class FakeRepo {
   file(ref: string, path: string) {
     return this.at(ref)?.files.get(path);
   }
+  /** The newest commit both refs have, as GitHub's compare reports it. */
+  mergeBase(a: string, b: string): string | undefined {
+    const seen = new Set<string>();
+    for (let c = this.at(a); c; c = c.parent ? this.commits.get(c.parent) : undefined) seen.add(c.sha);
+    for (let c = this.at(b); c; c = c.parent ? this.commits.get(c.parent) : undefined) if (seen.has(c.sha)) return c.sha;
+    return undefined;
+  }
+  pullJson(pr: FakeRepo["pulls"][number]) {
+    return {
+      number: pr.number,
+      html_url: `https://gh.test/pull/${pr.number}`,
+      state: pr.state,
+      merged: pr.merged,
+      head: { ref: pr.head, sha: this.branches.get(pr.head) },
+      base: { ref: pr.base, sha: this.branches.get(pr.base) },
+    };
+  }
   merge(number: number) {
     const pr = this.pulls.find((p) => p.number === number)!;
     const head = this.at(pr.head)!;
@@ -169,14 +202,20 @@ class FakeRepo {
 
 let repo: FakeRepo;
 const requests: string[] = [];
+/** The token each request carried: "<method> <path> <token>". */
+const tokens: string[] = [];
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 async function github(input: string | URL | Request, init?: RequestInit): Promise<Response> {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
   const method = init?.method ?? "GET";
-  const authed = new Headers(init?.headers).has("authorization");
+  const auth = new Headers(init?.headers).get("authorization");
+  const authed = auth !== null;
   requests.push(`${method} ${url.pathname}`);
+  tokens.push(`${method} ${url.pathname} ${auth?.replace("Bearer ", "") ?? "-"}`);
+  if (/^\/app\/installations\/7\/access_tokens$/.test(url.pathname) && method === "POST")
+    return json(201, { token: "app_tok", expires_at: "2999-01-01T00:00:00Z" });
   const m = /^\/repos\/acme\/shop(\/.*)?$/.exec(url.pathname);
   if (!m || (repo.isPrivate && !authed)) return json(404, { message: "Not Found" });
   const rest = m[1] ?? "";
@@ -218,11 +257,34 @@ async function github(input: string | URL | Request, init?: RequestInit): Promis
   if (rest === "/pulls" && method === "POST") {
     const pr = { number: repo.pulls.length + 1, head: body.head, base: body.base, state: "open" as const, merged: false };
     repo.pulls.push(pr);
-    return json(201, { number: pr.number, html_url: `https://gh.test/pull/${pr.number}`, state: "open", merged: false, head: { ref: pr.head } });
+    return json(201, repo.pullJson(pr));
   }
   if ((x = /^\/pulls\/(\d+)$/.exec(rest))) {
     const pr = repo.pulls.find((p) => p.number === Number(x![1]));
-    return pr ? json(200, { number: pr.number, html_url: `https://gh.test/pull/${pr.number}`, state: pr.state, merged: pr.merged, head: { ref: pr.head } }) : json(404, {});
+    return pr ? json(200, repo.pullJson(pr)) : json(404, {});
+  }
+  if ((x = /^\/compare\/(\w+)\.\.\.(\w+)$/.exec(rest))) {
+    const base = repo.mergeBase(x[1]!, x[2]!);
+    return base ? json(200, { merge_base_commit: { sha: base } }) : json(404, { message: "Not Found" });
+  }
+  // Issue comments: the pull request's conversation.
+  if ((x = /^\/issues\/(\d+)\/comments$/.exec(rest))) {
+    const issue = Number(x[1]);
+    if (method === "GET") return json(200, repo.comments.filter((c) => c.issue === issue).map((c) => ({ id: c.id, body: c.body, user: { login: c.author } })));
+    const author = auth === "Bearer app_tok" ? "archer[bot]" : "me";
+    const c = { id: ++repo.lastComment, issue, body: body.body, author };
+    repo.comments.push(c);
+    return json(201, { id: c.id, body: c.body, user: { login: author } });
+  }
+  if ((x = /^\/issues\/comments\/(\d+)$/.exec(rest))) {
+    const c = repo.comments.find((k) => k.id === Number(x![1]));
+    if (!c) return json(404, { message: "Not Found" });
+    if (method === "DELETE") {
+      repo.comments = repo.comments.filter((k) => k !== c);
+      return new Response(null, { status: 204 });
+    }
+    c.body = body.body;
+    return json(200, { id: c.id, body: c.body, user: { login: c.author } });
   }
   // Git data API: what a commit of several files goes through.
   if (rest === "/git/blobs" && method === "POST") {
@@ -251,7 +313,7 @@ async function github(input: string | URL | Request, init?: RequestInit): Promis
     const sha = repo.commit(branch, changes, c.message, "sam");
     return json(200, { object: { sha } });
   }
-  if (rest === "/installation") return json(404, { message: "Not Found" });
+  if (rest === "/installation") return repo.app ? json(200, { id: 7 }) : json(404, { message: "Not Found" });
   return json(404, { message: `fake GitHub: no ${method} ${rest}` });
 }
 
@@ -294,6 +356,7 @@ beforeEach(() => {
   convex.state.docs.clear();
   convex.state.revisions.length = 0;
   requests.length = 0;
+  tokens.length = 0;
   repo = new FakeRepo();
   repo.commit("main", { "README.md": "# Shop\n", "architecture.arch": FILE }, "Describe the architecture", "sam");
   vi.stubGlobal("fetch", github);
@@ -538,6 +601,198 @@ describe("webhook", () => {
     });
     expect(closed.documents).toEqual([{ id, status: "pr_closed" }]);
     expect(doc(id).repo.pr).toBeUndefined();
+  });
+});
+
+describe("pull request walkthrough", () => {
+  const SITE = "https://tryarcher.dev";
+  /** A branch off main whose commit writes `files`, and a pull request from it into main. */
+  const openPr = (files: Record<string, string | null>, branch = "feature") => {
+    repo.branches.set(branch, repo.branches.get("main")!);
+    repo.commit(branch, files, "Work", "claude");
+    const pr = { number: repo.pulls.length + 1, head: branch, base: "main", state: "open" as const, merged: false };
+    repo.pulls.push(pr);
+    return pr.number;
+  };
+  const deliver = (number: number, action = "synchronize", installation?: number) =>
+    handleWebhook("pull_request", {
+      action,
+      repository: { name: "shop", owner: { login: "acme" } },
+      ...(installation ? { installation: { id: installation } } : {}),
+      pull_request: { number, base: { ref: "main" } },
+    });
+  const comments = (number: number) => repo.comments.filter((c) => c.issue === number);
+  /** The diagram's URL in a comment, as the browser asks for it. */
+  const imageUrl = (body: string, theme: "light" | "dark") =>
+    new RegExp(`<source media="\\(prefers-color-scheme: ${theme}\\)" srcset="([^"]+)">`).exec(body)![1]!.replace(/&amp;/g, "&");
+
+  it("comments once on a pull request that changes the architecture: the change, the diagram, links", async () => {
+    const id = await imported();
+    const pr = openPr({ "architecture.arch": edit(WITH_CACHE, 'desc "Orders"', 'desc "Orders and refunds"') });
+    const head = repo.branches.get("feature")!;
+    expect(await deliver(pr, "opened")).toEqual({ event: "pull_request", documents: [{ id, status: "commented" }] });
+    const [c] = comments(pr);
+    expect(comments(pr)).toHaveLength(1);
+    const lines = c!.body.split("\n");
+    expect(lines.slice(0, 3)).toEqual([
+      `<!-- archer:walkthrough ${id} -->`,
+      "### Shop",
+      `1 component added, 1 component changed, as of \`${head.slice(0, 7)}\`.`,
+    ]);
+    expect(lines.filter((l) => l.startsWith("- "))).toEqual([
+      "- Added `cache`",
+      `- Changed [\`api\`](${SITE}/documents/${id}#c=api): description`,
+    ]);
+    expect(lines.at(-1)).toBe(`[Open in Archer](${SITE}/documents/${id})`);
+    for (const theme of ["light", "dark"] as const) {
+      const url = new URL(imageUrl(c!.body, theme));
+      expect(url.origin + url.pathname).toBe(`${SITE}/api/github/walkthrough`);
+      expect(Object.fromEntries(url.searchParams)).toMatchObject({ doc: id, pr: String(pr), head, base: repo.mergeBase("main", head), theme });
+      expect(url.searchParams.get("sig")).toMatch(/^[0-9a-f]{64}$/);
+    }
+  });
+
+  it("leaves the one comment as it is when the same delivery comes again", async () => {
+    await imported();
+    const pr = openPr({ "architecture.arch": WITH_CACHE });
+    await deliver(pr, "opened");
+    const before = structuredClone(comments(pr));
+    requests.length = 0;
+    expect((await deliver(pr, "opened")).documents[0]?.status).toBe("comment_current");
+    expect(comments(pr)).toEqual(before);
+    expect(requests.filter((r) => !r.startsWith("GET"))).toEqual([]);
+  });
+
+  it("updates it for a new head, and a late delivery for the old head doesn't undo that", async () => {
+    await imported();
+    const pr = openPr({ "architecture.arch": WITH_CACHE });
+    await deliver(pr, "opened");
+    const first = comments(pr)[0]!;
+    repo.commit("feature", { "architecture.arch": edit(WITH_CACHE, "web -> api @http", "web -> api @http\nweb -> cache @tcp") }, "Read the cache", "claude");
+    const head = repo.branches.get("feature")!;
+    expect((await deliver(pr)).documents[0]?.status).toBe("comment_updated");
+    // The opened delivery again, after the synchronize one: still the newest head.
+    expect((await deliver(pr, "opened")).documents[0]?.status).toBe("comment_current");
+    expect(comments(pr)).toHaveLength(1);
+    expect(comments(pr)[0]!.id).toBe(first.id);
+    expect(comments(pr)[0]!.body).toContain(`as of \`${head.slice(0, 7)}\``);
+    expect(comments(pr)[0]!.body).toContain("- Added connection `web -> cache @tcp`");
+    expect(new URL(imageUrl(comments(pr)[0]!.body, "light")).searchParams.get("head")).toBe(head);
+  });
+
+  it("leaves a pull request that doesn't change the architecture alone", async () => {
+    await imported();
+    const readme = openPr({ "README.md": "# Shop!\n" }, "docs");
+    const reformatted = openPr({ "architecture.arch": FILE.replace("component db", "# The store\ncomponent db") }, "fmt");
+    expect((await deliver(readme, "opened")).documents[0]?.status).toBe("untouched");
+    expect((await deliver(reformatted, "opened")).documents[0]?.status).toBe("untouched");
+    expect(repo.comments).toEqual([]);
+  });
+
+  it("says so when the pull request stops changing the architecture", async () => {
+    const id = await imported();
+    const pr = openPr({ "architecture.arch": WITH_CACHE });
+    await deliver(pr, "opened");
+    repo.commit("feature", { "architecture.arch": FILE }, "Not yet", "claude");
+    expect((await deliver(pr)).documents[0]?.status).toBe("comment_updated");
+    expect(comments(pr).map((c) => c.body)).toEqual([
+      [`<!-- archer:walkthrough ${id} -->`, "### Shop", "This pull request no longer changes the architecture.", "", `[Open in Archer](${SITE}/documents/${id})`].join("\n"),
+    ]);
+  });
+
+  it("measures from where the branch left main, not from main now", async () => {
+    await imported();
+    const pr = openPr({ "architecture.arch": WITH_CACHE });
+    // main moves on after the branch: that change isn't the pull request's.
+    push(edit(FILE, 'component db "DB" @postgres', 'component db "DB" @postgres\n\ncomponent search "Search"'), "Add search");
+    await deliver(pr, "opened");
+    expect(comments(pr)[0]!.body.split("\n").filter((l) => l.startsWith("- "))).toEqual(["- Added `cache`"]);
+  });
+
+  it("says when the file at the head has errors", async () => {
+    await imported();
+    const pr = openPr({ "architecture.arch": edit(FILE, "web -> api @http", "web -> search @http") });
+    await deliver(pr, "opened");
+    const body = comments(pr)[0]!.body;
+    expect(body).toContain("has an error (E101 on line 14");
+    expect(body).not.toContain("<picture>");
+  });
+
+  it("keeps one comment when racing deliveries posted two", async () => {
+    const id = await imported();
+    const pr = openPr({ "architecture.arch": WITH_CACHE });
+    await deliver(pr, "opened");
+    const marker = `<!-- archer:walkthrough ${id} -->`;
+    repo.comments.push({ id: ++repo.lastComment, issue: pr, body: `${marker}\nstale`, author: "me" });
+    repo.comments.push({ id: ++repo.lastComment, issue: pr, body: "LGTM", author: "sam" });
+    await deliver(pr);
+    expect(comments(pr).map((c) => c.body.split("\n")[0])).toEqual([marker, "LGTM"]);
+  });
+
+  it("comments for each document on the branch, and one failing doesn't stop the others", async () => {
+    const a = await imported();
+    const { id: b } = await createFromRepo(ME, WS, { ...REF, path: "docs/system.arch" });
+    const pr = openPr({ "architecture.arch": WITH_CACHE, "docs/system.arch": 'arch "System" v0.2\n\ncomponent web "Web"\n' });
+    // The first document's reads fail on GitHub.
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
+      String(input).includes("/contents/architecture.arch") ? json(500, {}) : github(input, init),
+    );
+    const r = await deliver(pr, "opened");
+    expect(r.documents).toEqual([
+      { id: a, status: "error", message: "GitHub error 500" },
+      { id: b, status: "commented" },
+    ]);
+    expect(comments(pr)).toHaveLength(1);
+    expect(comments(pr)[0]!.body).toContain(`<!-- archer:walkthrough ${b} -->`);
+  });
+
+  it("serves the diagram to a signed URL only, marked and cached for good", async () => {
+    await imported();
+    const pr = openPr({ "architecture.arch": edit(edit(FILE, 'component web "Web" {\n  desc "Storefront"\n}\n\n', ""), "web -> api @http\n", "").replace('component db "DB" @postgres', 'component db "DB" @postgres\n\ncomponent cache "Cache" @redis') });
+    await deliver(pr, "opened");
+    const url = imageUrl(comments(pr)[0]!.body, "dark");
+    const res = await walkthroughImage(new Request(url));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/svg+xml; charset=utf-8");
+    expect(res.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    const svg = await res.text();
+    expect(svg).toContain(">Cache</text>");
+    expect(svg).toMatch(/<g opacity="0.7">[^]*?text-decoration="line-through">Web<\/text>/);
+    for (const word of [">Added<", ">Removed<"]) expect(svg).toContain(word);
+
+    const tampered = new URL(url);
+    tampered.searchParams.set("head", repo.branches.get("main")!);
+    expect((await walkthroughImage(new Request(tampered))).status).toBe(404);
+    const unsigned = new URL(url);
+    unsigned.searchParams.delete("sig");
+    expect((await walkthroughImage(new Request(unsigned))).status).toBe(404);
+    const light = new URL(url);
+    light.searchParams.set("theme", "light");
+    expect((await walkthroughImage(new Request(light))).status).toBe(404);
+  });
+
+  it("works as the GitHub App with no user token at all", async () => {
+    const id = await imported();
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    process.env.GITHUB_APP_ID = "123";
+    process.env.GITHUB_APP_PRIVATE_KEY = privateKey.export({ type: "pkcs1", format: "pem" }).toString();
+    repo.app = true;
+    try {
+      const pr = openPr({ "architecture.arch": WITH_CACHE });
+      clerk.tokenReads = 0;
+      tokens.length = 0;
+      expect((await deliver(pr, "opened", 7)).documents).toEqual([{ id, status: "commented" }]);
+      expect(comments(pr)[0]!.author).toBe("archer[bot]");
+      expect((await walkthroughImage(new Request(imageUrl(comments(pr)[0]!.body, "light")))).status).toBe(200);
+      expect(clerk.tokenReads).toBe(0);
+      // Every read and write in the repository went as the App (finding its installation takes the App's own JWT).
+      const calls = tokens.filter((t) => t.includes(" /repos/acme/shop/") && !t.includes(" /repos/acme/shop/installation "));
+      expect(calls.length).toBeGreaterThan(5);
+      expect(calls.filter((t) => !t.endsWith(" app_tok"))).toEqual([]);
+    } finally {
+      delete process.env.GITHUB_APP_ID;
+      delete process.env.GITHUB_APP_PRIVATE_KEY;
+    }
   });
 });
 
