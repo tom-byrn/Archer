@@ -144,6 +144,20 @@ describe("check --code", () => {
     expect(report.files[0].hints).toHaveLength(1);
   });
 
+  it("--strict passes a custom type it can't look up, fails a typo, and --json says whether the check passed", () => {
+    // Signed out, the workspace's types can't be read: a custom tag may well exist.
+    write("docs/typed.arch", `arch "Typed" v0.2\n\ncomponent a "A" @custom.widget\n`);
+    let r = archer(["check", "docs/typed.arch", "--strict"]);
+    expect(r.out).toContain("warning W301");
+    expect(r.code).toBe(0);
+    write("docs/typed.arch", `arch "Typed" v0.2\n\ncomponent a "A" @servce\n`);
+    expect(archer(["check", "docs/typed.arch", "--strict"]).code).toBe(1);
+    r = archer(["check", "docs/shop.arch", "--code", "--strict", "--json"]);
+    expect(r.code).toBe(1);
+    expect(JSON.parse(r.out)).toMatchObject({ valid: true, passed: false });
+    expect(JSON.parse(archer(["check", "docs/shop.arch", "--code", "--json"]).out)).toMatchObject({ valid: true, passed: true });
+  });
+
   it("takes --root as the folder src paths are relative to", () => {
     write("elsewhere/services/gone/x.ts", "");
     const r = archer(["check", "docs/shop.arch", "--code", "--root", "elsewhere"]);

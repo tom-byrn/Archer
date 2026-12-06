@@ -101,7 +101,9 @@ Signed in, `check` first fetches the custom types of your current workspace,
 so `@custom.*` tags validate cleanly. Signed out, with `--offline`, or when
 the request fails, it checks against the built-in catalog only. An unknown
 type is just a warning (`W301`), so this never turns a passing file into a
-failing one.
+failing one. That holds under `--strict` too: without the workspace's types
+a `@custom.*` tag can't be told from a typo, so its `W301` is printed and
+doesn't fail the check.
 
 #### Check against the code
 
@@ -155,7 +157,8 @@ missing `src` path is `missing` on its component. An import that no
 connection carries is `changed` on the importing component, with the imports
 in its note. The report replaces the project's last one, so a clean check
 clears it. `--report` needs a sign-in, and the project needs every component
-the file names, so push the file first.
+the file names, so push the file first. When several files are checked, one
+with no project is checked and left out of the report.
 
 To fail CI when the code drifts from the document:
 
@@ -481,6 +484,7 @@ read from stdin are named `<stdin>`.
 ```json
 {
   "valid": false,
+  "passed": false,
   "files": [
     {
       "file": "bad.arch",
@@ -500,7 +504,8 @@ read from stdin are named `<stdin>`.
 }
 ```
 
-`valid` is false when any file has an error. `line` and `col` are only
+`valid` is false when any file has an error. `passed` is false when the
+command exits `1`, which with `--strict` a warning causes too. `line` and `col` are only
 present when the problem has a position. With `--code`, a file can also have
 `hints`, the advice lines as strings. The exit code is the same as without
 `--json`.

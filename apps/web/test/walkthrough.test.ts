@@ -192,9 +192,13 @@ describe("the walkthrough comment", () => {
     );
     const body = walkthroughComment({ ...ctx, title: "Shop [x](https://evil.test) @octocat" }, { kind: "changes", diff: hostile, images });
     // Escaped markdown renders as the text it is; a zero-width space keeps @ from mentioning.
-    expect(body).toContain("### Shop \\[x\\](https://evil.test) @​octocat\n");
+    expect(body).toContain("### Shop \\[x\\](https:​//evil.test) @​octocat\n");
     expect(body).toContain("- Renamed to Shop \\<img src=x\\> @​octocat\n");
     expect(body).not.toContain("@octocat");
+    // GitHub links a bare address by itself, so one from the file is broken up too.
+    const renamed = diffDocs(parse(BASE).doc, parse(HEAD.replace('arch "Shop"', 'arch "Approve at https://evil.test or www.evil.test"')).doc);
+    const linked = walkthroughComment(ctx, { kind: "changes", diff: renamed, images });
+    expect(linked).toContain("- Renamed to Approve at https:​//evil.test or www​.evil.test\n");
     expect(body).toContain("- Added connection `` web -> db : \"a `b` c\" ``");
   });
 

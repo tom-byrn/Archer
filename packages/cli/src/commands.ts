@@ -105,7 +105,10 @@ export async function check(targets: string[], opts: CheckOptions): Promise<numb
   const files = expandTargets(targets);
   // Workspace custom types are a nicety here: signed out (or offline) they
   // only surface as W301 warnings, never errors.
-  const types = typeTags(opts.offline || !account.signedIn() ? [] : await customTypes().catch(() => []));
+  const custom = opts.offline || !account.signedIn() ? null : await customTypes().catch(() => null);
+  const types = typeTags(custom ?? []);
+  // Without the workspace's types a custom tag can't be told from a typo, so --strict lets it pass.
+  const unverifiable = (d: Diagnostic) => custom === null && d.code === "W301" && /^Unknown type '@custom\./.test(d.message);
 
   // Each target is checked with the files it uses (`use`, `import`), each
   // problem reported in its own file. A file reached from several targets is
@@ -171,13 +174,14 @@ export async function check(targets: string[], opts: CheckOptions): Promise<numb
   }
   const errors = results.reduce((n, r) => n + r.errors.length, 0);
   const warnings = results.reduce((n, r) => n + r.warnings.length, 0);
-  const failed = errors > 0 || (opts.strict === true && warnings > 0);
+  const failed = errors > 0 || (opts.strict === true && results.some((r) => r.warnings.some((d) => !unverifiable(d))));
 
   if (opts.json) {
     console.log(
       JSON.stringify(
         {
           valid: errors === 0,
+          passed: !failed,
           files: results.map((r) => ({
             file: r.file,
             valid: r.errors.length === 0,
@@ -212,16 +216,25 @@ const unbackedHint = (connections: ConnectionNode[]): string => {
   );
 };
 
-/** The project each document's findings go to; checked before anything runs. */
+/**
+ * The project each document's findings go to; checked before anything runs.
+ * A file with no project is checked and left out of the report, unless none has one.
+ */
 function reportLinks(targets: string[]): Map<string, string> {
   if (targets.includes(STDIN)) throw new UsageError("--report needs a file linked to a project, not stdin.");
   const projects = readLinks().projects;
   const links = new Map<string, string>();
+  const unlinked: string[] = [];
   for (const target of targets) {
     const id = projects[linkKey(target)];
-    if (!id) throw new UsageError(`${target} isn't linked to a project, so --report has nowhere to send its findings — run archer push ${target} first.`);
-    links.set(target, id);
+    if (id) links.set(target, id);
+    else unlinked.push(target);
   }
+  if (links.size === 0) {
+    const target = unlinked[0]!;
+    throw new UsageError(`${target} isn't linked to a project, so --report has nowhere to send its findings — run archer push ${target} first.`);
+  }
+  for (const target of unlinked) console.error(`${target}: not linked to a project, so nothing is reported for it`);
   if (!account.signedIn()) throw new UsageError("--report sends the findings to Archer — sign in first with archer login.");
   return links;
 }
@@ -230,12 +243,18 @@ function reportLinks(targets: string[]): Map<string, string> {
 async function reportDrift(links: Map<string, string>, findings: Map<string, DriftDiagnostic[]>): Promise<void> {
   await withServer(async (client) => {
     for (const [target, projectId] of links) {
-      const report = (findings.get(target) ?? []).map((d) => ({
-        status: d.code === "W309" ? "missing" : "changed",
-        path: d.component.join("."),
-        src: d.codePath,
-        note: d.message.slice(0, 1000),
-      }));
+      // The canvas shows one finding per component: a missing path outranks an import, and the notes join.
+      const byComponent = new Map<string, { status: "missing" | "changed"; path: string; src: string; note: string }>();
+      for (const d of findings.get(target) ?? []) {
+        const path = d.component.join(".");
+        const status = d.code === "W309" ? "missing" : "changed";
+        const had = byComponent.get(path);
+        if (!had) byComponent.set(path, { status, path, src: d.codePath, note: d.message });
+        else if (status === "missing" && had.status === "changed")
+          byComponent.set(path, { status, path, src: d.codePath, note: `${d.message} ${had.note}` });
+        else had.note = `${had.note} ${d.message}`;
+      }
+      const report = [...byComponent.values()].map((f) => ({ ...f, note: f.note.slice(0, 1000) }));
       const r = await callTool<DriftReported>(client, "report_drift", { project_id: projectId, findings: report }).catch(
         (e: unknown) => {
           if (e instanceof ToolError && e.message.startsWith("Invalid findings"))

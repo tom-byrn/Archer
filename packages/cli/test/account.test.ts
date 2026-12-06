@@ -276,6 +276,32 @@ ${extra}`;
     expect(host.convex.drift.get(id)?.findings).toEqual([]);
   });
 
+  it("check --code --report gives a component one finding, and leaves out a file with no project", async () => {
+    mkdirSync(join(dir, "apps/web"), { recursive: true });
+    mkdirSync(join(dir, "services/db"), { recursive: true });
+    write("apps/web/page.ts", `import { query } from "../../services/db/query";\n`);
+    write("services/db/query.ts", "export const query = 1;\n");
+    write("shop.arch", `arch "Shop" v0.2\n\ncomponent web "Web" {\n  src "apps/web"\n  src "apps/gone"\n}\n\ncomponent db "DB" {\n  src "services/db"\n}\n`);
+    expect((await run(["push", "shop.arch"])).code).toBe(0);
+    const id = JSON.parse(read("archer.json")).projects["shop.arch"] as string;
+    write("draft.arch", `arch "Draft" v0.2\n\ncomponent x "X"\n`);
+
+    const r = await run(["check", "--code", "--report"]);
+    expect(r.code, r.err).toBe(0);
+    expect(r.err).toContain("draft.arch: not linked to a project, so nothing is reported for it");
+    expect(r.err).toContain("— 1 missing");
+    expect(host.convex.drift.get(id)?.findings).toEqual([
+      {
+        status: "missing",
+        path: "web",
+        src: "apps/gone",
+        note:
+          `web names src "apps/gone", but there is no such file or folder in the code ` +
+          "web imports db in code (apps/web/page.ts → services/db/query.ts), but no connection joins them",
+      },
+    ]);
+  });
+
   it("lists and switches workspaces; projects follow the current one", async () => {
     write("shop.arch", SHOP);
     await run(["push", "shop.arch"]);

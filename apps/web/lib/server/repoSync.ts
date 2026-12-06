@@ -36,12 +36,14 @@ import {
   getMergeBase,
   getPullRequest,
   getRepo,
+  getTokenLogin,
   githubTokenForUser,
   lastCommitForPath,
   listArchFiles,
   listIssueComments,
   putFile,
   updateIssueComment,
+  type GitHubComment,
   type GitHubCommit,
   type GitHubFile,
 } from "@/lib/server/github";
@@ -758,10 +760,22 @@ export type WalkthroughOutcome =
   | "pr_gone";
 
 /**
+ * Whether a comment was written by the account this token comments as: the
+ * token's user, or for an installation token the Archer GitHub App. Anyone
+ * can post a comment that starts with the marker, so the marker alone
+ * doesn't make a comment ours.
+ */
+async function ownComments(token: string | null): Promise<(c: GitHubComment) => boolean> {
+  const login = await getTokenLogin(token);
+  const appId = Number(process.env.GITHUB_APP_ID?.trim() || NaN);
+  return (c) => (login !== null ? c.author === login : c.appId === appId);
+}
+
+/**
  * Make a pull request carry one walkthrough comment for a document, saying
- * `body`: the oldest comment with its marker is updated, others by the same
- * account (a racing delivery's) are deleted, and with none a comment is
- * posted when `post`. Safe to repeat.
+ * `body`: the oldest of our comments with its marker is updated, the others
+ * (a racing delivery's) are deleted, and with none a comment is posted when
+ * `post`. Safe to repeat.
  */
 async function upsertWalkthrough(
   token: string | null,
@@ -771,8 +785,11 @@ async function upsertWalkthrough(
   body: string,
   post: boolean,
 ): Promise<WalkthroughOutcome> {
+  const own = await ownComments(token);
   const ours = async () =>
-    (await listIssueComments(token, f.owner, f.name, number)).filter((c) => c.body.startsWith(marker)).sort((a, b) => a.id - b.id);
+    (await listIssueComments(token, f.owner, f.name, number))
+      .filter((c) => c.body.startsWith(marker) && own(c))
+      .sort((a, b) => a.id - b.id);
   let found = await ours();
   let posted = false;
   if (found.length === 0) {
@@ -784,8 +801,7 @@ async function upsertWalkthrough(
   }
   const [keep, ...extra] = found;
   if (!keep) return "commented";
-  for (const c of extra)
-    if (c.author === keep.author) await deleteIssueComment(token, f.owner, f.name, c.id).catch(() => undefined);
+  for (const c of extra) await deleteIssueComment(token, f.owner, f.name, c.id).catch(() => undefined);
   if (keep.body === body) return posted ? "commented" : "comment_current";
   await updateIssueComment(token, f.owner, f.name, keep.id, body);
   return posted ? "commented" : "comment_updated";
@@ -795,8 +811,10 @@ async function upsertWalkthrough(
  * Comment on a pull request into the document's branch with what it does
  * to the architecture (docs/repo-sync.md): the diagram of its head with the
  * changes marked, and the list of them. Reads the pull request as it is
- * now, so deliveries that come late, twice or out of order all leave the
- * one comment describing its current head. A pull request that doesn't
+ * now, and again after writing (a push may have landed meanwhile, and its
+ * delivery may have finished first), so deliveries that come late, twice,
+ * together or out of order all leave the one comment describing its
+ * current head. A pull request that doesn't
  * change the architecture gets no comment; one that stopped changing it
  * has its comment say so.
  */
@@ -805,6 +823,7 @@ export async function walkthroughPullRequest(
   workspaceId: string,
   documentId: string,
   number: number,
+  rounds = 3,
 ): Promise<WalkthroughOutcome> {
   const doc = await getDoc(actor, workspaceId, documentId);
   const f = doc.repo;
@@ -831,7 +850,10 @@ export async function walkthroughPullRequest(
     { documentId, title: doc.title, documentUrl, has: (path) => findItem(drawn, path.split(".")) !== undefined, head: pr.headSha },
     state,
   );
-  return upsertWalkthrough(actor.token, f, number, walkthroughMarker(documentId), body, state.kind !== "none");
+  const outcome = await upsertWalkthrough(actor.token, f, number, walkthroughMarker(documentId), body, state.kind !== "none");
+  const now = await getPullRequest(actor.token, f.owner, f.name, number);
+  if (now.headSha !== pr.headSha && rounds > 1) return walkthroughPullRequest(actor, workspaceId, documentId, number, rounds - 1);
+  return outcome;
 }
 
 /**

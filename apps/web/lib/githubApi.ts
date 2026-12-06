@@ -544,13 +544,28 @@ export interface GitHubComment {
   body: string;
   /** Login of the account that wrote it. */
   author: string;
+  /** The GitHub App it was written through, when one wrote it. */
+  appId: number | null;
 }
 
 const mapComment = (c: Record<string, unknown>): GitHubComment => ({
   id: c.id as number,
   body: (c.body as string | null) ?? "",
   author: (c.user as { login: string } | null)?.login ?? "",
+  appId: (c.performed_via_github_app as { id: number } | null | undefined)?.id ?? null,
 });
+
+/** The login of the user a token belongs to; null for a token with no user, as an App installation's is. */
+export async function getTokenLogin(token: string | null): Promise<string | null> {
+  if (!token) return null;
+  try {
+    const { data } = await github<{ login: string }>("/user", token);
+    return data.login;
+  } catch (e) {
+    if (e instanceof GitHubError && (e.status === 401 || e.status === 403)) return null;
+    throw e;
+  }
+}
 
 /** Most comments read from one issue or pull request; GitHub pages them 100 at a time. */
 const MAX_COMMENT_PAGES = 10;

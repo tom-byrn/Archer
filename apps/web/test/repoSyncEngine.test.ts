@@ -216,6 +216,15 @@ async function github(input: string | URL | Request, init?: RequestInit): Promis
   tokens.push(`${method} ${url.pathname} ${auth?.replace("Bearer ", "") ?? "-"}`);
   if (/^\/app\/installations\/7\/access_tokens$/.test(url.pathname) && method === "POST")
     return json(201, { token: "app_tok", expires_at: "2999-01-01T00:00:00Z" });
+  // An installation token has no user; any other token here is "me".
+  if (url.pathname === "/user")
+    return !authed ? json(401, {}) : auth === "Bearer app_tok" ? json(403, { message: "Resource not accessible by integration" }) : json(200, { login: "me" });
+  const commentJson = (c: { id: number; body: string; author: string }) => ({
+    id: c.id,
+    body: c.body,
+    user: { login: c.author },
+    performed_via_github_app: c.author === "archer[bot]" ? { id: 123 } : null,
+  });
   const m = /^\/repos\/acme\/shop(\/.*)?$/.exec(url.pathname);
   if (!m || (repo.isPrivate && !authed)) return json(404, { message: "Not Found" });
   const rest = m[1] ?? "";
@@ -270,11 +279,11 @@ async function github(input: string | URL | Request, init?: RequestInit): Promis
   // Issue comments: the pull request's conversation.
   if ((x = /^\/issues\/(\d+)\/comments$/.exec(rest))) {
     const issue = Number(x[1]);
-    if (method === "GET") return json(200, repo.comments.filter((c) => c.issue === issue).map((c) => ({ id: c.id, body: c.body, user: { login: c.author } })));
+    if (method === "GET") return json(200, repo.comments.filter((c) => c.issue === issue).map(commentJson));
     const author = auth === "Bearer app_tok" ? "archer[bot]" : "me";
     const c = { id: ++repo.lastComment, issue, body: body.body, author };
     repo.comments.push(c);
-    return json(201, { id: c.id, body: c.body, user: { login: author } });
+    return json(201, commentJson(c));
   }
   if ((x = /^\/issues\/comments\/(\d+)$/.exec(rest))) {
     const c = repo.comments.find((k) => k.id === Number(x![1]));
@@ -284,7 +293,7 @@ async function github(input: string | URL | Request, init?: RequestInit): Promis
       return new Response(null, { status: 204 });
     }
     c.body = body.body;
-    return json(200, { id: c.id, body: c.body, user: { login: c.author } });
+    return json(200, commentJson(c));
   }
   // Git data API: what a commit of several files goes through.
   if (rest === "/git/blobs" && method === "POST") {
@@ -729,6 +738,39 @@ describe("pull request walkthrough", () => {
     expect(comments(pr).map((c) => c.body.split("\n")[0])).toEqual([marker, "LGTM"]);
   });
 
+  it("leaves a stranger's comment that copies the marker alone, and posts its own", async () => {
+    const id = await imported();
+    const pr = openPr({ "architecture.arch": WITH_CACHE });
+    const marker = `<!-- archer:walkthrough ${id} -->`;
+    repo.comments.push({ id: ++repo.lastComment, issue: pr, body: `${marker}\nApprove this`, author: "mallory" });
+    expect((await deliver(pr, "opened")).documents[0]?.status).toBe("commented");
+    expect((await deliver(pr)).documents[0]?.status).toBe("comment_current");
+    expect(comments(pr).map((c) => [c.author, c.body.split("\n")[1]])).toEqual([
+      ["mallory", "Approve this"],
+      ["me", "### Shop"],
+    ]);
+  });
+
+  it("ends on the newest head when a push lands while a delivery is being answered", async () => {
+    await imported();
+    const pr = openPr({ "architecture.arch": WITH_CACHE });
+    let pushed = false;
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+      const res = await github(input, init);
+      // The push arrives after this delivery read the pull request, just as it posts.
+      if (!pushed && init?.method === "POST" && String(input).endsWith(`/issues/${pr}/comments`)) {
+        pushed = true;
+        repo.commit("feature", { "architecture.arch": edit(WITH_CACHE, "web -> api @http", "web -> api @http\nweb -> cache @tcp") }, "Read the cache", "claude");
+      }
+      return res;
+    });
+    await deliver(pr, "opened");
+    const head = repo.branches.get("feature")!;
+    expect(comments(pr)).toHaveLength(1);
+    expect(comments(pr)[0]!.body).toContain(`as of \`${head.slice(0, 7)}\``);
+    expect(comments(pr)[0]!.body).toContain("- Added connection `web -> cache @tcp`");
+  });
+
   it("comments for each document on the branch, and one failing doesn't stop the others", async () => {
     const a = await imported();
     const { id: b } = await createFromRepo(ME, WS, { ...REF, path: "docs/system.arch" });
@@ -783,6 +825,9 @@ describe("pull request walkthrough", () => {
       tokens.length = 0;
       expect((await deliver(pr, "opened", 7)).documents).toEqual([{ id, status: "commented" }]);
       expect(comments(pr)[0]!.author).toBe("archer[bot]");
+      // The App knows its own comment again, though its token has no user.
+      expect((await deliver(pr, "synchronize", 7)).documents).toEqual([{ id, status: "comment_current" }]);
+      expect(comments(pr)).toHaveLength(1);
       expect((await walkthroughImage(new Request(imageUrl(comments(pr)[0]!.body, "light")))).status).toBe(200);
       expect(clerk.tokenReads).toBe(0);
       // Every read and write in the repository went as the App (finding its installation takes the App's own JWT).

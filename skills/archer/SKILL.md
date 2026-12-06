@@ -94,7 +94,8 @@ the `src` paths name (JS/TS imports only):
   typed with how they talk: `@http`, `@sql`, `@depends` for a direct import).
   If it isn't, fix the import.
 
-`--root <dir>` is where `src` paths start when it isn't the current directory.
+`--root <dir>` is where `src` paths start when it isn't the nearest folder
+above the `.arch` file that holds `.git` (without one, the file's own folder).
 `--strict` exits 1 on warnings too, for CI. `--report` sends the findings to
 the linked Archer project, where they show on the canvas (needs
 `archer login`). Run it after any change that moves code or adds an import

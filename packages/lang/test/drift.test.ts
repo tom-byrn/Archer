@@ -42,6 +42,8 @@ describe("W309: src paths that don't exist", () => {
     const body = `component api "API" {
   src "services/api"
   src "./services/api/"
+  src "/services/api"
+  src "services//api/./main.ts"
   src "services/api/main.ts"
   src "services/gone"
   src "https://example.com/api"

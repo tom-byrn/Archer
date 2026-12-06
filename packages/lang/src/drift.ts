@@ -50,11 +50,13 @@ const EXAMPLES = 3;
 /** A URL rather than a repo path: `https://…`, `mailto:…`. */
 const isUrl = (src: string): boolean => /^[a-z][a-z0-9+.-]*:/i.test(src);
 
-/** A repo path as the code graph spells it: no `./` in front, no `/` behind; "" is the whole repository. */
-const normalize = (src: string): string => {
-  const p = src.trim().replace(/^(\.\/)+/, "").replace(/\/+$/, "");
-  return p === "." ? "" : p;
-};
+/** A repo path as the code graph spells it: no `/` or `./` in front, no empty or `.` segment, no `/` behind; "" is the whole repository. */
+const normalize = (src: string): string =>
+  src
+    .trim()
+    .split("/")
+    .filter((s) => s !== "" && s !== ".")
+    .join("/");
 
 const covers = (prefix: string, file: string): boolean =>
   prefix === "" || file === prefix || file.startsWith(prefix + "/");

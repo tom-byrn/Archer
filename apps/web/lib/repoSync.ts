@@ -306,8 +306,13 @@ export interface WalkthroughContext {
   head: string;
 }
 
-/** Text for markdown: no emphasis, links, HTML or @mentions from a title or a message. */
-const mdText = (s: string): string => s.replace(/[\\`*_[\]<>|~!#]/g, "\\$&").replace(/@/g, "@\u200b");
+/** Text for markdown: no emphasis, links (written or autolinked), HTML or @mentions from a title or a message. */
+const mdText = (s: string): string =>
+  s
+    .replace(/[\\`*_[\]<>|~!#]/g, "\\$&")
+    .replace(/@/g, "@\u200b")
+    .replace(/:\/\//g, ":\u200b//")
+    .replace(/\bwww\./gi, "www\u200b.");
 /** A code span that holds `s` whatever backticks it has. */
 const code = (s: string): string => {
   const run = Math.max(0, ...[...s.matchAll(/`+/g)].map((m) => m[0].length));
