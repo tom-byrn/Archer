@@ -824,7 +824,8 @@ export async function walkthroughPullRequest(
     if (isEmptyDiff(diff)) return { kind: "none" };
     return { kind: "changes", diff, images: { light: image("light"), dark: image("dark") } };
   })();
-  const documentUrl = `${SITE_URL}/documents/${documentId}`;
+  // A document shared by link is linked that way, so reviewers who aren't in its workspace can open it.
+  const documentUrl = doc.publicSlug ? `${SITE_URL}/share/${doc.publicSlug}` : `${SITE_URL}/documents/${documentId}`;
   const drawn = parse(doc.source).doc;
   const body = walkthroughComment(
     { documentId, title: doc.title, documentUrl, has: (path) => findItem(drawn, path.split(".")) !== undefined, head: pr.headSha },

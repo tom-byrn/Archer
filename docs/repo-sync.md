@@ -95,7 +95,9 @@ comment from Archer saying how: the document's title and a one-line summary,
 the diagram at the pull request's head with what's added, changed and
 removed marked (as the editor's diff mode marks them, in the reader's light
 or dark theme), the list of changes with each component linking to it in
-Archer, and a link to the document.
+Archer, and a link to the document. The links go to the document's share
+link when it has one, so reviewers outside the workspace can open them;
+otherwise to the document itself, which only members can open.
 
 - **When**: on the `pull_request` events *opened*, *synchronize* (new
   commits) and *reopened*, for every document stored on the pull request's
