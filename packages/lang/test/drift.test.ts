@@ -202,16 +202,17 @@ describe("documents in several files", () => {
       line: d.span?.start.line,
       message: d.message,
     }));
+    // In the order the components are written, the whole document through.
     expect(r).toEqual([
-      {
-        file: "billing/billing.arch",
-        line: 3,
-        message: `billing.ledger names src "services/ledger", but there is no such file or folder in the code`,
-      },
       {
         file: "architecture.arch",
         line: 3,
         message: "web imports billing.checkout in code (apps/web/page.tsx → services/checkout/c.ts), but no connection joins them",
+      },
+      {
+        file: "billing/billing.arch",
+        line: 3,
+        message: `billing.ledger names src "services/ledger", but there is no such file or folder in the code`,
       },
       {
         file: "billing/billing.arch",

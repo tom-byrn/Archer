@@ -1,5 +1,5 @@
-import { findComponent, forEachScope, isUnderPath } from "./scope";
-import type { ArchDoc, ConnectionNode, Diagnostic } from "./types";
+import { findComponent, isUnderPath } from "./scope";
+import type { ArchDoc, ComponentNode, ConnectionNode, Diagnostic } from "./types";
 
 /**
  * Drift between a document and the code its `src` paths name (`archer check
@@ -63,16 +63,19 @@ const covers = (prefix: string, file: string): boolean =>
 const related = (a: string, b: string): boolean => isUnderPath(a, b) || isUnderPath(b, a);
 
 export function checkDrift(doc: ArchDoc, graph: CodeGraph): DriftResult {
-  // Every component's paths, in declaration order (planes are transparent).
+  // Every component's paths, in the order they are written (planes are
+  // transparent: they hold no components of their own).
   const claims: { prefix: string; owner: string; src: string }[] = [];
   const order = new Map<string, number>();
-  forEachScope(doc, (path, scope) => {
-    for (const c of scope.components) {
+  const walk = (components: readonly ComponentNode[], path: readonly string[]) => {
+    for (const c of components) {
       const key = [...path, c.id].join(".");
       order.set(key, order.size);
       for (const src of c.src ?? []) if (!isUrl(src)) claims.push({ prefix: normalize(src), owner: key, src });
+      walk(c.children, [...path, c.id]);
     }
-  });
+  };
+  walk(doc.components, []);
 
   const existing = new Set<string>(graph.files);
   for (const f of graph.files) for (let i = f.indexOf("/"); i !== -1; i = f.indexOf("/", i + 1)) existing.add(f.slice(0, i));
@@ -120,7 +123,7 @@ export function checkDrift(doc: ArchDoc, graph: CodeGraph): DriftResult {
 
   const undeclared = [...pairs.values()]
     .filter((p) => !joined(p.from, p.to))
-    .sort((a, b) => order.get(a.from)! - order.get(b.from)! || order.get(a.to)! - order.get(b.to)!);
+    .sort((a, b) => order.get(a.to)! - order.get(b.to)!);
   for (const p of undeclared) {
     const imports = [...p.imports].sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
     const shown = imports.slice(0, EXAMPLES).map((i) => `${i.from} → ${i.to}`);
@@ -148,5 +151,7 @@ export function checkDrift(doc: ArchDoc, graph: CodeGraph): DriftResult {
     if (ownsCode(s) && ownsCode(t) && !imports(s, t)) unbacked.push(c);
   }
 
+  // Component by component, as written; W309 before W310 on each.
+  diagnostics.sort((a, b) => order.get(a.component.join("."))! - order.get(b.component.join("."))!);
   return { diagnostics, unbacked };
 }
