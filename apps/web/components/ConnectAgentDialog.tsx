@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { skillInstallCommand } from "@/lib/agentSkill";
 import { SITE_URL } from "@/lib/site";
 import { Dialog, Icon, IconButton, SwapIcon } from "./ui";
 
@@ -43,6 +44,7 @@ export function ConnectAgentDialog({
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
   const mcpUrl = `${origin || SITE_URL}/mcp`;
+  const skillCommand = skillInstallCommand(origin || SITE_URL);
 
   return (
     <Dialog open={open} onClose={onClose} title="Connect an agent" width={540}>
@@ -99,14 +101,34 @@ export function ConnectAgentDialog({
         </p>
       </div>
 
+      <div className="mt-4">
+        <div className="flex h-6 items-center">
+          <span className="eyebrow">Agent skill</span>
+        </div>
+        <div className="flex items-start gap-2 rounded-md border border-line bg-surface-2 p-2.5">
+          <code className="mono min-w-0 flex-1 whitespace-pre-wrap break-all text-sm leading-relaxed text-ink">
+            {skillCommand}
+          </code>
+          <CopyButton text={skillCommand} label="Copy command" />
+        </div>
+        <p className="pt-1.5 text-xs text-ink-3">
+          Run it in a repository to teach Claude Code, Codex, Cursor and other agents to keep its{" "}
+          <span className="mono">.arch</span> file true to the code as they change it.
+        </p>
+      </div>
+
       <p className="pt-4 text-xs text-ink-3">
         More in the docs:{" "}
         <a href="/docs/mcp" target="_blank" rel="noopener" className={docsLink}>
           MCP server
         </a>{" "}
-        (other clients, every tool) and{" "}
+        (other clients, every tool),{" "}
         <a href="/docs/cli" target="_blank" rel="noopener" className={docsLink}>
           CLI
+        </a>{" "}
+        and{" "}
+        <a href="/docs/cli#agent-skill" target="_blank" rel="noopener" className={docsLink}>
+          agent skill
         </a>
         .
       </p>

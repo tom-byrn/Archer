@@ -221,6 +221,87 @@ describe("signed in", () => {
     expect((await run(["check", "shop.arch"])).code).toBe(0);
   });
 
+  it("check --code --report sends the findings to the linked project, and an empty report once in sync", async () => {
+    const shop = (extra: string) => `arch "Shop" v0.2
+
+component web "Web" {
+  src "apps/web"
+}
+
+component db "DB" {
+  src "services/db"
+  src "services/gone"
+}
+${extra}`;
+    mkdirSync(join(dir, "apps/web"), { recursive: true });
+    mkdirSync(join(dir, "services/db"), { recursive: true });
+    write("apps/web/page.ts", `import { query } from "../../services/db/query";\n`);
+    write("services/db/query.ts", "export const query = 1;\n");
+    write("shop.arch", shop(""));
+    expect((await run(["push", "shop.arch"])).code).toBe(0);
+    const id = JSON.parse(read("archer.json")).projects["shop.arch"] as string;
+
+    let r = await run(["check", "shop.arch", "--code", "--report"]);
+    expect(r.code, r.err).toBe(0);
+    expect(r.err).toContain(`shop.arch: drift reported to ${host.appUrl}/documents/${id} — 1 missing, 1 changed`);
+    expect(host.convex.drift.get(id)).toMatchObject({
+      author: { kind: "agent", name: "Archer CLI" },
+      findings: [
+        {
+          status: "changed",
+          path: "web",
+          src: "apps/web/page.ts",
+          note: "web imports db in code (apps/web/page.ts → services/db/query.ts), but no connection joins them",
+        },
+        {
+          status: "missing",
+          path: "db",
+          src: "services/gone",
+          note: `db names src "services/gone", but there is no such file or folder in the code`,
+        },
+      ],
+    });
+
+    // A component the project doesn't have yet: nothing is recorded until the file is pushed.
+    write("shop.arch", shop(`\ncomponent cache {\n  src "services/cache"\n}\n`));
+    r = await run(["check", "shop.arch", "--code", "--report"]);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("push it first");
+
+    write("shop.arch", shop("\nweb -> db\n").replace(`  src "services/gone"\n`, ""));
+    expect((await run(["push", "shop.arch"])).code).toBe(0);
+    r = await run(["check", "shop.arch", "--code", "--report"]);
+    expect(r.code, r.err).toBe(0);
+    expect(r.err).toContain("— in sync");
+    expect(host.convex.drift.get(id)?.findings).toEqual([]);
+  });
+
+  it("check --code --report gives a component one finding, and leaves out a file with no project", async () => {
+    mkdirSync(join(dir, "apps/web"), { recursive: true });
+    mkdirSync(join(dir, "services/db"), { recursive: true });
+    write("apps/web/page.ts", `import { query } from "../../services/db/query";\n`);
+    write("services/db/query.ts", "export const query = 1;\n");
+    write("shop.arch", `arch "Shop" v0.2\n\ncomponent web "Web" {\n  src "apps/web"\n  src "apps/gone"\n}\n\ncomponent db "DB" {\n  src "services/db"\n}\n`);
+    expect((await run(["push", "shop.arch"])).code).toBe(0);
+    const id = JSON.parse(read("archer.json")).projects["shop.arch"] as string;
+    write("draft.arch", `arch "Draft" v0.2\n\ncomponent x "X"\n`);
+
+    const r = await run(["check", "--code", "--report"]);
+    expect(r.code, r.err).toBe(0);
+    expect(r.err).toContain("draft.arch: not linked to a project, so nothing is reported for it");
+    expect(r.err).toContain("— 1 missing");
+    expect(host.convex.drift.get(id)?.findings).toEqual([
+      {
+        status: "missing",
+        path: "web",
+        src: "apps/gone",
+        note:
+          `web names src "apps/gone", but there is no such file or folder in the code ` +
+          "web imports db in code (apps/web/page.ts → services/db/query.ts), but no connection joins them",
+      },
+    ]);
+  });
+
   it("lists and switches workspaces; projects follow the current one", async () => {
     write("shop.arch", SHOP);
     await run(["push", "shop.arch"]);

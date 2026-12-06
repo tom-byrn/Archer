@@ -471,15 +471,27 @@ export interface GitHubPull {
   merged: boolean;
   /** Head branch name. */
   head: string;
+  /** The commit at its head. */
+  headSha: string;
+  /** The branch it merges into, and that branch's commit GitHub last compared it with. */
+  base: string;
+  baseSha: string;
 }
 
-const mapPull = (p: Record<string, unknown>): GitHubPull => ({
-  number: p.number as number,
-  url: p.html_url as string,
-  state: p.state === "open" ? "open" : "closed",
-  merged: !!p.merged || !!p.merged_at,
-  head: (p.head as { ref: string }).ref,
-});
+const mapPull = (p: Record<string, unknown>): GitHubPull => {
+  const head = p.head as { ref: string; sha: string };
+  const base = p.base as { ref: string; sha: string };
+  return {
+    number: p.number as number,
+    url: p.html_url as string,
+    state: p.state === "open" ? "open" : "closed",
+    merged: !!p.merged || !!p.merged_at,
+    head: head.ref,
+    headSha: head.sha,
+    base: base.ref,
+    baseSha: base.sha,
+  };
+};
 
 export async function createPullRequest(
   token: string | null,
@@ -505,6 +517,108 @@ export async function getPullRequest(
     token,
   );
   return mapPull(data);
+}
+
+/**
+ * The newest commit `base` and `head` have in common: what a pull request's
+ * changes are measured from, as GitHub's "Files changed" measures them.
+ */
+export async function getMergeBase(
+  token: string | null,
+  owner: string,
+  name: string,
+  base: string,
+  head: string,
+): Promise<string> {
+  const { data } = await github<{ merge_base_commit: { sha: string } }>(
+    `/repos/${enc(owner)}/${enc(name)}/compare/${enc(base)}...${enc(head)}?per_page=1`,
+    token,
+  );
+  return data.merge_base_commit.sha;
+}
+
+/* ------------------------------------------------------------------ Comments */
+
+export interface GitHubComment {
+  id: number;
+  body: string;
+  /** Login of the account that wrote it. */
+  author: string;
+  /** The GitHub App it was written through, when one wrote it. */
+  appId: number | null;
+}
+
+const mapComment = (c: Record<string, unknown>): GitHubComment => ({
+  id: c.id as number,
+  body: (c.body as string | null) ?? "",
+  author: (c.user as { login: string } | null)?.login ?? "",
+  appId: (c.performed_via_github_app as { id: number } | null | undefined)?.id ?? null,
+});
+
+/** The login of the user a token belongs to; null for a token with no user, as an App installation's is. */
+export async function getTokenLogin(token: string | null): Promise<string | null> {
+  if (!token) return null;
+  try {
+    const { data } = await github<{ login: string }>("/user", token);
+    return data.login;
+  } catch (e) {
+    if (e instanceof GitHubError && (e.status === 401 || e.status === 403)) return null;
+    throw e;
+  }
+}
+
+/** Most comments read from one issue or pull request; GitHub pages them 100 at a time. */
+const MAX_COMMENT_PAGES = 10;
+
+/** The comments on an issue or pull request (its conversation), oldest first. */
+export async function listIssueComments(
+  token: string | null,
+  owner: string,
+  name: string,
+  number: number,
+): Promise<GitHubComment[]> {
+  const all: GitHubComment[] = [];
+  for (let page = 1; page <= MAX_COMMENT_PAGES; page++) {
+    const { data, link } = await github<Record<string, unknown>[]>(
+      `/repos/${enc(owner)}/${enc(name)}/issues/${number}/comments?per_page=100&page=${page}`,
+      token,
+    );
+    all.push(...data.map(mapComment));
+    if (!link?.includes('rel="next"')) break;
+  }
+  return all;
+}
+
+export async function createIssueComment(
+  token: string | null,
+  owner: string,
+  name: string,
+  number: number,
+  body: string,
+): Promise<GitHubComment> {
+  const { data } = await github<Record<string, unknown>>(
+    `/repos/${enc(owner)}/${enc(name)}/issues/${number}/comments`,
+    token,
+    { method: "POST", body: JSON.stringify({ body }) },
+  );
+  return mapComment(data);
+}
+
+export async function updateIssueComment(
+  token: string | null,
+  owner: string,
+  name: string,
+  id: number,
+  body: string,
+): Promise<void> {
+  await github(`/repos/${enc(owner)}/${enc(name)}/issues/comments/${id}`, token, {
+    method: "PATCH",
+    body: JSON.stringify({ body }),
+  });
+}
+
+export async function deleteIssueComment(token: string | null, owner: string, name: string, id: number): Promise<void> {
+  await github(`/repos/${enc(owner)}/${enc(name)}/issues/comments/${id}`, token, { method: "DELETE" });
 }
 
 /* ---------------------------------------------------------------- GitHub App */

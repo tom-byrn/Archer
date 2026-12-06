@@ -1,35 +1,49 @@
 import "server-only";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { ConvexHttpClient } from "convex/browser";
 import type { FunctionArgs } from "convex/server";
 import { ConvexError } from "convex/values";
-import { CURRENT_VERSION, format, isEmptyDiff, mountsOf, parse, splitFiles, type FileDiagnostic } from "@archer/lang";
+import { CURRENT_VERSION, findItem, format, isEmptyDiff, mountsOf, parse, splitFiles, type FileDiagnostic } from "@archer/lang";
 import { analyzeFiles, analyzeSource, formatDiagnostic, prepareSource, typeTags } from "@archer/mcp/analysis";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import {
+  changeDiagram,
   draftDiff,
+  fileDiff,
   fileSource,
   planSync,
   publishBody,
   publishTitle,
   resolveMerge,
+  walkthroughComment,
+  walkthroughMarker,
   type StoredFile,
+  type Walkthrough,
 } from "@/lib/repoSync";
 import { SITE_URL } from "@/lib/site";
+import type { DiffMarks } from "@/lib/svg";
 import {
   GitHubError,
   appTokenForRepo,
   commitFiles,
   createBranch,
+  createIssueComment,
   createPullRequest,
+  deleteIssueComment,
   getBranchHead,
   getFile,
+  getMergeBase,
   getPullRequest,
   getRepo,
+  getTokenLogin,
   githubTokenForUser,
   lastCommitForPath,
   listArchFiles,
+  listIssueComments,
   putFile,
+  updateIssueComment,
+  type GitHubComment,
   type GitHubCommit,
   type GitHubFile,
 } from "@/lib/server/github";
@@ -259,6 +273,13 @@ async function readDocFiles(
 const fileError = (root: string, d: FileDiagnostic) =>
   `${d.code}${d.file !== root ? ` in ${d.file}` : ""}${d.span ? ` on line ${d.span.start.line}` : ""}: ${d.message.replace(/\.$/, "")}`;
 
+/** "architecture.arch at 1a2b3c4 has 2 errors (E101 on line 3: …; …)" */
+const errorsIn = (root: string, sha: string, errors: FileDiagnostic[]) =>
+  `${root} at ${short(sha)} has ${errors.length === 1 ? "an error" : `${errors.length} errors`} (${errors
+    .slice(0, 2)
+    .map((d) => fileError(root, d))
+    .join("; ")})`;
+
 /* ---------------------------------------------------------------- Sync */
 
 export type SyncOutcome =
@@ -311,12 +332,7 @@ export async function syncDocument(actor: Actor, workspaceId: string, documentId
     }
 
     if (file.errors.length > 0) {
-      const n = file.errors.length;
-      const which = file.errors
-        .slice(0, 2)
-        .map((d) => fileError(f.path, d))
-        .join("; ");
-      const message = `${f.path} at ${short(head.sha)} has ${n === 1 ? "an error" : `${n} errors`} (${which}). Archer keeps the last good version until it's fixed.`;
+      const message = `${errorsIn(f.path, head.sha, file.errors)}. Archer keeps the last good version until it's fixed.`;
       if (f.problem?.commit !== head.sha)
         await setState(actor, doc, { ...clearPr, problem: { message, commit: head.sha, at: now } });
       return { status: "problem", message };
@@ -683,6 +699,184 @@ export async function archFiles(actor: Actor, owner: string, name: string, branc
   return listArchFiles(actor.token, owner, name, sha);
 }
 
+/* ------------------------------------------------ Pull request walkthrough */
+
+/** What a signed walkthrough image URL names; the signature covers all of it. */
+export interface WalkthroughImage {
+  documentId: string;
+  pr: number;
+  /** The commit the pull request's changes are measured from (its merge base). */
+  base: string;
+  head: string;
+  theme: "light" | "dark";
+}
+
+const imageSignature = (p: WalkthroughImage): Buffer =>
+  createHmac("sha256", secret())
+    .update(["archer-walkthrough-v1", p.documentId, p.pr, p.base, p.head, p.theme].join("\n"))
+    .digest();
+
+/** The diagram's public URL, signed so it names this diagram and nothing else. */
+export const walkthroughImageUrl = (p: WalkthroughImage): string =>
+  `${SITE_URL}/api/github/walkthrough?${new URLSearchParams({
+    doc: p.documentId,
+    pr: String(p.pr),
+    base: p.base,
+    head: p.head,
+    theme: p.theme,
+    sig: imageSignature(p).toString("hex"),
+  })}`;
+
+const COMMIT = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+
+/** The image a walkthrough URL's query names, or null unless it's well formed and signed by this server. */
+export function verifyWalkthroughImage(q: URLSearchParams): WalkthroughImage | null {
+  const value = (key: string) => q.get(key) ?? "";
+  const theme = value("theme");
+  if (theme !== "light" && theme !== "dark") return null;
+  const image: WalkthroughImage = { documentId: value("doc"), pr: Number(value("pr")), base: value("base"), head: value("head"), theme };
+  const sig = value("sig");
+  const wellFormed =
+    image.documentId !== "" &&
+    /^[1-9]\d{0,9}$/.test(value("pr")) &&
+    COMMIT.test(image.base) &&
+    COMMIT.test(image.head) &&
+    /^[0-9a-f]{64}$/.test(sig);
+  return wellFormed && timingSafeEqual(imageSignature(image), Buffer.from(sig, "hex")) ? image : null;
+}
+
+/** A token for the repository: the Archer GitHub App's when it's installed there, else the user's own. */
+const repoToken = async (userId: string, owner: string, name: string): Promise<string | null> =>
+  (await appTokenForRepo(owner, name).catch(() => null)) ?? (await githubTokenForUser(userId));
+
+export type WalkthroughOutcome =
+  /** Posted the comment, updated it, or found it already saying this. */
+  | "commented"
+  | "comment_updated"
+  | "comment_current"
+  /** Nothing to say, and no comment to correct. */
+  | "untouched"
+  /** The pull request closed, or now merges into another branch. */
+  | "pr_gone";
+
+/**
+ * Whether a comment was written by the account this token comments as: the
+ * token's user, or for an installation token the Archer GitHub App. Anyone
+ * can post a comment that starts with the marker, so the marker alone
+ * doesn't make a comment ours.
+ */
+async function ownComments(token: string | null): Promise<(c: GitHubComment) => boolean> {
+  const login = await getTokenLogin(token);
+  const appId = Number(process.env.GITHUB_APP_ID?.trim() || NaN);
+  return (c) => (login !== null ? c.author === login : c.appId === appId);
+}
+
+/**
+ * Make a pull request carry one walkthrough comment for a document, saying
+ * `body`: the oldest of our comments with its marker is updated, the others
+ * (a racing delivery's) are deleted, and with none a comment is posted when
+ * `post`. Safe to repeat.
+ */
+async function upsertWalkthrough(
+  token: string | null,
+  f: StoredFile,
+  number: number,
+  marker: string,
+  body: string,
+  post: boolean,
+): Promise<WalkthroughOutcome> {
+  const own = await ownComments(token);
+  const ours = async () =>
+    (await listIssueComments(token, f.owner, f.name, number))
+      .filter((c) => c.body.startsWith(marker) && own(c))
+      .sort((a, b) => a.id - b.id);
+  let found = await ours();
+  let posted = false;
+  if (found.length === 0) {
+    if (!post) return "untouched";
+    await createIssueComment(token, f.owner, f.name, number, body);
+    posted = true;
+    // A delivery racing this one may have posted too: look again, and keep the oldest.
+    found = await ours();
+  }
+  const [keep, ...extra] = found;
+  if (!keep) return "commented";
+  for (const c of extra) await deleteIssueComment(token, f.owner, f.name, c.id).catch(() => undefined);
+  if (keep.body === body) return posted ? "commented" : "comment_current";
+  await updateIssueComment(token, f.owner, f.name, keep.id, body);
+  return posted ? "commented" : "comment_updated";
+}
+
+/**
+ * Comment on a pull request into the document's branch with what it does
+ * to the architecture (docs/repo-sync.md): the diagram of its head with the
+ * changes marked, and the list of them. Reads the pull request as it is
+ * now, and again after writing (a push may have landed meanwhile, and its
+ * delivery may have finished first), so deliveries that come late, twice,
+ * together or out of order all leave the one comment describing its
+ * current head. A pull request that doesn't
+ * change the architecture gets no comment; one that stopped changing it
+ * has its comment say so.
+ */
+export async function walkthroughPullRequest(
+  actor: Actor,
+  workspaceId: string,
+  documentId: string,
+  number: number,
+  rounds = 3,
+): Promise<WalkthroughOutcome> {
+  const doc = await getDoc(actor, workspaceId, documentId);
+  const f = doc.repo;
+  const pr = await getPullRequest(actor.token, f.owner, f.name, number);
+  if (pr.state !== "open" || pr.base !== f.branch) return "pr_gone";
+  const base = await getMergeBase(actor.token, f.owner, f.name, pr.baseSha, pr.headSha);
+  const types = await knownTypes(actor, workspaceId);
+  const [before, after] = await Promise.all(
+    [base, pr.headSha].map((ref) => readDocFiles(actor.token, f.owner, f.name, f.path, ref, types)),
+  );
+  const image = (theme: "light" | "dark") => walkthroughImageUrl({ documentId, pr: number, base, head: pr.headSha, theme });
+  const state = ((): Walkthrough => {
+    if (!after) return before ? { kind: "problem", message: `This pull request deletes ${f.path}.` } : { kind: "none" };
+    if (after.errors.length > 0)
+      return { kind: "problem", message: `${errorsIn(f.path, pr.headSha, after.errors)}, so Archer can't draw its changes yet.` };
+    const diff = fileDiff(before?.content ?? null, after.content);
+    if (isEmptyDiff(diff)) return { kind: "none" };
+    return { kind: "changes", diff, images: { light: image("light"), dark: image("dark") } };
+  })();
+  // A document shared by link is linked that way, so reviewers who aren't in its workspace can open it.
+  const documentUrl = doc.publicSlug ? `${SITE_URL}/share/${doc.publicSlug}` : `${SITE_URL}/documents/${documentId}`;
+  const drawn = parse(doc.source).doc;
+  const body = walkthroughComment(
+    { documentId, title: doc.title, documentUrl, has: (path) => findItem(drawn, path.split(".")) !== undefined, head: pr.headSha },
+    state,
+  );
+  const outcome = await upsertWalkthrough(actor.token, f, number, walkthroughMarker(documentId), body, state.kind !== "none");
+  const now = await getPullRequest(actor.token, f.owner, f.name, number);
+  if (now.headSha !== pr.headSha && rounds > 1) return walkthroughPullRequest(actor, workspaceId, documentId, number, rounds - 1);
+  return outcome;
+}
+
+/**
+ * The diagram a signed walkthrough image names: its base and head read
+ * again from GitHub as the document's linking actor (the App when it's
+ * installed on the repository, else the user who linked it), with the
+ * document's positions. Null when the document or the file at head is gone
+ * or no longer reads.
+ */
+export async function walkthroughDiagram(p: WalkthroughImage): Promise<{ source: string; diff: DiffMarks } | null> {
+  const stored = await convex().query(api.repoSync.storedDocument, { serviceKey: `svc_${secret()}`, id: p.documentId });
+  if (!stored) return null;
+  const doc = await getDoc({ userId: stored.linkedBy, token: null }, stored.workspaceId, p.documentId);
+  const f = doc.repo;
+  const actor: Actor = { userId: stored.linkedBy, token: await repoToken(stored.linkedBy, f.owner, f.name) };
+  const types = await knownTypes(actor, stored.workspaceId);
+  const [before, after] = await Promise.all(
+    [p.base, p.head].map((ref) => readDocFiles(actor.token, f.owner, f.name, f.path, ref, types)),
+  );
+  if (!after || after.errors.length > 0) return null;
+  return changeDiagram(doc.source, before?.content ?? null, after.content);
+}
+
 /* ---------------------------------------------------------------- Webhook */
 
 interface PushPayload {
@@ -695,6 +889,9 @@ interface PushPayload {
   pull_request?: { number?: number; merged?: boolean; base?: { ref?: string } };
   action?: string;
 }
+
+/** Pull request actions that (re)write its walkthrough comment. */
+const WALKTHROUGH_ACTIONS = new Set(["opened", "synchronize", "reopened"]);
 
 /** Files a push changed, or null when the payload can't tell (huge or forced pushes). */
 function changedPaths(p: PushPayload): Set<string> | null {
@@ -712,10 +909,13 @@ export interface WebhookResult {
 
 /**
  * Handle a verified GitHub webhook delivery. `push` to a branch syncs every
- * document stored in a file the push changed; `pull_request` closed forgets a
- * document's publish PR. Each document is synced as the user who linked it,
- * reading as the Archer GitHub App when the delivery came from its
- * installation, else with that user's own GitHub token.
+ * document stored in a file the push changed; `pull_request` opened,
+ * synchronized or reopened writes the walkthrough comment for every
+ * document stored on its base branch, and closed forgets a document's
+ * publish PR. Each document is handled as the user who linked it, reading
+ * (and commenting) as the Archer GitHub App when it's installed on the
+ * repository, else with that user's own GitHub token. One document failing
+ * doesn't stop the others.
  */
 export async function handleWebhook(event: string, payload: PushPayload): Promise<WebhookResult> {
   const out: WebhookResult = { event, documents: [] };
@@ -723,12 +923,14 @@ export async function handleWebhook(event: string, payload: PushPayload): Promis
   const name = payload.repository?.name;
   if (!owner || !name) return out;
 
+  const action = payload.action ?? "";
+  const number = payload.pull_request?.number;
   const branch =
     event === "push"
       ? payload.ref?.startsWith("refs/heads/") && !payload.deleted
         ? payload.ref.slice("refs/heads/".length)
         : null
-      : event === "pull_request" && payload.action === "closed"
+      : event === "pull_request" && number !== undefined && (action === "closed" || WALKTHROUGH_ACTIONS.has(action))
         ? (payload.pull_request?.base?.ref ?? null)
         : null;
   if (!branch) return out;
@@ -745,8 +947,12 @@ export async function handleWebhook(event: string, payload: PushPayload): Promis
   for (const d of docs) {
     try {
       const actor: Actor = { userId: d.linkedBy, token: appToken ?? (await githubTokenForUser(d.linkedBy)) };
+      if (event === "pull_request" && number !== undefined && action !== "closed") {
+        out.documents.push({ id: d.id, status: await walkthroughPullRequest(actor, d.workspaceId, d.id, number) });
+        continue;
+      }
       if (event === "pull_request") {
-        if (d.prNumber !== payload.pull_request?.number) continue;
+        if (d.prNumber !== number) continue;
         // Merged: the push that merge made imports the file. Closed: the draft stays a draft.
         const doc = await getDoc(actor, d.workspaceId, d.id);
         await setState(actor, doc, { pr: null });

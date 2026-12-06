@@ -1,9 +1,23 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { autoLayout, format, lex, mountsOf, parse, splitFiles, type Diagnostic } from "@archer/lang";
-import { analyzeFiles, analyzeSource, typeTags } from "@archer/mcp/analysis";
+import {
+  autoLayout,
+  checkDrift,
+  fileOf,
+  format,
+  lex,
+  mountsOf,
+  parse,
+  splitFiles,
+  type CodeGraph,
+  type ConnectionNode,
+  type Diagnostic,
+  type DriftDiagnostic,
+} from "@archer/lang";
+import { analyzeFiles, typeTags } from "@archer/mcp/analysis";
 import type {
+  DriftReported,
   ProjectCreated,
   ProjectListItem,
   ProjectRead,
@@ -15,6 +29,7 @@ import type {
   WriteRejected,
 } from "@archer/mcp/contract";
 import * as account from "./auth";
+import { codeGraph, findRoot } from "./codeGraph";
 import { APP_URL, MCP_URL } from "./config";
 import { starterSource } from "./starter";
 import { ToolError, callTool } from "./tools";
@@ -70,50 +85,88 @@ const diagnosticLine = (file: string, d: Diagnostic): string => {
   return `${file === STDIN ? "<stdin>" : file}${at}: ${d.severity} ${d.code}: ${d.message}`;
 };
 
-export async function check(
-  targets: string[],
-  opts: { json?: boolean; offline?: boolean },
-): Promise<number> {
+export interface CheckOptions {
+  json?: boolean;
+  offline?: boolean;
+  /** Fail on warnings too. */
+  strict?: boolean;
+  /** Also compare each document with the code its `src` paths name. */
+  code?: boolean;
+  /** The repository root `src` paths are relative to (default: the nearest folder holding .git). */
+  root?: string;
+  /** Send the code check's findings to the linked project (report_drift). */
+  report?: boolean;
+}
+
+export async function check(targets: string[], opts: CheckOptions): Promise<number> {
+  if (!opts.code && (opts.root !== undefined || opts.report)) throw new UsageError("--root and --report go with --code.");
+  if (opts.root !== undefined && !(existsSync(opts.root) && statSync(opts.root).isDirectory()))
+    throw new UsageError(`No such folder: ${opts.root}`);
   const files = expandTargets(targets);
   // Workspace custom types are a nicety here: signed out (or offline) they
   // only surface as W301 warnings, never errors.
-  const types = typeTags(opts.offline || !account.signedIn() ? [] : await customTypes().catch(() => []));
+  const custom = opts.offline || !account.signedIn() ? null : await customTypes().catch(() => null);
+  const types = typeTags(custom ?? []);
+  // Without the workspace's types a custom tag can't be told from a typo, so --strict lets it pass.
+  const unverifiable = (d: Diagnostic) => custom === null && d.code === "W301" && /^Unknown type '@custom\./.test(d.message);
 
   // Each target is checked with the files it uses (`use`, `import`), each
   // problem reported in its own file. A file reached from several targets is
   // reported once.
-  type Result = { file: string; diagnostics: Diagnostic[]; errors: Diagnostic[]; warnings: Diagnostic[] };
+  type Result = { file: string; diagnostics: Diagnostic[]; errors: Diagnostic[]; warnings: Diagnostic[]; hints: string[] };
   const byFile = new Map<string, Result>();
   const seen = new Set<string>();
   const entry = (file: string): Result => {
     let r = byFile.get(file);
-    if (!r) byFile.set(file, (r = { file, diagnostics: [], errors: [], warnings: [] }));
+    if (!r) byFile.set(file, (r = { file, diagnostics: [], errors: [], warnings: [], hints: [] }));
     return r;
   };
-  for (const target of files) {
+  const add = (file: string, d: Diagnostic) => {
+    const key = `${file} ${d.code} ${d.span?.start.offset ?? ""} ${d.message}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    entry(file).diagnostics.push(d);
+  };
+  const documents = files.map((target) => {
     if (target === STDIN) {
-      const a = analyzeFiles("-", () => readSource(STDIN), types);
-      for (const d of a.diagnostics) entry(STDIN).diagnostics.push(d);
-      continue;
+      const show = (f: string) => f;
+      return { target, show, analysis: analyzeFiles(STDIN, () => readSource(STDIN), types) };
     }
     const dir = dirname(target);
     const show = (f: string) => relative(".", join(dir, f)) || f;
     entry(show(basename(target)));
-    const a = analyzeFiles(basename(target), (f) => {
+    const analysis = analyzeFiles(basename(target), (f) => {
       try {
         return readFileSync(join(dir, f), "utf8");
       } catch {
         return undefined;
       }
     }, types);
-    for (const d of a.diagnostics) {
-      const file = show(d.file);
-      const key = `${file} ${d.code} ${d.span?.start.offset ?? ""} ${d.message}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      entry(file).diagnostics.push(d);
+    return { target, show, analysis };
+  });
+  for (const { show, analysis } of documents) for (const d of analysis.diagnostics) add(show(d.file), d);
+
+  let links = new Map<string, string>();
+  const findings = new Map<string, DriftDiagnostic[]>();
+  if (opts.code) {
+    // A file another target uses is checked as part of that document.
+    const used = new Set(
+      documents.flatMap(({ target, analysis }) => analysis.files.slice(1).map((f) => resolve(dirname(target), f))),
+    );
+    const standalone = documents.filter(({ target }) => target === STDIN || !used.has(resolve(target)));
+    if (opts.report) links = reportLinks(standalone.map((d) => d.target));
+    const graphs = new Map<string, CodeGraph>();
+    for (const { target, show, analysis } of standalone) {
+      const root = resolve(opts.root ?? findRoot(resolve(target === STDIN ? "." : dirname(target))));
+      if (!graphs.has(root)) graphs.set(root, codeGraph(root));
+      const drift = checkDrift(analysis.doc, graphs.get(root)!);
+      const top = target === STDIN ? STDIN : basename(target);
+      for (const d of drift.diagnostics) add(show(fileOf(analysis.doc, top, d.component)), d);
+      if (drift.unbacked.length > 0) entry(show(top)).hints.push(unbackedHint(drift.unbacked));
+      findings.set(target, drift.diagnostics);
     }
   }
+
   const results = [...byFile.values()];
   for (const r of results) {
     r.errors = r.diagnostics.filter((d) => d.severity === "error");
@@ -121,17 +174,20 @@ export async function check(
   }
   const errors = results.reduce((n, r) => n + r.errors.length, 0);
   const warnings = results.reduce((n, r) => n + r.warnings.length, 0);
+  const failed = errors > 0 || (opts.strict === true && results.some((r) => r.warnings.some((d) => !unverifiable(d))));
 
   if (opts.json) {
     console.log(
       JSON.stringify(
         {
           valid: errors === 0,
+          passed: !failed,
           files: results.map((r) => ({
             file: r.file,
             valid: r.errors.length === 0,
             errors: r.errors.map(diagnosticView),
             warnings: r.warnings.map(diagnosticView),
+            ...(r.hints.length > 0 ? { hints: r.hints } : {}),
           })),
         },
         null,
@@ -140,12 +196,76 @@ export async function check(
     );
   } else {
     for (const r of results) for (const d of r.diagnostics) console.log(diagnosticLine(r.file, d));
+    for (const r of results) for (const h of r.hints) console.log(`${r.file === STDIN ? "<stdin>" : r.file}: hint: ${h}`);
     const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
     console.error(
-      `${errors === 0 ? "ok" : "FAILED"} — ${plural(results.length, "file")}, ${plural(errors, "error")}, ${plural(warnings, "warning")}`,
+      `${failed ? "FAILED" : "ok"} — ${plural(results.length, "file")}, ${plural(errors, "error")}, ${plural(warnings, "warning")}`,
     );
   }
-  return errors === 0 ? EXIT.ok : EXIT.problems;
+  if (links.size > 0) await reportDrift(links, findings);
+  return failed ? EXIT.problems : EXIT.ok;
+}
+
+/** The advice line for connections no import backs: not a diagnostic, since network calls look the same. */
+const unbackedHint = (connections: ConnectionNode[]): string => {
+  const list = connections.map((c) => `${c.source.join(".")} ${c.arrow} ${c.target.join(".")}`).join(", ");
+  const n = connections.length;
+  return (
+    `${n === 1 ? "1 connection joins components" : `${n} connections join components`} whose code never imports the other's: ${list}. ` +
+    `Calls over the network look like this too; any other may be a dependency the code no longer has.`
+  );
+};
+
+/**
+ * The project each document's findings go to; checked before anything runs.
+ * A file with no project is checked and left out of the report, unless none has one.
+ */
+function reportLinks(targets: string[]): Map<string, string> {
+  if (targets.includes(STDIN)) throw new UsageError("--report needs a file linked to a project, not stdin.");
+  const projects = readLinks().projects;
+  const links = new Map<string, string>();
+  const unlinked: string[] = [];
+  for (const target of targets) {
+    const id = projects[linkKey(target)];
+    if (id) links.set(target, id);
+    else unlinked.push(target);
+  }
+  if (links.size === 0) {
+    const target = unlinked[0]!;
+    throw new UsageError(`${target} isn't linked to a project, so --report has nowhere to send its findings — run archer push ${target} first.`);
+  }
+  for (const target of unlinked) console.error(`${target}: not linked to a project, so nothing is reported for it`);
+  if (!account.signedIn()) throw new UsageError("--report sends the findings to Archer — sign in first with archer login.");
+  return links;
+}
+
+/** Replace each linked project's drift report with the code check's findings (none: in sync). */
+async function reportDrift(links: Map<string, string>, findings: Map<string, DriftDiagnostic[]>): Promise<void> {
+  await withServer(async (client) => {
+    for (const [target, projectId] of links) {
+      // The canvas shows one finding per component: a missing path outranks an import, and the notes join.
+      const byComponent = new Map<string, { status: "missing" | "changed"; path: string; src: string; note: string }>();
+      for (const d of findings.get(target) ?? []) {
+        const path = d.component.join(".");
+        const status = d.code === "W309" ? "missing" : "changed";
+        const had = byComponent.get(path);
+        if (!had) byComponent.set(path, { status, path, src: d.codePath, note: d.message });
+        else if (status === "missing" && had.status === "changed")
+          byComponent.set(path, { status, path, src: d.codePath, note: `${d.message} ${had.note}` });
+        else had.note = `${had.note} ${d.message}`;
+      }
+      const report = [...byComponent.values()].map((f) => ({ ...f, note: f.note.slice(0, 1000) }));
+      const r = await callTool<DriftReported>(client, "report_drift", { project_id: projectId, findings: report }).catch(
+        (e: unknown) => {
+          if (e instanceof ToolError && e.message.startsWith("Invalid findings"))
+            throw new UsageError(`${e.message}\n${target} differs from its project — push it first (archer push ${target}).`);
+          return rethrowMissingProject(e, projectId);
+        },
+      );
+      const counts = [r.missing && `${r.missing} missing`, r.changed && `${r.changed} changed`].filter(Boolean).join(", ");
+      console.error(`${target}: drift reported to ${APP_URL}/documents/${projectId} — ${r.in_sync ? "in sync" : counts}`);
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------

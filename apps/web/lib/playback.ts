@@ -9,6 +9,7 @@ import {
   type SequenceNode,
 } from "@archer/lang";
 import type { CanvasPlayback } from "@/components/ArchCanvas";
+import { withHolders } from "./reach";
 
 /**
  * Playing a view on the architecture canvas, in the editor and the landing
@@ -93,7 +94,5 @@ export function playbackSpotlight(play: PlaybackStep): Set<string> {
     const { now, before } = flowLanes(play.flow, play.path);
     paths = [now, before].filter((p): p is string[] => p !== undefined);
   } else paths = sequenceParticipants(play.sequence);
-  const out = new Set<string>();
-  for (const p of paths) for (let i = 1; i <= p.length; i++) out.add(p.slice(0, i).join("."));
-  return out;
+  return withHolders(paths.map(pathToString));
 }

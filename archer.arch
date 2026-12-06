@@ -19,10 +19,14 @@ component web "Web App" @vercel.nextjs {
     shape phone
     icon sliders
     color sky
-    desc "Orchestrator: holds the source + undo/redo history, derives doc/diagnostics/flow-graph per keystroke, routes every mutation through transform -> format -> save. Multi-select, clipboard as .arch text, ⌘K commands and ⌘F find, history and drift, and the GitHub storage button (Synced, or Publish with the number of changes). A stored document gets autosave, share, export and repo sync; a sandbox keeps everything in memory."
+    desc "Orchestrator: holds the source + undo/redo history, derives doc/diagnostics/flow-graph per keystroke, routes every mutation through transform -> format -> save. Multi-select, clipboard as .arch text, ⌘K commands and ⌘F find, tracing what a component reaches or what reaches it, links that reopen the same place (view, open component, selection, trace) from the URL hash, history and drift, and the GitHub storage button (Synced, or Publish with the number of changes). A stored document gets autosave, share, export and repo sync; a sandbox keeps everything in memory."
     src "apps/web/components/Editor.tsx"
     src "apps/web/lib/useArchDoc.ts"
     src "apps/web/components/CommandPalette.tsx"
+    src "apps/web/components/Trace.tsx"
+    src "apps/web/lib/reach.ts"
+    src "apps/web/lib/deepLink.ts"
+    src "apps/web/lib/useDeepLink.ts"
     src "apps/web/components/ActivityPanel.tsx"
     src "apps/web/components/RepoSync.tsx"
   }
@@ -82,13 +86,16 @@ component web "Web App" @vercel.nextjs {
     shape browser
     icon globe
     color sky
-    desc "The public pages: the landing page (a one-line agent prompt typed out like a terminal, and a live sandbox), the language spec and worked examples, the MCP and CLI docs built from docs/*.md, /sandbox/<slug> (the real editor, in memory), and share links with their server-rendered SVG image, the same drawing agents get from render_project."
+    desc "The public pages: the landing page (a one-line agent prompt typed out like a terminal, and a live sandbox), the language spec and worked examples, the MCP and CLI docs built from docs/*.md, /sandbox/<slug> (the real editor, in memory), share links with their server-rendered SVG image, the same drawing agents get from render_project, and what agents pick up on their own: /llms.txt and the installable skill."
     src "apps/web/app/welcome"
     src "apps/web/components/landing"
     src "apps/web/app/language"
     src "apps/web/app/docs"
     src "apps/web/app/sandbox"
     src "apps/web/app/share"
+    src "apps/web/app/llms.txt"
+    src "apps/web/app/.well-known/agent-skills"
+    src "skills"
     src "apps/web/lib/svg.ts"
   }
   component admin "Admin Dashboard" {
@@ -215,13 +222,13 @@ component convex "Convex Backend" @convex {
 
 component cli "Archer CLI" @cli {
   color sky
-  desc "archerctl on npm. archer check and fmt validate and format .arch files with no account (CI, pre-commit hooks); login, push, pull and workspace go through the hosted MCP tools with the same OAuth sign-in agents use; archer mcp relays clients that only run local servers."
+  desc "archerctl on npm. archer check and fmt validate and format .arch files with no account (CI, pre-commit hooks); check --code also compares a document with the code its src paths name (missing paths, imports no connection carries) and can report what it finds to the project; login, push, pull and workspace go through the hosted MCP tools with the same OAuth sign-in agents use; archer mcp relays clients that only run local servers."
   src "packages/cli"
 }
 
 component github "GitHub" @github {
   shape cloud
-  desc "Sign-in (through Clerk) and repo sync: a document can be stored in a .arch file on a branch, and then that file is the truth. Archer imports pushes through a webhook, merges them with drafts, and publishes drafts back as pull requests. This file is one."
+  desc "Sign-in (through Clerk) and repo sync: a document can be stored in a .arch file on a branch, and then that file is the truth. Archer imports pushes through a webhook, merges them with drafts, and publishes drafts back as pull requests. A pull request that changes the file gets one comment with the diagram and the changes marked. This file is one."
   src "apps/web/lib/githubApi.ts"
   src "apps/web/lib/server/repoSync.ts"
   src "apps/web/app/api/github"

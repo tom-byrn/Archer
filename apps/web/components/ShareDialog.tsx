@@ -60,6 +60,7 @@ export function ShareDialog({
   workspaceId,
   publicSlug,
   view,
+  hash = "",
 }: {
   open: boolean;
   onClose: () => void;
@@ -68,6 +69,8 @@ export function ShareDialog({
   publicSlug: string | null | undefined;
   /** The view open in the editor (a sequence, flow…): its image embeds too. */
   view?: { id: string; name: string } | null;
+  /** Where the editor is (lib/deepLink.ts), for the links to here. */
+  hash?: string;
 }) {
   const setPublic = useMutation(api.documents.setPublic);
   const [slug, setSlug] = useState<string | null>(publicSlug ?? null);
@@ -87,9 +90,32 @@ export function ShareDialog({
 
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const link = slug ? `${origin}/share/${slug}` : "";
+  // A link to here opens what the editor shows now: the view, the open
+  // component, what's selected and traced. Members get the document itself.
+  const here = [
+    { label: "Members", url: `${origin}/documents/${documentId}${hash}` },
+    ...(slug && hash ? [{ label: "Anyone", url: `${link}${hash}` }] : []),
+  ];
 
   return (
     <Dialog open={open} onClose={onClose} title="Share" width={520}>
+      <div className="flex h-6 items-center">
+        <span className="eyebrow">Link to here</span>
+      </div>
+      <div className="divide-y divide-line rounded-md border border-line bg-surface-2">
+        {here.map(({ label, url }) => (
+          <div key={label} className="flex items-center gap-2 px-2.5 py-1.5">
+            <span className="w-16 shrink-0 text-sm font-medium text-ink-2">{label}</span>
+            <code className="mono min-w-0 flex-1 truncate text-sm text-ink">{url}</code>
+            <CopyButton text={url} label={`Copy ${label.toLowerCase()} link to here`} />
+          </div>
+        ))}
+      </div>
+      <p className="pb-4 pt-2 text-xs text-ink-3">
+        {hash
+          ? "Opens on what you're looking at: the view, the open component, the selection and any trace."
+          : "Opens the document. Select or trace something first to link to it."}
+      </p>
       <div className="flex items-center gap-3 rounded-md border border-line px-3 py-2.5">
         <div className="min-w-0 flex-1">
           <div className="text-base font-medium text-ink">Anyone with the link can view</div>

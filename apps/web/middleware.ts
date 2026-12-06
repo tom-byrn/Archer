@@ -12,12 +12,14 @@ const isPublic = createRouteMatcher([
   "/docs(.*)",
   "/sandbox(.*)",
   "/share(.*)",
+  "/llms.txt",
   // Hosted MCP server: it verifies OAuth bearer tokens itself, and its
   // discovery documents must be readable by unauthenticated clients.
   "/mcp(.*)",
   "/.well-known(.*)",
   // GitHub webhook deliveries: authenticated by their signature.
   "/api/github/webhook",
+  "/api/github/walkthrough",
 ]);
 
 const configured =

@@ -136,18 +136,26 @@ export interface ArchCanvasProps {
    * edits with it, and reports clicks and box selections through callbacks.
    */
   selection?: CanvasSelection;
-  /** Draw this connection (key) lit, as picked out elsewhere (the inspector's list). */
-  highlightedEdge?: string | null;
   /**
-   * Keep these nodes (and the planes and components they sit in) lit and
-   * fade the rest, while nothing is hovered: a sequence playing shows only
-   * its participants.
+   * Draw these connections (keys) lit, as picked out elsewhere: one in the
+   * inspector's list, or every connection a trace runs along.
+   */
+  highlightedEdges?: ReadonlySet<string> | null;
+  /**
+   * Keep these components (paths; the planes they sit on too) lit and fade
+   * the rest, while nothing is hovered: a sequence playing shows only its
+   * participants, a trace what it reached. A context node stays lit when
+   * its outside component does. Connections between lit nodes stay lit, or
+   * only the highlighted ones when there are any.
    */
   spotlightNodes?: ReadonlySet<string> | null;
   /** A playback step to show: its connection fills in, then the receiver is outlined. */
   playback?: CanvasPlayback | null;
-  /** Pan and zoom to this node once it's on the canvas (bump `nonce` to repeat). */
-  reveal?: { path: string; nonce: number } | null;
+  /**
+   * Pan and zoom to these nodes once they're on the canvas (paths; a context
+   * node stands for its outside component). Bump `nonce` to repeat.
+   */
+  reveal?: { paths: readonly string[]; nonce: number } | null;
   /** The reveal happened; the caller clears it so a later remount doesn't repeat it. */
   onRevealed?: () => void;
   /** Receives a function that downloads the canvas as a PNG. */
@@ -174,6 +182,9 @@ const joinCls = (...parts: Array<string | undefined | false>) =>
   parts.filter(Boolean).join(" ") || undefined;
 
 const EMPTY: readonly string[] = [];
+
+/** The component a node stands for: its own path, or for a context node the outside one's. */
+const pathOf = (id: string) => (id.startsWith(CONTEXT_PREFIX) ? id.slice(CONTEXT_PREFIX.length) : id);
 
 /** Shift, ⌘ or ctrl held: add to / remove from the selection instead of replacing it. */
 const isAdditive = (e: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) =>
@@ -223,7 +234,7 @@ function CanvasInner({
   callbacks,
   selectedPath,
   selection,
-  highlightedEdge = null,
+  highlightedEdges = null,
   spotlightNodes = null,
   playback = null,
   reveal,
@@ -348,13 +359,17 @@ function CanvasInner({
     };
   }, [apiRef, screenToFlowPosition, fitView]);
 
-  // Bring a node into view (find / go to). Waits for the first fit-view on a
-  // freshly drilled-into level so it isn't immediately overridden.
+  // Bring nodes into view (find / go to, a link landing). Waits for the first
+  // fit-view on a freshly drilled-into level so it isn't immediately overridden.
   useEffect(() => {
     if (!reveal || !initialized) return;
-    if (!getNodes().some((n) => n.id === reveal.path)) return;
+    const wanted = new Set(reveal.paths);
+    const ids = getNodes()
+      .filter((n) => wanted.has(pathOf(n.id)))
+      .map((n) => ({ id: n.id }));
+    if (ids.length === 0) return;
     const t = setTimeout(() => {
-      void fitView({ nodes: [{ id: reveal.path }], duration: 300, maxZoom: 1, padding: 0.8 });
+      void fitView({ nodes: ids, duration: 300, maxZoom: 1, padding: ids.length === 1 ? 0.8 : 0.2 });
       onRevealed?.();
     }, 60);
     return () => clearTimeout(t);
@@ -387,8 +402,11 @@ function CanvasInner({
     const litEdges = new Set<string>();
     if (hover === null) {
       if (!spotlightNodes) return null;
-      for (const n of nodes) if (spotlightNodes.has(n.id)) litNodes.add(n.id);
-      for (const e of edges) if (litNodes.has(e.source) && litNodes.has(e.target)) litEdges.add(e.id);
+      for (const n of nodes) if (spotlightNodes.has(pathOf(n.id))) litNodes.add(n.id);
+      for (const e of edges) {
+        if (!litNodes.has(e.source) || !litNodes.has(e.target)) continue;
+        if (!highlightedEdges || (e.data !== undefined && highlightedEdges.has(e.data.key))) litEdges.add(e.id);
+      }
     } else if (hover.kind === "node") {
       litNodes.add(hover.id);
       for (const e of edges) {
@@ -415,7 +433,7 @@ function CanvasInner({
       }
     }
     return { nodes: litNodes, edges: litEdges };
-  }, [hover, busy, nodes, edges, spotlightNodes]);
+  }, [hover, busy, nodes, edges, spotlightNodes, highlightedEdges]);
 
   // Resize handles go on the node when it's the only thing selected.
   const soleSelected =
@@ -437,7 +455,7 @@ function CanvasInner({
     let best: string | undefined;
     let len = -1;
     for (const n of nodes) {
-      const p = n.id.startsWith(CONTEXT_PREFIX) ? n.id.slice(CONTEXT_PREFIX.length) : n.id;
+      const p = pathOf(n.id);
       if ((playback.to === p || playback.to.startsWith(p + ".")) && p.length > len) {
         best = n.id;
         len = p.length;
@@ -482,7 +500,7 @@ function CanvasInner({
     const styled = edges.map((e) => {
       const on = lit === null ? undefined : lit.edges.has(e.id);
       const ends = selectedEnds.has(e.source) || selectedEnds.has(e.target);
-      const spot = highlightedEdge !== null && e.data?.key === highlightedEdge;
+      const spot = highlightedEdges !== null && e.data !== undefined && highlightedEdges.has(e.data.key);
       const travel =
         playback?.edge != null && e.data?.key === playback.edge
           ? { token: playback.token, reverse: playback.reverse }
@@ -504,7 +522,7 @@ function CanvasInner({
     });
     const top = styled.filter((e) => e.zIndex !== undefined);
     return top.length === 0 ? styled : [...styled.filter((e) => e.zIndex === undefined), ...top];
-  }, [edges, lit, selectedEnds, highlightedEdge, nodeDepth, playback]);
+  }, [edges, lit, selectedEnds, highlightedEdges, nodeDepth, playback]);
 
   /** Report where dragged nodes landed: absolute position in this view, center, and grid size. */
   /** Top-left of a node in the canvas's own coordinates (positions are relative to its plane). */

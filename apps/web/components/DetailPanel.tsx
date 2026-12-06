@@ -54,6 +54,7 @@ import { ShapeIcon, ShapePicker } from "./ShapePicker";
 import { IconPicker } from "./IconPicker";
 import { ColorPicker } from "./ColorPicker";
 import { TypeCombobox } from "./TypeCombobox";
+import { TraceSection, type TraceControl } from "./Trace";
 import {
   Button,
   Chip,
@@ -466,6 +467,7 @@ export function ComponentDetails({
   repo,
   onOpen,
   connections,
+  trace,
 }: {
   node: ComponentNode;
   /** Custom types, for their names and glyphs. */
@@ -476,6 +478,8 @@ export function ComponentDetails({
   onOpen?: () => void;
   /** List its connections, from this document at this path. */
   connections?: ConnectionsProps;
+  /** Trace what it reaches and what reaches it, on the canvas. */
+  trace?: TraceControl;
 }) {
   const custom = library?.items.find((t) => t.tag === node.type);
   const typeName = custom?.name ?? lookupType(node.type)?.name;
@@ -588,6 +592,7 @@ export function ComponentDetails({
           )}
         </dl>
       </Section>
+      {trace && <TraceSection {...trace} />}
       {connections && <ConnectionsReadout {...connections} library={library} />}
       {connections && <ComponentSequences doc={connections.doc} path={connections.path} />}
       <PayloadReadouts payloads={node.payloads} />
@@ -953,6 +958,7 @@ function ComponentInspector({
   onPickerOpened,
   spotlight,
   onSpotlight,
+  trace,
   files,
 }: {
   doc: ArchDoc;
@@ -970,6 +976,7 @@ function ComponentInspector({
   onPickerOpened?: () => void;
   spotlight?: string | null;
   onSpotlight?: (key: string | null) => void;
+  trace?: TraceControl;
   files?: FileActions;
 }) {
   const isDark = useIsDark();
@@ -1127,6 +1134,7 @@ function ComponentInspector({
               spotlight,
               onSpotlight,
             }}
+            trace={trace}
           />
         )}
       </div>
@@ -1731,6 +1739,7 @@ export function DetailPanel({
   onPickerOpened,
   spotlight = null,
   onSpotlight,
+  trace,
   files,
 }: {
   doc: ArchDoc;
@@ -1757,6 +1766,8 @@ export function DetailPanel({
    */
   spotlight?: string | null;
   onSpotlight?: (key: string | null) => void;
+  /** Trace from the selected component: what it reaches and what reaches it. */
+  trace?: TraceControl;
   /** The files the document is kept in (spec §2.2): where a component's inside is, and moving it. */
   files?: FileActions;
 }) {
@@ -1799,6 +1810,7 @@ export function DetailPanel({
           onPickerOpened={onPickerOpened}
           spotlight={spotlight}
           onSpotlight={onSpotlight}
+          trace={trace}
           files={files}
         />
       ) : (

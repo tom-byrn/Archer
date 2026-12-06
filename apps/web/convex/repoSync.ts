@@ -261,6 +261,21 @@ export const setState = mutation({
 });
 
 /**
+ * A stored document's workspace and the user who linked it, by id, for a
+ * server route that starts from the id alone (a pull request walkthrough's
+ * image). Server credential only; ids only, like `documentsForPush`.
+ */
+export const storedDocument = query({
+  args: { serviceKey: v.string(), id: v.string() },
+  handler: async (ctx, a) => {
+    requireServer(a.serviceKey);
+    const id = ctx.db.normalizeId("documents", a.id);
+    const d = id ? await ctx.db.get(id) : null;
+    return d?.repo?.path && d.repo.linkedBy ? { workspaceId: d.workspaceId, linkedBy: d.repo.linkedBy } : null;
+  },
+});
+
+/**
  * The documents stored in `owner/name` on `branch`, for a push (or pull
  * request) webhook. Server credential only; returns just what the webhook
  * needs to act as each document's linking user.

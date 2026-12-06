@@ -135,6 +135,9 @@ The `archer` CLI signs in the same way (`archer login`); see
 [docs/cli.md](docs/cli.md). **Connect an agent** in the avatar menu shows the
 commands for the deployment you're on.
 
+Coding agents keep a repository's `.arch` file true to its code with the
+[Archer skill](skills/archer/SKILL.md): `npx skills add https://tryarcher.dev --skill archer`.
+
 ## Status
 
 v1.1 — the full core loop works: design on the canvas (drag, connect, group
