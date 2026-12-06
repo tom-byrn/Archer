@@ -93,6 +93,19 @@ Router + React Flow + Convex).
   `sourceHighlightStyle` (the `--tok-*` tokens). Clerk's default
   GitHub scopes read public repos only — private repos (and publishing) need
   the `repo` scope on the Clerk GitHub connection.
+- PR walkthroughs (`docs/repo-sync.md`): a `pull_request` opened, synchronize
+  or reopened into a stored document's branch gets one comment per document
+  (hidden marker `<!-- archer:walkthrough <id> -->`, edited in place, never
+  duplicated): the diagram at the head with the changes marked, the list of
+  changes with each component that exists in Archer linked (`componentLink`),
+  and a link to the document. Links go to the share page when the document is
+  shared, else to `/documents/<id>`. Changes are measured from the merge base.
+  It posts as the App when installed, else as the linking user. The diagram
+  comes from the public `/api/github/walkthrough` route, signed with an HMAC of
+  `ARCHER_SERVICE_SECRET`, which re-reads both commits and draws with
+  `renderArchSvg(…, { diff })`, the editor's diff marks. Rules in
+  `lib/repoSync.ts` (`changeDiagram`, `walkthroughComment`), engine
+  `walkthroughPullRequest` in `lib/server/repoSync.ts`.
 - Landing page: `app/welcome` (static) renders `components/landing/*`.
   `middleware.ts` rewrites `/` to `/welcome` for signed-out visitors; signed-in
   users get the dashboard at `/`. The sandbox is the real `ArchCanvas` in
@@ -132,6 +145,36 @@ Router + React Flow + Convex).
   fails until a new tool is documented there, and runs every example against
   a fake backend; `packages/cli/test/docs.test.ts` checks `docs/cli.md`
   covers `archer --help`.
+- Code check: `archer check --code` compares a document with the code its
+  `src` paths name (`docs/cli.md`). The pure half is
+  `packages/lang/src/drift.ts` (`checkDrift(doc, graph)`, no filesystem): each
+  file belongs to the component with the longest covering `src` (a tie goes to
+  the deeper one); `W309` is a `src` path that doesn't exist under the root;
+  `W310` is an import between two components' code that no connection
+  carries (one end on each side's lineage: the component, an ancestor or a
+  nested part; either direction, any arrow). `unbacked` lists connections
+  whose two ends own code but share no import: the CLI prints them as a hint,
+  since calls over the network look the same. The filesystem half is
+  `packages/cli/src/codeGraph.ts`: files from `git ls-files` (else a walk), a
+  JS/TS import scanner, and a resolver for relative paths, `tsconfig.json`
+  `paths`/`baseUrl` and workspace packages (`dist/` back to `src/`). Keep it
+  dependency-free. `--report` maps the findings onto the `report_drift` tool
+  (`W309` → `missing`, `W310` → `changed`), so they draw on the canvas like
+  agent-reported drift. `validate()` never emits W309 or W310 (spec §8).
+  `--strict` makes `check` fail on any warning.
+- Agent skill: `skills/archer/SKILL.md` (Agent Skills format, under 150 lines)
+  teaches coding agents to keep a repository's `.arch` file true to the code:
+  when to edit it, the rules agents get wrong, `archer check`/`fmt`,
+  `check --code`, PR comments and deep links. It installs with
+  `npx skills add https://tryarcher.dev --skill archer`. The site serves the
+  same file, prerendered: `/.well-known/agent-skills/index.json`
+  (agentskills.io discovery 0.2.0, sha256 digest) and
+  `/.well-known/agent-skills/archer/SKILL.md`; the name, paths and install
+  command are in `lib/agentSkill.ts`. `/llms.txt` (`app/llms.txt/route.ts`,
+  static, public in `middleware.ts`) lists the docs for agents.
+  `apps/web/test/agentSkill.test.ts` fails when the skill or llms.txt names a
+  CLI command or option missing from `archer --help`, an unregistered MCP
+  tool or a path with no route, or when the served digest stops matching.
 - Editor sessions: `components/Editor.tsx` takes a `session` — a stored
   document (`kind: "document"`: autosave, history/drift, share, export, repo
   link, account menu) or a sandbox (`kind: "sandbox"`: in memory only). The
