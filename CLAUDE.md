@@ -197,6 +197,27 @@ Router + React Flow + Convex).
   `packages/lang`
   (`transform.ts`), run through `useArchDoc`'s `mutate`/`mutateWith`. The
   clipboard format is plain `.arch` text (`extractFragment`/`insertFragment`).
+- Reach and deep links: `apps/web/lib/reach.ts` (pure) answers what a
+  component depends on and what depends on it: `reach(doc, path,
+  "up"|"down"|"both")` returns the component paths and connection keys on the
+  way. It starts from the component and everything nested in it, follows `->`
+  one way and `<->`/`--` both ways, and is transitive; from a reached path a
+  connection continues when its near end is that path, nested in it, or an
+  ancestor of it. The editor owns one `trace: { path, direction } | null`: it
+  ends when the selection moves, on Esc and when playback starts. Controls:
+  the inspector's Trace section and the canvas's `TraceBar`
+  (`components/Trace.tsx`), and ⌘K. The canvas takes `highlightedEdges` (a set
+  of connection keys) and `spotlightNodes` (paths; a `ctx:<path>` node lights
+  by its outside path). `lib/deepLink.ts` is the URL hash grammar (`#view=`,
+  `#in=`, `#c=`, `#conn=`, `&trace=`), pure, also used by server code that
+  writes links (`componentLink`); `lib/useDeepLink.ts` keeps it in step with
+  the editor and `DocumentViewer` (applied on mount and `hashchange` after
+  `resolveLink` drops what the document lacks, written with
+  `history.replaceState`). Never `useSearchParams`: the hash keeps the
+  prerendered sandbox and share pages static. "Copy link to here" is in ⌘K,
+  the trace bar, the viewer's Export menu and the Share dialog.
+  `apps/web/test/e2e/traceLinks.mts` checks it in a browser against `reach`
+  (run by hand against a dev server; not part of `pnpm test`).
 - Samples: "From sample" on the dashboard opens `components/SampleDialog.tsx`,
   a gallery of `lib/samples` (one module per source, listed with its title
   and blurb in `lib/samples/index.ts`). Choosing one saves the source as a new

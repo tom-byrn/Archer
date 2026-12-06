@@ -19,10 +19,14 @@ component web "Web App" @vercel.nextjs {
     shape phone
     icon sliders
     color sky
-    desc "Orchestrator: holds the source + undo/redo history, derives doc/diagnostics/flow-graph per keystroke, routes every mutation through transform -> format -> save. Multi-select, clipboard as .arch text, ⌘K commands and ⌘F find, history and drift, and the GitHub storage button (Synced, or Publish with the number of changes). A stored document gets autosave, share, export and repo sync; a sandbox keeps everything in memory."
+    desc "Orchestrator: holds the source + undo/redo history, derives doc/diagnostics/flow-graph per keystroke, routes every mutation through transform -> format -> save. Multi-select, clipboard as .arch text, ⌘K commands and ⌘F find, tracing what a component reaches or what reaches it, links that reopen the same place (view, open component, selection, trace) from the URL hash, history and drift, and the GitHub storage button (Synced, or Publish with the number of changes). A stored document gets autosave, share, export and repo sync; a sandbox keeps everything in memory."
     src "apps/web/components/Editor.tsx"
     src "apps/web/lib/useArchDoc.ts"
     src "apps/web/components/CommandPalette.tsx"
+    src "apps/web/components/Trace.tsx"
+    src "apps/web/lib/reach.ts"
+    src "apps/web/lib/deepLink.ts"
+    src "apps/web/lib/useDeepLink.ts"
     src "apps/web/components/ActivityPanel.tsx"
     src "apps/web/components/RepoSync.tsx"
   }
