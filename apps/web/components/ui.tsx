@@ -92,6 +92,7 @@ import {
   TreeStructureIcon,
   ArrowsClockwiseIcon,
   TableIcon,
+  TerminalWindowIcon,
   DiamondIcon,
   CircleIcon,
   PathIcon,
@@ -1006,6 +1007,8 @@ export const Icon = {
   CheckCircle: (p: IconProps) => <CheckCircleIcon {...UI} {...p} />,
   External: (p: IconProps) => <ArrowSquareOutIcon {...UI} {...p} />,
   Plug: (p: IconProps) => <PlugIcon {...UI} {...p} />,
+  /** The archer CLI (the landing page). */
+  Terminal: (p: IconProps) => <TerminalWindowIcon {...UI} {...p} />,
   Duplicate: (p: IconProps) => <CopySimpleIcon {...UI} {...p} />,
   Pencil: (p: IconProps) => <PencilSimpleIcon {...UI} {...p} />,
   History: (p: IconProps) => <ClockCounterClockwiseIcon {...UI} {...p} />,

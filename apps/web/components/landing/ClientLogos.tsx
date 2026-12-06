@@ -34,22 +34,26 @@ const MARKS: Mark[] = [
   },
 ];
 
-export function ClientLogos() {
+/** "Works with any MCP client": the label and the clients' marks, centered on one row. */
+export function ClientStrip() {
   return (
-    <ul className="flex cursor-default flex-wrap items-center gap-x-8 gap-y-3 text-ink-3">
-      {MARKS.map(({ name, viewBox = "0 0 24 24", children }) => (
-        <li key={name} className="flex items-center gap-2.5">
-          <svg
-            viewBox={viewBox}
-            fill="currentColor"
-            aria-hidden="true"
-            className="size-5 shrink-0"
-          >
-            {children}
-          </svg>
-          <span className="text-base font-semibold">{name}</span>
-        </li>
-      ))}
-    </ul>
+    <section className="landing-joints flex flex-wrap items-center justify-center gap-x-12 gap-y-4 border-b border-line px-5 py-8 sm:px-10 sm:py-10">
+      <p className="mono text-xs uppercase tracking-[0.08em] text-ink-3">Works with any MCP client</p>
+      <ul className="flex cursor-default flex-wrap items-center justify-center gap-x-8 gap-y-3 text-ink-3">
+        {MARKS.map(({ name, viewBox = "0 0 24 24", children }) => (
+          <li key={name} className="flex items-center gap-2.5">
+            <svg
+              viewBox={viewBox}
+              fill="currentColor"
+              aria-hidden="true"
+              className="size-5 shrink-0"
+            >
+              {children}
+            </svg>
+            <span className="text-base font-semibold">{name}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

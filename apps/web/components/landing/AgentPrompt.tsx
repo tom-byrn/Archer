@@ -71,7 +71,7 @@ const ACTION = "copy prompt";
 const CELLS = OPENING.length + 2 + 2 + ACTION.length;
 
 /**
- * The hero's prompt: one quiet line under the buttons that types out like a
+ * The hero's prompt, for its command box: one line that types out like a
  * terminal, the prompt's opening words and then the copy action, and leaves
  * its cursor blinking after them. Only the action is a button; the whole
  * prompt goes on the clipboard.
@@ -79,7 +79,7 @@ const CELLS = OPENING.length + 2 + 2 + ACTION.length;
 export function AgentPromptLine() {
   const { copied, copy } = useCopyPrompt();
   return (
-    <div className="mono inline-flex items-center gap-2.5 px-2 py-1 text-sm text-ink-3">
+    <div className="mono flex items-center gap-2 text-sm text-ink-2">
       <span aria-hidden className="text-accent">
         ❯
       </span>

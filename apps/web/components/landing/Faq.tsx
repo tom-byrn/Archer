@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Icon } from "../ui";
+import { Section, SectionHeader } from "./Section";
 
 const FAQ: { q: string; a: ReactNode }[] = [
   {
@@ -40,23 +42,34 @@ const FAQ: { q: string; a: ReactNode }[] = [
   },
 ];
 
+/**
+ * The questions as a numbered accordion on native `<details>`, so it works
+ * without JavaScript; the first starts open.
+ */
 export function Faq() {
   return (
-    <section id="faq" className="landing-joints border-b border-line">
-      <div className="px-5 pt-16 text-center sm:px-10 sm:pt-20">
-        <h2 className="landing-headline text-display-sm text-ink sm:text-display-md">
-          Frequently Asked Questions
-        </h2>
+    <Section id="faq">
+      <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,620px)] lg:gap-16">
+        <div className="lg:sticky lg:top-10 lg:self-start">
+          <SectionHeader
+            title="Frequently asked questions"
+            layout="stacked"
+            link={{ label: "More in the docs", href: "/language" }}
+          />
+        </div>
+        <div className="border-b border-line">
+          {FAQ.map(({ q, a }, i) => (
+            <details key={q} open={i === 0} className="group border-t border-line">
+              <summary className="flex cursor-pointer list-none items-baseline gap-5 py-5 [&::-webkit-details-marker]:hidden">
+                <span className="mono w-5 shrink-0 text-sm text-ink-3">{String(i + 1).padStart(2, "0")}</span>
+                <span className="flex-1 text-xl text-ink">{q}</span>
+                <Icon.Plus className="size-4 shrink-0 self-center text-ink-3 transition-transform duration-200 group-open:rotate-45" />
+              </summary>
+              <p className="max-w-[60ch] pb-6 pl-10 pr-9 text-lg text-ink-2">{a}</p>
+            </details>
+          ))}
+        </div>
       </div>
-      {/* The 1px gaps over a line-colored background draw the rules between answers. */}
-      <dl className="mt-12 grid gap-px border-t border-line bg-line md:grid-cols-2 lg:grid-cols-3">
-        {FAQ.map(({ q, a }) => (
-          <div key={q} className="bg-bg px-5 py-7 sm:px-10 sm:py-8">
-            <dt className="text-lg font-semibold text-ink">{q}</dt>
-            <dd className="pt-2 text-base text-ink-2">{a}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    </Section>
   );
 }

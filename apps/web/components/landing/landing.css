@@ -1,12 +1,12 @@
 /* Landing page. Colors come from the tokens in globals.css; this file only
    holds what utilities can't express: the page color, the headline setting,
    the dither fallback, the one load sequence, the agent prompt's cursor, the
-   sandbox's tabs and view fade, and the source pane's changed-line flash,
-   spotlight and marked lines. */
+   cards' dotted panels, the sandbox's tabs and view fade, and the source
+   pane's changed-line flash, spotlight and marked lines. */
 
 /* The landing sits on its own page color (black in dark mode). Setting --bg
    carries it to everything filled with the page color: the diamond joints,
-   the feature and FAQ tiles, the text on primary buttons. */
+   the text on primary buttons and on the inverse agents panel. */
 .landing-page {
   --bg: var(--landing-bg);
 }
@@ -210,6 +210,15 @@
   bottom: auto;
 }
 
+/* A card's illustration panel (Card in Section.tsx): the canvas's ground and
+   dot grid at half the canvas's cell, so each drawing sits on a small canvas. */
+.landing-panel {
+  background-color: var(--ground);
+  background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.5px);
+  background-size: 20px 20px;
+  background-position: center;
+}
+
 /* Connectors read as ink on the landing canvas, and go all the way to black
    (white in dark mode) under the pointer. */
 .landing-canvas {
@@ -217,18 +226,18 @@
   --edge-strong: #000;
 }
 
-/* A catalog glyph on its tinted tile (Features). The tile carries the type's
-   color for both themes inline; picking one here keeps it right from the
-   first paint. */
+/* A catalog glyph on its tinted tile (illustrations.tsx). The tile carries
+   the type's color for both themes inline; picking one here keeps it right
+   from the first paint. */
 .landing-type-tile {
   --type: var(--type-light);
   color: var(--type);
   background-color: color-mix(in srgb, var(--type) 14%, transparent);
 }
 
-/* The glyph carousel between Features and FAQ (GlyphCarousel): a row of
-   catalog tiles running left to right across the band, fading in from the left
-   rule and out toward the right one. The track holds the row twice; each row
+/* The glyph carousel above the closing call to action (GlyphCarousel): a row
+   of catalog tiles running left to right across the band, fading in from the
+   left rule and out toward the right one. The track holds the row twice; each row
    ends in a gap, so the spacing holds across the join, and is longer than the
    band is wide, so the band never shows the track's end. The tiles grow with
    the viewport. */

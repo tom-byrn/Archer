@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { newsreader } from "@/lib/fonts";
-import { HEADLINE, LEDE } from "@/lib/landingCopy";
+import { HEADLINE } from "@/lib/landingCopy";
 import { ThemeToggle } from "../ThemeToggle";
-import { Icon, buttonCls, cx } from "../ui";
-import { AgentPromptLine, CopyPromptButton } from "./AgentPrompt";
-import { ClientLogos } from "./ClientLogos";
+import { buttonCls, cx } from "../ui";
+import { Agents } from "./Agents";
+import { ClientStrip } from "./ClientLogos";
+import { Closing } from "./Closing";
 import { DitherBackdrop } from "./Dither";
 import { Faq } from "./Faq";
 import { Features } from "./Features";
-import { GlyphCarousel } from "./GlyphCarousel";
-import { SandboxLoader } from "./SandboxLoader";
+import { Hero } from "./Hero";
+import { HowItWorks } from "./HowItWorks";
 import { SiteFrame, siteNavLinkCls } from "./SiteFrame";
 
 const FOOTER_COLUMNS: { title: string; links: [label: string, href: string][] }[] = [
@@ -19,7 +20,8 @@ const FOOTER_COLUMNS: { title: string; links: [label: string, href: string][] }[
     title: "Product",
     links: [
       ["Try the sandbox", "#sandbox"],
-      ["Features", "#features"],
+      ["Product", "#product"],
+      ["How it works", "#how"],
       ["FAQ", "#faq"],
     ],
   },
@@ -40,28 +42,25 @@ const FOOTER_COLUMNS: { title: string; links: [label: string, href: string][] }[
   },
 ];
 
-const signIn = (
-  <Link href="/sign-in" className={buttonCls("primary", "lg")}>
-    Sign in with GitHub
-    <Icon.ArrowRight className="size-3.5" />
-  </Link>
-);
+const NAV: [label: string, href: string][] = [
+  ["Product", "#product"],
+  ["How it works", "#how"],
+  ["Agents", "#agents"],
+  ["FAQ", "#faq"],
+  ["Docs", "/language"],
+];
 
 const header = (
   <>
     <Link href="/" className="flex items-center gap-2.5 rounded-sm">
       <span className="font-display text-[19px] leading-none text-ink">Archer</span>
     </Link>
-    <nav className="hidden items-center gap-6 pl-4 sm:flex">
-      <Link href="#features" className={siteNavLinkCls}>
-        Features
-      </Link>
-      <Link href="#faq" className={siteNavLinkCls}>
-        FAQ
-      </Link>
-      <Link href="/language" className={siteNavLinkCls}>
-        Docs
-      </Link>
+    <nav className="hidden items-center gap-6 pl-4 md:flex">
+      {NAV.map(([label, href]) => (
+        <Link key={href} href={href} className={siteNavLinkCls}>
+          {label}
+        </Link>
+      ))}
     </nav>
     <div className="ml-auto flex items-center gap-2">
       <ThemeToggle />
@@ -111,67 +110,13 @@ export function Landing() {
         </div>
       }
     >
-      <section className="landing-joints border-b border-line">
-        <div className="flex flex-col items-center px-5 pb-14 pt-16 text-center sm:px-10 sm:pb-16 sm:pt-24">
-          <h1 className="landing-headline landing-rise max-w-[16ch] text-display-sm text-ink sm:text-display">
-            {HEADLINE}
-          </h1>
-          <p
-            className="landing-rise max-w-[46ch] pt-6 text-lede text-ink-2"
-            style={{ "--i": 1 } as React.CSSProperties}
-          >
-            {LEDE}
-          </p>
-          <div
-            className="landing-rise flex flex-wrap justify-center gap-3 pt-8"
-            style={{ "--i": 2 } as React.CSSProperties}
-          >
-            {signIn}
-            <Link href="#sandbox" className={buttonCls("secondary", "lg")}>
-              <Icon.ArrowDown className="size-3.5" />
-              Try the sandbox
-            </Link>
-          </div>
-          <div className="landing-rise pt-6" style={{ "--i": 3 } as React.CSSProperties}>
-            <AgentPromptLine />
-          </div>
-        </div>
-      </section>
-
-      <section className="landing-joints flex flex-wrap items-center gap-x-10 gap-y-3 border-b border-line px-5 py-6 sm:px-10">
-        <p className="mono text-xs uppercase tracking-[0.08em] text-ink-3">
-          Works with any MCP client
-        </p>
-        <ClientLogos />
-      </section>
-
-      <section id="sandbox" className="landing-joints border-b border-line px-5 py-12 sm:px-10 sm:py-16">
-        <SandboxLoader />
-      </section>
-
+      <Hero />
+      <ClientStrip />
+      <HowItWorks />
       <Features />
-
-      {/* Features and FAQ are both ruled grids; a band keeps them apart, with the catalog's
-          glyph tiles running across it. */}
-      <div className="landing-joints h-24 border-b border-line sm:h-28">
-        <GlyphCarousel />
-      </div>
-
+      <Agents />
       <Faq />
-
-      <section className="flex flex-col items-center px-5 py-20 text-center sm:px-10 sm:py-24">
-        <h2 className="landing-headline max-w-[16ch] text-display-sm text-ink sm:text-display">
-          Design systems, with your AI agents.
-        </h2>
-        <p className="max-w-[52ch] pt-5 text-lede text-ink-2">
-          Start on the canvas, or hand your agent the prompt to connect it and map the codebase you already
-          have.
-        </p>
-        <div className="flex flex-wrap justify-center gap-3 pt-8">
-          {signIn}
-          <CopyPromptButton />
-        </div>
-      </section>
+      <Closing />
     </SiteFrame>
   );
 }
