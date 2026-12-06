@@ -127,6 +127,10 @@ import {
   type PlaybackStep,
   type SequencePlayback,
 } from "@/lib/playback";
+import type { LinkState, TraceDirection } from "@/lib/deepLink";
+import { reach, reachCount, withHolders } from "@/lib/reach";
+import { linkReveal, linkTo, useDeepLink } from "@/lib/useDeepLink";
+import { TRACE_WAYS, TraceBar, type Trace } from "./Trace";
 import { ViewInspector } from "./ViewInspector";
 import {
   Button,
@@ -419,6 +423,12 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
    * component. A double-click opens the connection instead.
    */
   const [spotlight, setSpotlight] = useState<{ path: string; key: string } | null>(null);
+  /**
+   * What the selected component reaches, what reaches it, or both, lit on
+   * the canvas (lib/reach.ts). Ends when the selection moves to something
+   * else, on Esc, and when playback starts.
+   */
+  const [trace, setTrace] = useState<Trace | null>(null);
   const [focus, setFocus] = useState<string[]>([]);
   /** The architecture canvas, or one of the document's sequences. */
   const [view, setView] = useState<EditorView>({ kind: "architecture" });
@@ -834,7 +844,10 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   useEffect(() => {
     if (pickerFor !== null && pickerFor.path !== selectedId) setPickerFor(null);
     if (spotlight !== null && spotlight.path !== selectedId) setSpotlight(null);
-  }, [pickerFor, spotlight, selectedId]);
+    if (trace !== null && (trace.path !== selectedId || playStep !== null)) setTrace(null);
+  }, [pickerFor, spotlight, trace, selectedId, playStep]);
+  /** The one component selected, if that's what is. */
+  const single = liveSelection?.kind === "component" ? liveSelection.path : null;
   const pickerOpened = useCallback(() => setPickerFor(null), []);
 
   /** Select a component that was just made (edit mode: its form opens to name it). */
@@ -1069,11 +1082,78 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   };
   // Lit only while the list it was picked from shows (the form doesn't list connections).
   const spotlit = spotlight !== null && spotlight.path === selectedPath && !editing ? spotlight.key : null;
-  /** The connection picked in the inspector's list, drawn lit. */
-  const litEdges = useMemo(
-    (): ReadonlySet<string> | null => (playMotion || spotlit === null ? null : new Set([spotlit])),
-    [playMotion, spotlit],
+  // The trace shows on the architecture canvas of the document itself (not
+  // over a diff), from the component still selected, with nothing playing.
+  const liveTrace =
+    trace !== null && trace.path === single && playStep === null && diff === null && liveView.kind === "architecture"
+      ? trace
+      : null;
+  const traced = useMemo(
+    () => (liveTrace ? reach(derived.doc, liveTrace.path, liveTrace.direction) : null),
+    [liveTrace, derived.doc],
   );
+  const found = traced && liveTrace ? reachCount(traced, liveTrace.path) : 0;
+  /**
+   * Trace from a component (null: stop), and bring what it lights into view.
+   * Playback and a trace share the canvas, so playback stops.
+   */
+  const traceFrom = (path: string, direction: TraceDirection | null) => {
+    setPlayback(null);
+    setFlowPlay(null);
+    setTrace(direction ? { path, direction } : null);
+    if (direction) revealLink({ focus: liveFocus, selected: { kind: "component", path }, trace: direction });
+  };
+  /** Pan and zoom to what a link (or a trace) picks out on the canvas. */
+  const revealLink = (link: LinkState) => {
+    const paths = linkReveal(derived.doc, link);
+    if (paths.length > 0) setReveal((r) => ({ paths, nonce: (r?.nonce ?? 0) + 1 }));
+  };
+  /** Connections the canvas draws picked out: the trace's, and the one picked in the inspector's list. */
+  const litEdges = useMemo((): ReadonlySet<string> | null => {
+    if (playMotion) return null;
+    if (!traced) return spotlit ? new Set([spotlit]) : null;
+    return spotlit ? new Set([...traced.connections, spotlit]) : traced.connections;
+  }, [playMotion, traced, spotlit]);
+  const litNodes = useMemo(
+    () => playNodes ?? (traced ? withHolders(traced.components) : null),
+    [playNodes, traced],
+  );
+
+  // Where the reader is, kept in the URL's hash: a view, or a canvas with
+  // what's selected and traced on it.
+  const here: LinkState =
+    liveView.kind !== "architecture"
+      ? { view: liveView.id, focus: [] }
+      : {
+          focus: liveFocus,
+          ...(liveSelection === null
+            ? {}
+            : {
+                selected:
+                  liveSelection.kind === "connection"
+                    ? { kind: "connection", key: liveSelection.key }
+                    : { kind: "component", path: liveSelection.path },
+              }),
+          ...(liveTrace ? { trace: liveTrace.direction } : {}),
+        };
+  const hash = useDeepLink(derived.doc, here, (link) => {
+    const ref = link.view ? findView(derived.doc, link.view) : undefined;
+    setView(ref ? { kind: ref.kind, id: ref.node.id } : { kind: "architecture" });
+    setStepSel(null);
+    setPlayback(null);
+    setFlowPlay(null);
+    setDiffView(null);
+    setFocus((f) => (f.join(".") === link.focus.join(".") ? f : link.focus));
+    const s = link.selected;
+    setSel(!s ? NONE : s.kind === "connection" ? { nodes: [], edges: [s.key] } : only(s.path));
+    setTrace(s?.kind === "component" && link.trace ? { path: s.path, direction: link.trace } : null);
+    revealLink(link);
+  });
+  const copyLink = (url: string) =>
+    void navigator.clipboard.writeText(url).then(
+      () => notify("Copied link to here"),
+      () => notify("Couldn't copy the link"),
+    );
   const selCount = liveSel.nodes.length;
   const selPaths = () => liveSel.nodes.map((p) => p.split("."));
   /** The selection's planes, if any: they can't be nested in a component. */
@@ -1308,6 +1388,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       if (stepSel !== null) setStepSel(null);
       else goToView({ kind: "architecture" });
     } else if (diffView) setDiffView(null);
+    else if (liveTrace) setTrace(null);
     else if (spotlit) setSpotlight(null);
     else if (liveSel.nodes.length > 0 || liveSel.edges.length > 0) setSel(NONE);
     else setFocus((f) => f.slice(0, -1));
@@ -1560,7 +1641,28 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
         },
   ];
   // ⌘K: everything the editor can do right now, above find and add.
-  const single = liveSelection?.kind === "component" ? liveSelection.path : null;
+  const traceCommands: PaletteCommand[] =
+    single && liveView.kind === "architecture" && diff === null
+      ? [
+          ...(["down", "up", "both"] as const)
+            .filter((d) => d !== liveTrace?.direction)
+            .map((d) => {
+              const Way = TRACE_WAYS[d].icon;
+              const name = nameOf(single.split("."));
+              return {
+                id: `trace-${d}`,
+                label: d === "both" ? `Trace upstream and downstream of ${name}` : `Trace ${TRACE_WAYS[d].label.toLowerCase()} of ${name}`,
+                hint: TRACE_WAYS[d].title,
+                keywords: "reach depends dependencies dependents impact callers calls blast radius",
+                icon: <Way />,
+                run: () => traceFrom(single, d),
+              };
+            }),
+          ...(liveTrace
+            ? [{ id: "trace-off", label: "Stop tracing", icon: <Icon.Close />, shortcut: "esc", run: () => setTrace(null) }]
+            : []),
+        ]
+      : [];
   const paletteCommands: PaletteCommand[] = [
     ...(editable && selCount > 0
       ? [
@@ -1577,6 +1679,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
     ...(single
       ? [{ id: "open", label: `Open ${nameOf(single.split("."))}`, keywords: "drill in inside nested", icon: <Icon.Open />, run: () => callbacks.onDrillIn(single) }]
       : []),
+    ...traceCommands,
     ...(editable && single
       ? [{ id: "child", label: `Add a component inside ${nameOf(single.split("."))}`, keywords: "nest child", icon: <Icon.AddChild />, run: () => addChild(single) }]
       : []),
@@ -1616,6 +1719,17 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
         ]
       : []),
     { id: "find", label: "Find a component", keywords: "search go to jump", icon: <Icon.Search />, shortcut: `${MOD}F`, run: () => openPalette("find") },
+    {
+      id: "link",
+      label: "Copy link to here",
+      hint: stored ? "For members of this workspace" : undefined,
+      keywords: "share url deep link permalink address",
+      icon: <Icon.Link />,
+      run: () => copyLink(linkTo(hash)),
+    },
+    ...(stored?.publicSlug
+      ? [{ id: "public-link", label: "Copy public link to here", hint: "Anyone with the link can view", keywords: "share url deep link permalink", icon: <Icon.Link />, run: () => copyLink(`${window.location.origin}/share/${stored.publicSlug}${hash}`) }]
+      : []),
     { id: "fit", label: "Zoom to fit", keywords: "fit view", icon: <Icon.FitView />, run: () => canvasApi.current?.fitView() },
     { id: "code", label: codeOpen ? "Hide code" : "Show code (.arch)", icon: <Icon.Code />, run: toggleCode },
     ...(editable
@@ -2151,9 +2265,18 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               apiRef={canvasApi}
               readOnly={!editable}
               highlightedEdges={litEdges}
-              spotlightNodes={playNodes}
+              spotlightNodes={litNodes}
               playback={playMotion}
             />
+            {liveTrace && (
+              <TraceBar
+                name={nameOf(liveTrace.path.split("."))}
+                direction={liveTrace.direction}
+                found={found}
+                link={() => linkTo(hash)}
+                onClose={() => setTrace(null)}
+              />
+            )}
             {playingFlow && flowPlay && (
               <FlowPlaybackBar
                 doc={derived.doc}
@@ -2243,6 +2366,14 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
             onSpotlight={(key) =>
               setSpotlight(key === null || selectedPath === null ? null : { path: selectedPath, key })
             }
+            trace={
+              single && diff === null
+                ? {
+                    current: liveTrace ? { direction: liveTrace.direction, found } : null,
+                    onChange: (d) => traceFrom(single, d),
+                  }
+                : undefined
+            }
             onDrillIn={callbacks.onDrillIn}
             library={library}
             repo={repo}
@@ -2270,6 +2401,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
             workspaceId={stored.workspaceId}
             publicSlug={stored.publicSlug}
             view={openRef ? { id: openRef.node.id, name: openRef.node.name ?? openRef.node.id } : null}
+            hash={hash}
           />
           <RepoDialog
             open={repoOpen}

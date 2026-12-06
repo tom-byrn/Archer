@@ -94,6 +94,8 @@ import {
   TableIcon,
   DiamondIcon,
   CircleIcon,
+  PathIcon,
+  ArrowsDownUpIcon,
 } from "@phosphor-icons/react";
 
 export const cx = (...parts: Array<string | false | null | undefined>): string =>
@@ -965,6 +967,9 @@ export const Icon = {
   ArrowLeft: (p: IconProps) => <ArrowLeftIcon {...UI} {...p} />,
   ArrowDown: (p: IconProps) => <ArrowDownIcon {...UI} {...p} />,
   ArrowUp: (p: IconProps) => <ArrowUpIcon {...UI} {...p} />,
+  ArrowsUpDown: (p: IconProps) => <ArrowsDownUpIcon {...UI} {...p} />,
+  /** Reach traced from a component: what it depends on, what depends on it. */
+  Trace: (p: IconProps) => <PathIcon {...UI} {...p} />,
   /** A sequence: a scenario's steps in order (the view switcher, "In sequences"). */
   Sequence: (p: IconProps) => <FlowArrowIcon {...UI} {...p} />,
   /** A flow: an activity diagram. */
