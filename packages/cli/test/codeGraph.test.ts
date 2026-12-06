@@ -72,6 +72,9 @@ const WORKSPACE: Record<string, string> = {
   "packages/lang/src/parser.ts": `import { helper } from "./internal";\nexport const parse = helper;\n`,
   "packages/lang/src/internal/index.ts": `export const helper = 1;\n`,
   "packages/lang/src/util.ts": `export const u = 1;\n`,
+  // Generated declarations name each other with .js.
+  "packages/lang/src/generated/server.d.ts": `import type { Model } from "./model.js";\n`,
+  "packages/lang/src/generated/model.d.ts": `export type Model = {};\n`,
   "packages/ui/package.json": JSON.stringify({ name: "@acme/ui", main: "dist/index.js", types: "dist/index.d.ts" }),
   "packages/ui/src/index.tsx": `import React from "react";\nexport const Button = () => null;\n`,
   "packages/ui/dist/index.js": `export const Button = () => null;\n`,
@@ -107,6 +110,7 @@ describe("codeGraph", () => {
       "apps/web/app/page.tsx -> apps/web/lib/svg.ts",
       "apps/web/app/page.tsx -> apps/web/data.json",
       "apps/web/app/page.tsx -> apps/web/app/globals.css",
+      "packages/lang/src/generated/server.d.ts -> packages/lang/src/generated/model.d.ts",
       "packages/lang/src/index.ts -> packages/lang/src/parser.ts",
       "packages/lang/src/parser.ts -> packages/lang/src/internal/index.ts",
     ]);
