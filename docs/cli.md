@@ -542,6 +542,25 @@ archer push architecture.arch -m "Initial architecture"
 Commit `archer.json`. Teammates switch to the same workspace, then pull and
 push the same project.
 
+## Agent skill
+
+The Archer skill teaches a coding agent to keep a repository's `.arch` file
+true to the code: when a change needs an edit to the file, how to write it,
+and to run `archer check` and `archer fmt` before it commits. Claude Code,
+Codex, Cursor and the other agents that read
+[Agent Skills](https://agentskills.io) pick it up on their own. Install it in
+the repository with the [`skills` CLI](https://skills.sh):
+
+```sh
+npx skills add https://tryarcher.dev --skill archer
+```
+
+It asks which of your agents to install it for (`-a claude-code` names one),
+and `-g` installs it for all your projects instead. To read the skill first,
+open `https://tryarcher.dev/.well-known/agent-skills/archer/SKILL.md`. Agents
+that don't use skills can start from `https://tryarcher.dev/llms.txt`, which
+lists the docs they need.
+
 ## Troubleshooting
 
 **`Not signed in to … Run: archer login`.** You haven't signed in to this
