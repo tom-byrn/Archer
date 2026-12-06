@@ -12,6 +12,7 @@ const isPublic = createRouteMatcher([
   "/docs(.*)",
   "/sandbox(.*)",
   "/share(.*)",
+  "/llms.txt",
   // Hosted MCP server: it verifies OAuth bearer tokens itself, and its
   // discovery documents must be readable by unauthenticated clients.
   "/mcp(.*)",
