@@ -192,3 +192,5 @@ export {
   dirOf,
 } from "./files";
 export type { FileDiagnostic, ReadFile, Expanded, Mount } from "./files";
+export { checkDrift } from "./drift";
+export type { CodeGraph, CodeImport, DriftDiagnostic, DriftResult } from "./drift";
