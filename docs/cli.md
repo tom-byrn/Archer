@@ -56,7 +56,7 @@ after the command.
 ### `archer check`
 
 ```
-archer check [paths…] [--json] [--offline]
+archer check [paths…] [--json] [--offline] [--strict] [--code [--root <dir>] [--report]]
 ```
 
 Validates documents and prints every problem. With no paths it checks every
@@ -85,19 +85,86 @@ FAILED — 2 files, 2 errors, 1 warning
 Each problem is one line on stdout,
 `<file>:<line>:<column>: <severity> <code>: <message>`, followed by a summary
 on stderr. Only errors fail the check: it exits `1` when any file has one, and
-`0` when there are only warnings. The codes are listed in the
-[language reference](language-spec.md#8-validation).
+`0` when there are only warnings. With `--strict`, warnings fail it too. The
+codes are listed in the [language reference](language-spec.md#8-validation).
 
 | Option | Description |
 | --- | --- |
 | `--json` | Print a machine-readable report instead (see [Output formats](#output-formats)). |
 | `--offline` | Don't fetch the current workspace's custom types. |
+| `--strict` | Exit `1` on warnings too, so CI can fail on them. |
+| `--code` | Also check each document against the code its `src` paths name (see [Check against the code](#check-against-the-code)). |
+| `--root <dir>` | With `--code`: the repository root that `src` paths are relative to. The default is the nearest folder above the `.arch` file that holds `.git`, else the file's own folder. |
+| `--report` | With `--code`: send the findings to the file's project, where they show on the canvas. |
 
 Signed in, `check` first fetches the custom types of your current workspace,
 so `@custom.*` tags validate cleanly. Signed out, with `--offline`, or when
 the request fails, it checks against the built-in catalog only. An unknown
 type is just a warning (`W301`), so this never turns a passing file into a
 failing one.
+
+#### Check against the code
+
+A component's `src` lines say where it lives in the repository, and the
+connections say which components depend on each other. `--code` compares both
+with the code:
+
+```console
+$ archer check architecture.arch --code
+architecture.arch:12:1: warning W310: web imports billing in code (apps/web/app/checkout/page.tsx → services/billing/src/index.ts, and 2 more), but no connection joins them
+architecture.arch:20:3: warning W309: billing.ledger names src "services/billing/ledger", but there is no such file or folder in the code
+architecture.arch: hint: 1 connection joins components whose code never imports the other's: web -> search. Calls over the network look like this too; any other may be a dependency the code no longer has.
+ok — 1 file, 0 errors, 2 warnings
+```
+
+- `W309`: a `src` path doesn't exist under the root. URLs are skipped.
+- `W310`: code in one component imports code in another, and no connection
+  joins them. A connection joins them when each end is one of the two
+  components, a component that contains it, or a part nested in it. Either
+  direction and any arrow count. There is one warning per pair, on the
+  importing component, with up to three of the imports.
+
+Each file belongs to the component with the longest `src` that covers it. A
+folder covers everything under it, so a component with `src "apps/web"` owns
+the files that its nested components don't name. Two components with the
+same `src` give its files to the deeper one. An import between a component and
+a part nested in it never warns.
+
+The hint lists the connections whose two ends both own code, where neither
+side's code imports the other's. A call over the network looks the same, so
+the hint is advice, not a warning.
+
+The check reads JavaScript and TypeScript files only (`.ts`, `.tsx`, `.js`,
+`.jsx`, `.mts`, `.cts`, `.mjs` and `.cjs`). It finds `import … from`,
+`export … from`, `import "…"`, `require("…")` and `import("…")`, and follows
+them to files under the root:
+
+- relative paths, with the extension or `/index` left out, and `.js` written
+  for a `.ts` file,
+- `tsconfig.json` `paths` and `baseUrl`, from the nearest `tsconfig.json`
+  above the importing file,
+- workspace packages by name, through their `package.json` `exports`, `types`
+  or `main`, from `dist/` back to `src/`.
+
+Imports of npm packages and files that git ignores are left out. Files in
+other languages count for `W309`, but their imports are not read.
+
+`--report` sends the findings to the project that the file is linked to (by
+`push` or `pull`, in `archer.json`), with the MCP tool `report_drift`. A
+missing `src` path is `missing` on its component. An import that no
+connection carries is `changed` on the importing component, with the imports
+in its note. The report replaces the project's last one, so a clean check
+clears it. `--report` needs a sign-in, and the project needs every component
+the file names, so push the file first.
+
+To fail CI when the code drifts from the document:
+
+```sh
+archer check architecture.arch --code --strict
+```
+
+A file that another checked file uses is checked as part of that document,
+not on its own.
 
 ### `archer fmt`
 
@@ -434,8 +501,9 @@ read from stdin are named `<stdin>`.
 ```
 
 `valid` is false when any file has an error. `line` and `col` are only
-present when the problem has a position. The exit code is the same as
-without `--json`.
+present when the problem has a position. With `--code`, a file can also have
+`hints`, the advice lines as strings. The exit code is the same as without
+`--json`.
 
 **`list --json`** prints the projects as `[{ "id", "title", "updated" }]`,
 with `updated` as an ISO timestamp. **`workspace --json`** prints
@@ -447,7 +515,7 @@ or `team` and `role` is `owner`, `editor` or `viewer`.
 | Code | Meaning |
 | --- | --- |
 | `0` | Success. |
-| `1` | The documents have problems: `check` found errors, `fmt --check` found unformatted files, `fmt` refused a file, or `push` was rejected. |
+| `1` | The documents have problems: `check` found errors (or warnings, with `--strict`), `fmt --check` found unformatted files, `fmt` refused a file, or `push` was rejected. |
 | `2` | The command couldn't run: a usage mistake, a missing file, no `.arch` files found, an invalid `archer.json` or `.mcp.json`, not signed in, a network failure, or an error from the server (no such project, not a member of the workspace, a viewer pushing). The reason is printed on stderr, after `archer:`. |
 
 ## Environment
@@ -483,7 +551,9 @@ jobs:
       - run: npx -y archerctl fmt --check
 ```
 
-Drop the `fmt --check` step if you don't keep files in canonical form.
+Drop the `fmt --check` step if you don't keep files in canonical form. To also
+fail when the code drifts from the documents, run
+`npx -y archerctl check --code --strict` in place of `check`.
 Documents pulled from the app always are. `push` needs a person's sign-in, so
 it doesn't belong in CI.
 
@@ -599,6 +669,7 @@ The CLI is `packages/cli`, written in TypeScript and bundled with tsup.
 | --- | --- |
 | `src/cli.ts` | Argument parsing, help, dispatch, exit codes. |
 | `src/commands.ts` | The commands. |
+| `src/codeGraph.ts` | `check --code`: the files under the repository root and the JS/TS imports between them, for `checkDrift` in `@archer/lang`. |
 | `src/auth.ts` | Sign-in: an MCP SDK `OAuthClientProvider` backed by `~/.archer/auth.json`, the loopback listener for `login`, `logout`, and `connect()`, which gives the commands a signed-in MCP client. |
 | `src/tools.ts` | `callTool`: calls a hosted tool and parses its JSON result, throwing `ToolError` on error results. |
 | `src/relay.ts` | `archer mcp`: stdio on one side, the hosted server on the other. |
@@ -628,7 +699,9 @@ pnpm --filter archerctl test
   a stand-in OAuth authorization server (discovery, registration, PKCE,
   refresh-token rotation, revocation) and an app whose `/mcp` serves the real
   hosted tools over a fake Convex. It covers `login`, `push`, `pull`,
-  `workspace`, token refresh, `logout` and `archer mcp`.
+  `workspace`, `check --report`, token refresh, `logout` and `archer mcp`.
+- `test/codeGraph.test.ts` runs the import scanner and resolver on small
+  repositories written to temporary directories.
 - `test/docs.test.ts` checks that this file documents every command and
   option in `archer --help`.
 

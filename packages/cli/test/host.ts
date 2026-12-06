@@ -69,6 +69,8 @@ export class FakeConvex {
   prefs = new Map<string, string>();
   /** Who saved what — the history the app shows. */
   saves: { documentId: string; author: { kind: string; name?: string }; summary?: string }[] = [];
+  /** The latest drift report by document id. */
+  drift = new Map<string, { findings: Json[]; author: { kind: string; name?: string }; reportedAt: number }>();
   private seq = 0;
 
   private userFor(apiKey: unknown): string {
@@ -149,9 +151,19 @@ export class FakeConvex {
       case "library:list":
         this.need(args);
         return this.library.get(String(args.workspaceId)) ?? [];
-      case "drift:get":
+      case "drift:get": {
         this.need(args);
-        return null;
+        const r = this.drift.get(String(args.documentId));
+        return r ? { _id: `drift_${args.documentId}`, documentId: args.documentId, ...r } : null;
+      }
+      case "drift:report":
+        this.need(args);
+        this.drift.set(String(args.documentId), {
+          findings: args.findings as Json[],
+          author: args.author as { kind: string; name?: string },
+          reportedAt: Date.now(),
+        });
+        return `drift_${args.documentId}`;
       default:
         throw new Error(`fake convex: no function ${path}`);
     }

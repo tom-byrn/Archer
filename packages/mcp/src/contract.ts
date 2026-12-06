@@ -108,3 +108,13 @@ export interface WorkspaceSwitched {
   visible_projects: number | null;
   note?: string;
 }
+
+export interface DriftReported {
+  project_id: string;
+  /** Who the report is attributed to: the agent's (or the CLI's) name. */
+  reported_as: string;
+  in_sync: boolean;
+  missing: number;
+  changed: number;
+  extra: number;
+}
