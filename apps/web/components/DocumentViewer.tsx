@@ -4,7 +4,7 @@ import { allViews, findView, type SequenceNode } from "@archer/lang";
 import { SequenceDiagram } from "./SequenceDiagram";
 import { ViewCanvas } from "./ViewCanvas";
 import { ViewSwitcher, type EditorView } from "./ViewSwitcher";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   compileForAgent,
@@ -19,6 +19,9 @@ import {
 } from "@archer/lang";
 import { lookupType } from "@archer/catalog";
 import { archLanguage } from "@/lib/archLanguage";
+import type { LinkState, TraceDirection } from "@/lib/deepLink";
+import { reach, reachCount, withHolders } from "@/lib/reach";
+import { linkReveal, linkTo, useDeepLink } from "@/lib/useDeepLink";
 import type { RepoLink } from "@/lib/github";
 import { toFlow } from "@/lib/toFlow";
 import { deriveDoc } from "@/lib/useArchDoc";
@@ -27,6 +30,7 @@ import { ArchCanvas, type CanvasCallbacks } from "./ArchCanvas";
 import { CodeEditor } from "./CodeMirror";
 import { ComponentDetails, PlaneDetails } from "./DetailPanel";
 import { LogoProvider } from "./logos";
+import { TraceBar, type Trace, type TraceControl } from "./Trace";
 import { GlyphSwatch } from "./nodes";
 import { Button, Chip, Icon, IconButton, Kbd, Menu, SidePanel, cx, relativeTime } from "./ui";
 
@@ -84,6 +88,9 @@ function DocumentView({
   const [codeOpen, setCodeOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const exportRef = useRef<(() => void) | null>(null);
+  /** What a link that landed brings into view on the canvas. */
+  const [reveal, setReveal] = useState<{ paths: string[]; nonce: number } | null>(null);
+  const clearReveal = useCallback(() => setReveal(null), []);
   const archExtensions = useMemo(() => [archLanguage()], []);
 
   const liveFocus = useMemo(
@@ -95,6 +102,56 @@ function DocumentView({
     selected && (componentPaths(derived.doc).has(selected) || planePaths(derived.doc).has(selected))
       ? selected
       : null;
+
+  /** What the selected component reaches, what reaches it, or both (lib/reach.ts); ends when the selection moves. */
+  const [trace, setTrace] = useState<Trace | null>(null);
+  useEffect(() => {
+    if (trace !== null && trace.path !== selectedPath) setTrace(null);
+  }, [trace, selectedPath]);
+  const liveTrace = trace !== null && trace.path === selectedPath && !openRef ? trace : null;
+  const traced = useMemo(
+    () => (liveTrace ? reach(derived.doc, liveTrace.path, liveTrace.direction) : null),
+    [liveTrace, derived.doc],
+  );
+  const found = traced && liveTrace ? reachCount(traced, liveTrace.path) : 0;
+  const litNodes = useMemo(() => (traced ? withHolders(traced.components) : null), [traced]);
+  useEffect(() => {
+    if (!liveTrace) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setTrace(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [liveTrace]);
+
+  // Where the reader is, in the URL's hash, as in the editor.
+  const here: LinkState = openRef
+    ? { view: openRef.node.id, focus: [] }
+    : {
+        focus: liveFocus,
+        ...(selectedPath ? { selected: { kind: "component", path: selectedPath } } : {}),
+        ...(liveTrace ? { trace: liveTrace.direction } : {}),
+      };
+  const hash = useDeepLink(derived.doc, here, (link) => {
+    const ref = link.view ? findView(derived.doc, link.view) : undefined;
+    setView(ref ? { kind: ref.kind, id: ref.node.id } : { kind: "architecture" });
+    setViewSel(null);
+    setFocus((f) => (f.join(".") === link.focus.join(".") ? f : link.focus));
+    const s = link.selected;
+    setSelected(s?.kind === "component" ? s.path : null);
+    setTrace(s?.kind === "component" && link.trace ? { path: s.path, direction: link.trace } : null);
+    revealLink(link);
+  });
+  /** Pan and zoom to what a link (or a trace) picks out on the canvas. */
+  const revealLink = (link: LinkState) => {
+    const paths = linkReveal(derived.doc, link);
+    if (paths.length > 0) setReveal((r) => ({ paths, nonce: (r?.nonce ?? 0) + 1 }));
+  };
+  /** Trace from a component (null: stop), and bring what it lights into view. */
+  const traceFrom = (path: string, direction: TraceDirection | null) => {
+    setTrace(direction ? { path, direction } : null);
+    if (direction) revealLink({ focus: liveFocus, selected: { kind: "component", path }, trace: direction });
+  };
 
   const flow = useMemo(
     () =>
@@ -136,6 +193,11 @@ function DocumentView({
     setToast(msg);
     setTimeout(() => setToast(null), 1600);
   }, []);
+  const copyLink = () =>
+    void navigator.clipboard.writeText(linkTo(hash)).then(
+      () => notify("Copied link to here"),
+      () => notify("Couldn't copy the link"),
+    );
   const copy = (kind: "code" | "agent") => {
     const text = kind === "agent" ? compileForAgent(derived.doc) : format(derived.doc);
     void navigator.clipboard.writeText(text).then(() =>
@@ -197,6 +259,13 @@ function DocumentView({
           <Menu
             width={240}
             items={[
+              {
+                label: "Copy link to here",
+                hint: "Opens what you're looking at",
+                icon: <Icon.Link />,
+                onSelect: copyLink,
+              },
+              "separator",
               {
                 label: "Copy for agent",
                 hint: derived.valid ? "Layout included, guide prepended" : "Document has validation errors",
@@ -311,9 +380,10 @@ function DocumentView({
             </nav>
           )}
           <div
-            className="min-h-0 flex-1 bg-ground"
+            className="relative min-h-0 flex-1 bg-ground"
             onKeyDown={(e) => {
-              if (e.key === "Escape") setFocus((f) => f.slice(0, -1));
+              // With a trace on, Esc ends it instead (above).
+              if (e.key === "Escape" && !liveTrace) setFocus((f) => f.slice(0, -1));
             }}
           >
             <ArchCanvas
@@ -324,9 +394,22 @@ function DocumentView({
               callbacks={callbacks}
               isDark={isDark}
               selectedPath={selectedPath}
+              highlightedEdges={traced?.connections ?? null}
+              spotlightNodes={litNodes}
+              reveal={reveal}
+              onRevealed={clearReveal}
               exportRef={exportRef}
               readOnly
             />
+            {liveTrace && (
+              <TraceBar
+                name={(findComponent(derived.doc, liveTrace.path.split("."))?.name ?? liveTrace.path)}
+                direction={liveTrace.direction}
+                found={found}
+                link={() => linkTo(hash)}
+                onClose={() => setTrace(null)}
+              />
+            )}
           </div>
           </>
           )}
@@ -349,6 +432,14 @@ function DocumentView({
               setFocus(path.split(".").slice(0, -1));
               setSelected(path);
             }}
+            trace={
+              node.kind === "component"
+                ? {
+                    current: liveTrace ? { direction: liveTrace.direction, found } : null,
+                    onChange: (d) => traceFrom(selectedPath, d),
+                  }
+                : undefined
+            }
             repo={repo}
           />
         )}
@@ -364,6 +455,7 @@ function Details({
   onClose,
   onOpen,
   onSelectComponent,
+  trace,
   repo,
 }: {
   doc: ArchDoc;
@@ -373,6 +465,7 @@ function Details({
   onOpen?: () => void;
   /** Show another component (a connection's far end), on the canvas it's on. */
   onSelectComponent: (path: string) => void;
+  trace?: TraceControl;
   repo: RepoLink | null;
 }) {
   const isDark = useIsDark();
@@ -400,6 +493,7 @@ function Details({
             repo={repo}
             onOpen={onOpen}
             connections={{ doc, path, onSelectComponent }}
+            trace={trace}
           />
         )}
       </div>
