@@ -15,13 +15,6 @@ import { SITE_URL } from "../lib/site";
 // CLI command or option, an MCP tool or a page the product doesn't have, and
 // when the site stops serving the skill the way `npx skills add` fetches it.
 
-/**
- * `archer check --code [--root <dir>] [--strict] [--report]`, which the skill
- * documents, lands with the code check. Once `archer --help` lists these, the
- * last test below fails: delete this constant and that test.
- */
-const PENDING_CHECK_OPTIONS = ["--code", "--root", "--strict", "--report"];
-
 const ROOT = new URL("../../../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 const SKILL = read(SKILL_SOURCE);
@@ -106,8 +99,7 @@ describe("the skill and /llms.txt", () => {
         const known = commands.get(command);
         if (!known) unknown.push(`${file}: ${code}`);
         for (const option of options) {
-          const pending = command === "check" && PENDING_CHECK_OPTIONS.includes(option);
-          if (known && !known.has(option) && !global.includes(option) && !pending)
+          if (known && !known.has(option) && !global.includes(option))
             unknown.push(`${file}: ${option} in ${code}`);
         }
       }
@@ -173,12 +165,5 @@ describe("the skill", () => {
     const served = Buffer.from(await skillFile().arrayBuffer());
     expect(served.toString("utf8")).toBe(SKILL);
     expect(entry!.digest).toBe(`sha256:${createHash("sha256").update(served).digest("hex")}`);
-  });
-});
-
-describe("PENDING_CHECK_OPTIONS", () => {
-  it("are not in archer --help yet (once they are, delete the constant and this test)", () => {
-    const check = helpCommands().get("check")!;
-    expect(PENDING_CHECK_OPTIONS.filter((option) => check.has(option))).toEqual([]);
   });
 });
