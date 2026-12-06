@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { HEADLINE, LEDE } from "@/lib/landingCopy";
 import { Chip, Icon, buttonCls } from "../ui";
-import { AgentPromptLine } from "./AgentPrompt";
+import { CopyPromptButton } from "./AgentPrompt";
 import { SandboxLoader } from "./SandboxLoader";
 
 /** A step of the `landing-rise` load sequence: each piece rises in after the one before. */
@@ -18,11 +18,12 @@ export const getStarted = (
 
 /**
  * The first screen: the headline and its calls to action on the left, the
- * lede and the agent prompt on the right, and the live sandbox under both as
- * the product shot. From `lg` up the two sides share rows, so the headline
- * and lede end on one line and the buttons sit level with the prompt. The
- * headline's first line ("Software architecture") needs the left column's
- * whole width at `text-display`, so it steps down where the column is narrow.
+ * lede and the agent prompt's copy button on the right, and the live sandbox
+ * under both as the product shot. From `lg` up the two sides share rows, so
+ * the headline and lede end on one line and the copy button sits level with
+ * the other buttons. The headline's first line ("Software architecture")
+ * needs the left column's whole width at `text-display`, so it steps down
+ * where the column is narrow.
  */
 export function Hero() {
   return (
@@ -48,10 +49,9 @@ export function Hero() {
             View docs
           </Link>
         </div>
-        <div className="landing-rise max-w-[400px] pt-6 lg:pt-8" style={rise(3)}>
-          <div className="flex h-10 items-center rounded-md border border-line-2 bg-surface px-2.5 shadow-sm">
-            <AgentPromptLine />
-          </div>
+        <div className="landing-rise flex flex-wrap items-center gap-x-4 gap-y-2.5 pt-6 lg:pt-8" style={rise(3)}>
+          <p className="text-lg text-ink-2">Or let your agent set it up.</p>
+          <CopyPromptButton />
         </div>
         <p className="landing-rise pt-3 text-sm text-ink-3 lg:col-start-2" style={rise(3)}>
           Sign in with GitHub. No API keys.

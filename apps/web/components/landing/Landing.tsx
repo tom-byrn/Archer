@@ -82,7 +82,7 @@ const footerNav = (
     </div>
     {FOOTER_COLUMNS.map((column) => (
       <nav key={column.title} aria-label={column.title}>
-        <p className="mono text-xs uppercase tracking-[0.08em] text-ink-3">{column.title}</p>
+        <p className="text-sm font-medium text-ink-3">{column.title}</p>
         <ul className="flex flex-col gap-2.5 pt-3">
           {column.links.map(([label, href]) => (
             <li key={href}>

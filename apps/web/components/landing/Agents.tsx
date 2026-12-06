@@ -4,7 +4,7 @@ import { Icon } from "../ui";
 import { Section, SectionHeader, TextLink } from "./Section";
 
 
-const POINTS: { icon: ReactNode; title: string; body: ReactNode; link?: { label: string; href: string } }[] = [
+const POINTS: { icon: ReactNode; title: string; body: string; link?: { label: string; href: string } }[] = [
   {
     icon: <Icon.Plug />,
     title: "Hosted MCP server",
@@ -14,12 +14,7 @@ const POINTS: { icon: ReactNode; title: string; body: ReactNode; link?: { label:
   {
     icon: <Icon.Terminal />,
     title: "CLI",
-    body: (
-      <>
-        <span className="mono">archer check</span>, <span className="mono">fmt</span>,{" "}
-        <span className="mono">push</span> and <span className="mono">pull</span> for your terminal and CI.
-      </>
-    ),
+    body: "Check, format, push and pull documents from your terminal and CI.",
     link: { label: "CLI docs", href: "/docs/cli" },
   },
   {

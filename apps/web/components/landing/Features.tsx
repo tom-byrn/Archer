@@ -57,7 +57,7 @@ const SECTIONS: FeatureSection[] = [
           </>
         ),
         visual: <Palette />,
-        span: 2,
+        span: 3,
       },
       {
         title: "Planes and nesting",
@@ -69,7 +69,7 @@ const SECTIONS: FeatureSection[] = [
         title: "Data inside components",
         body: "Attach a schema, an API contract or notes to any component. JSON, YAML and tables are validated as you type, and your agent gets all of it.",
         visual: <Payload />,
-        span: 3,
+        span: 2,
       },
     ],
   },
@@ -82,7 +82,7 @@ const SECTIONS: FeatureSection[] = [
     cards: [
       {
         title: "Linked to your repo",
-        body: "Link a GitHub repo and branch. src paths open the code, and commits sit next to architecture revisions.",
+        body: "Link a GitHub repo and branch. Source paths open the code, and commits sit next to architecture revisions.",
         visual: <Repo />,
         span: 1,
       },
@@ -94,13 +94,7 @@ const SECTIONS: FeatureSection[] = [
       },
       {
         title: "Checked against your code",
-        body: (
-          <>
-            <span className="mono">archer check --code</span> reads your JavaScript and TypeScript imports.
-            It warns when code depends on something the diagram doesn&apos;t connect, or when a src path is
-            gone. Add <span className="mono">--strict</span> to fail CI.
-          </>
-        ),
+        body: "The CLI's code check reads your JavaScript and TypeScript imports. It warns when code depends on something the diagram doesn't connect, or when a source path is gone, and it can fail CI.",
         visual: <CodeCheck />,
         span: 2,
       },

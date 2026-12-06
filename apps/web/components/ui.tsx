@@ -53,6 +53,7 @@ import {
   DownloadSimpleIcon,
   FrameCornersIcon,
   GitBranchIcon,
+  GitCommitIcon,
   GitDiffIcon,
   LinkSimpleIcon,
   MagnifyingGlassIcon,
@@ -1025,6 +1026,8 @@ export const Icon = {
   Reset: (p: IconProps) => <ArrowCounterClockwiseIcon {...UI} {...p} />,
   Diff: (p: IconProps) => <GitDiffIcon {...UI} {...p} />,
   Branch: (p: IconProps) => <GitBranchIcon {...UI} {...p} />,
+  /** A commit on a linked branch (the landing page). */
+  Commit: (p: IconProps) => <GitCommitIcon {...UI} {...p} />,
   Send: (p: IconProps) => <PaperPlaneTiltIcon {...UI} {...p} />,
   Feedback: (p: IconProps) => <ChatCircleTextIcon {...UI} {...p} />,
   Command: (p: IconProps) => <CommandIcon {...UI} {...p} />,

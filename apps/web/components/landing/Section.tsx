@@ -40,12 +40,7 @@ export function SectionHeader({
     >
       <div>
         {eyebrow && (
-          <p
-            className={cx(
-              "mono pb-4 text-xs uppercase tracking-[0.08em]",
-              inverse ? "text-bg/60" : "text-ink-3",
-            )}
-          >
+          <p className={cx("pb-3 text-base font-medium", inverse ? "text-bg/60" : "text-ink-3")}>
             {eyebrow}
           </p>
         )}
@@ -90,7 +85,7 @@ export function TextLink({ href, label, inverse = false }: { href: string; label
  * A card: an illustration on a tinted panel, then its words. It takes two rows
  * of its grid (`grid-rows-subgrid`), so the panels of one row share a height
  * and every title in the row starts on the same line. `step` is a number shown
- * over the title (how it works). `wide` lets the illustration use the whole
+ * before the title (how it works). `wide` lets the illustration use the whole
  * panel; otherwise it keeps to a readable width when the card spans a page.
  */
 export function Card({
@@ -103,7 +98,7 @@ export function Card({
 }: {
   visual: ReactNode;
   title: string;
-  step?: string;
+  step?: number;
   wide?: boolean;
   className?: string;
   children: ReactNode;
@@ -118,8 +113,14 @@ export function Card({
         <div className={cx("w-full", !wide && "max-w-[440px]")}>{visual}</div>
       </div>
       <div>
-        {step && <p className="mono pb-2 text-sm text-ink-3">{step}</p>}
-        <h3 className="text-lg font-semibold text-ink">{title}</h3>
+        <h3 className="flex items-center gap-2.5 text-lg font-semibold text-ink">
+          {step !== undefined && (
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-line-2 bg-surface text-sm font-medium tabular-nums text-ink-2">
+              {step}
+            </span>
+          )}
+          {title}
+        </h3>
         <p className="max-w-[60ch] pt-1.5 text-lg text-ink-2">{children}</p>
       </div>
     </div>
