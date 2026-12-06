@@ -243,6 +243,12 @@ export const walkthroughMarker = (documentId: string): string => `<!-- archer:wa
 
 const emptyLike = (d: ArchDoc): ArchDoc => ({ ...d, components: [], planes: [], connections: [], sequences: [], flows: [], machines: [], models: [], layout: [], viewLayout: [] });
 
+/** What `head` changes in `base` (null: the file is new). */
+export function fileDiff(base: string | null, head: string): DocDiff {
+  const next = parse(head).doc;
+  return diffDocs(base === null ? emptyLike(next) : parse(base).doc, next);
+}
+
 /**
  * `to` with `from`'s positions, as an import keeps them (`mergeLayout`):
  * each item keeps its place unless it now sits on another plane, where it
