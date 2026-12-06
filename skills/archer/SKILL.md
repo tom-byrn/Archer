@@ -120,7 +120,7 @@ comment. Add a hash:
 | `#c=orders` | the top level, `orders` selected |
 | `#in=orders&c=orders.api` | the inside of `orders`, `orders.api` selected |
 | `#view=checkout` | the view with id `checkout` |
-| `#c=orders.api&trace=down` | everything `orders.api` reaches: `down` what it calls, `up` what calls it, or `both` |
+| `#c=orders&trace=down` | everything `orders` reaches: `down` what it calls, `up` what calls it, or `both` |
 
 A nested component is selected inside its parent: `in` is the parent's path.
 
