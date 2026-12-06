@@ -134,8 +134,8 @@ export function checkDrift(doc: ArchDoc, graph: CodeGraph): DriftResult {
   }
 
   // A connection is backed when code inside one end imports code inside the other.
-  const owning = new Set([...graph.files].map(ownerOf).filter((o): o is string => o !== undefined));
-  const ownsCode = (p: string) => [...owning].some((o) => isUnderPath(o, p));
+  const owning = [...new Set(graph.files.map(ownerOf))].filter((o): o is string => o !== undefined);
+  const ownsCode = (p: string) => owning.some((o) => isUnderPath(o, p));
   const imports = (x: string, y: string) =>
     [...pairs.values()].some(
       (p) => (isUnderPath(p.from, x) && isUnderPath(p.to, y)) || (isUnderPath(p.from, y) && isUnderPath(p.to, x)),
