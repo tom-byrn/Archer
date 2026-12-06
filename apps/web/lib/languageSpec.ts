@@ -724,9 +724,17 @@ A document is **valid** when:
 | \`W306\` | color is a palette name or \`#rrggbb\` (§3.3)                      | warning (type's color drawn) |
 | \`W307\` | every call in a sequence travels on a connection (§6.1)          | warning  |
 | \`W308\` | a state machine has an initial state (§6.3)                      | warning  |
+| \`W309\` | every \`src\` path exists in the repository (§3.3)                 | warning (code check only) |
+| \`W310\` | code that imports another component's code has a connection to it | warning (code check only) |
 
 Errors block agent export ("copy as prompt") and mark the document invalid in the UI;
 the canvas still renders as much as it can. Warnings never block anything.
+
+\`W309\` and \`W310\` need the code, so only \`archer check --code\` reports them; validation
+of the document alone never does. Each file belongs to the component whose \`src\` covers it
+most closely (a folder covers everything under it). An import between two components'
+files needs a connection between them, their ancestors or their parts, in either direction
+and with any arrow; an import between a component and a part nested in it needs none.
 
 The canvas enforces \`E101\` interactively: an arrow dropped on empty canvas snaps back —
 a dangling connection is never created in the first place.

@@ -266,16 +266,29 @@ that branch, is the source of truth:
    the codebase to check. If it returns null and the user names the repo,
    call \`link_repository\` first so the human sees commits next to
    architecture changes and \`src\` links resolve.
-1. \`get_project\` — read every component, its \`desc\`, payloads and \`src\`.
-2. For each component, find the implementation: follow \`src\`, else search
-   the repo. Compare what you find with the component's \`desc\`/payloads
-   (schemas, endpoints, env vars).
-3. \`report_drift\` with ONE finding per discrepancy: \`missing\` (declared,
+1. If you can run the Archer CLI in the repository, run
+   \`archer check <file> --code\` first. It reads the JS/TS imports and reports
+   what a static check can see: \`src\` paths that don't exist (\`W309\`), and
+   code that imports another component's code with no connection between
+   them (\`W310\`). Take those as found; don't check them again by hand. Its
+   hint lists connections that no import backs: those are often calls over
+   the network, so judge each one.
+2. \`get_project\` — read every component, its \`desc\`, payloads and \`src\`.
+3. For each component, find the implementation: follow \`src\`, else search
+   the repo. Judge what a static check can't see: whether the code does what
+   the \`desc\` and payloads say (schemas, endpoints, env vars), calls over
+   the network, code in other languages, and code that no \`src\` covers.
+4. \`report_drift\` with ONE finding per discrepancy: \`missing\` (declared,
    no implementation found), \`changed\` (implementation differs — say how in
    \`note\`), \`extra\` (in the code, not in the document — suggest a \`name\`
-   and the \`src\` where you found it). Send an EMPTY list when everything
-   matches so the human sees a green state.
-4. Never modify the document during a drift check unless the user asked;
+   and the \`src\` where you found it). Include the CLI's findings: a
+   \`W309\` is \`missing\` on its component, a \`W310\` is \`changed\` on the
+   importing one, with the message as the note. A report replaces the last
+   one, so send everything in one call. \`archer check <file> --code --report\`
+   sends the CLI's findings alone: use it only when you found nothing more.
+   Send an EMPTY list when everything matches so the human sees a green
+   state.
+5. Never modify the document during a drift check unless the user asked;
    they act on the findings from the canvas (badges + an "add to document"
    action for extras).
 
@@ -504,6 +517,8 @@ The full language specification is at the end of this guide. Key habits:
 | W306 | Unknown color (warning) | Optional: use a color \`list_types\` lists, or \`"#rrggbb"\` |
 | W307 | A call in a sequence has no connection to travel on (warning) | Add the connection (\`a -> b\`), or fix the step |
 | W308 | A state machine has no initial state (warning) | Mark one: \`state x initial\` |
+| W309 | A \`src\` path doesn't exist in the repository (warning, \`archer check --code\` only) | Fix the path, or remove the line if the code is gone |
+| W310 | Code imports another component's code, and no connection joins them (warning, \`archer check --code\` only) | Add the connection, or move the code to the component it belongs to |
 
 ## Capability map (vs. the human app)
 

@@ -9,6 +9,10 @@ Usage
   archer check [paths…]        Validate files (default: every .arch under .)
       --json                   Machine-readable report on stdout
       --offline                Skip workspace custom types (unknown types only warn)
+      --strict                 Exit 1 on warnings too
+      --code                   Also check the code the src paths name (JS/TS imports)
+      --root <dir>             With --code: the repository root (default: nearest .git)
+      --report                 With --code: send the findings to the linked project
   archer fmt [paths…]          Rewrite files in canonical form
       --check                  Don't write; exit 1 if anything would change
       --layout                 Also complete the layout block
@@ -43,6 +47,10 @@ async function main(argv: string[]): Promise<number> {
       version: { type: "boolean", short: "v" },
       json: { type: "boolean" },
       offline: { type: "boolean" },
+      strict: { type: "boolean" },
+      code: { type: "boolean" },
+      root: { type: "string" },
+      report: { type: "boolean" },
       check: { type: "boolean" },
       layout: { type: "boolean" },
       "drop-comments": { type: "boolean" },

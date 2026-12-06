@@ -44,6 +44,7 @@ import {
   type RevisionRow,
 } from "./backend";
 import type {
+  DriftReported,
   ProjectCreated,
   ProjectListItem,
   ProjectRead,
@@ -1059,7 +1060,7 @@ export function registerArcherTools(server: McpServer, options: ArcherToolOption
         missing: count("missing"),
         changed: count("changed"),
         extra: count("extra"),
-      });
+      } satisfies DriftReported);
     }),
   );
 
