@@ -22,7 +22,7 @@ Or install it globally (Node.js 20 or later): `npm i -g archerctl`, then use
 
 | Command | What it does |
 | --- | --- |
-| `archer check [paths…]` | Validate files; with no paths, every `.arch` under `.` (skips `node_modules`, `.git`, `dist`, `.next`). `--json` for a machine-readable report, `--offline` to skip fetching workspace custom types. |
+| `archer check [paths…]` | Validate files; with no paths, every `.arch` under `.` (skips `node_modules`, `.git`, `dist`, `.next`). `--json` for a machine-readable report, `--offline` to skip fetching workspace custom types, `--strict` to fail on warnings too. `--code` also checks each document against the JS/TS code its `src` paths name (`--root <dir>` for the repository root, `--report` to send the findings to the linked project). |
 | `archer fmt [paths…]` | Rewrite files in canonical form. `--check` reports without writing, `--layout` also completes the `layout` block, `--drop-comments` formats files that have `#` comments (canonical form drops them). |
 | `archer init [file]` | Write a starter `architecture.arch` (never overwrites) and add the hosted MCP server to `./.mcp.json` as `{ "type": "http", "url": "<app>/mcp" }` (merges; keeps an existing entry). `--title`, `--no-mcp`. |
 | `archer guide` | Print the language specification. |
@@ -37,8 +37,8 @@ Or install it globally (Node.js 20 or later): `npm i -g archerctl`, then use
 `-` as a path reads stdin (`check`, `fmt`; `fmt -` writes to stdout).
 `-h`/`--help` and `-v`/`--version` do what you'd expect.
 
-**Exit codes.** `0` ok · `1` the documents have problems (errors, unformatted
-under `--check`, rejected push) · `2` usage, IO or auth error.
+**Exit codes.** `0` ok · `1` the documents have problems (errors, warnings
+under `--strict`, unformatted under `--check`, rejected push) · `2` usage, IO or auth error.
 
 **Auth.** There are no API keys. Every command that touches a workspace acts
 as the signed-in user through the hosted MCP server. `check` and `fmt` need
