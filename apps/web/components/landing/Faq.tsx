@@ -61,11 +61,10 @@ export function Faq() {
           {FAQ.map(({ q, a }, i) => (
             <details key={q} open={i === 0} className="group border-t border-line">
               <summary className="flex cursor-pointer list-none items-baseline gap-5 py-5 [&::-webkit-details-marker]:hidden">
-                <span className="w-5 shrink-0 text-base tabular-nums text-ink-3">{String(i + 1).padStart(2, "0")}</span>
                 <span className="flex-1 text-xl text-ink">{q}</span>
                 <Icon.Plus className="size-4 shrink-0 self-center text-ink-3 transition-transform duration-200 group-open:rotate-45" />
               </summary>
-              <p className="max-w-[60ch] pb-6 pl-10 pr-9 text-lg text-ink-2">{a}</p>
+              <p className="max-w-[60ch] pb-6 pr-9 text-lg text-ink-2">{a}</p>
             </details>
           ))}
         </div>

@@ -84,21 +84,19 @@ export function TextLink({ href, label, inverse = false }: { href: string; label
 /**
  * A card: an illustration on a tinted panel, then its words. It takes two rows
  * of its grid (`grid-rows-subgrid`), so the panels of one row share a height
- * and every title in the row starts on the same line. `step` is a number shown
- * before the title (how it works). `wide` lets the illustration use the whole
- * panel; otherwise it keeps to a readable width when the card spans a page.
+ * and every title in the row starts on the same line. `wide` lets the
+ * illustration use the whole panel; otherwise it keeps to a readable width
+ * when the card spans a page.
  */
 export function Card({
   visual,
   title,
-  step,
   wide = false,
   className,
   children,
 }: {
   visual: ReactNode;
   title: string;
-  step?: number;
   wide?: boolean;
   className?: string;
   children: ReactNode;
@@ -113,14 +111,7 @@ export function Card({
         <div className={cx("w-full", !wide && "max-w-[440px]")}>{visual}</div>
       </div>
       <div>
-        <h3 className="flex items-center gap-2.5 text-lg font-semibold text-ink">
-          {step !== undefined && (
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-line-2 bg-surface text-sm font-medium tabular-nums text-ink-2">
-              {step}
-            </span>
-          )}
-          {title}
-        </h3>
+        <h3 className="text-lg font-semibold text-ink">{title}</h3>
         <p className="max-w-[60ch] pt-1.5 text-lg text-ink-2">{children}</p>
       </div>
     </div>

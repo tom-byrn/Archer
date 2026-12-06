@@ -28,8 +28,8 @@ export function HowItWorks() {
         have.
       </SectionHeader>
       <div className="grid gap-x-6 gap-y-12 pt-12 sm:pt-16 lg:grid-cols-3">
-        {STEPS.map((step, i) => (
-          <Card key={step.title} visual={step.visual} title={step.title} step={i + 1}>
+        {STEPS.map((step) => (
+          <Card key={step.title} visual={step.visual} title={step.title}>
             {step.body}
           </Card>
         ))}
