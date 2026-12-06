@@ -88,6 +88,44 @@ the architecture, and the canvas highlights it until you review it.
 Publishing is refused while a conflict waits, when the draft has errors, or
 when the file moved since the last sync (the editor syncs and retries once).
 
+## Pull request walkthroughs
+
+A pull request into a document's branch that changes its architecture gets a
+comment from Archer saying how: the document's title and a one-line summary,
+the diagram at the pull request's head with what's added, changed and
+removed marked (as the editor's diff mode marks them, in the reader's light
+or dark theme), the list of changes with each component linking to it in
+Archer, and a link to the document.
+
+- **When**: on the `pull_request` events *opened*, *synchronize* (new
+  commits) and *reopened*, for every document stored on the pull request's
+  base branch. The changes are measured from the merge base, so the
+  branch's own progress since the pull request started isn't counted. That
+  is the same diff the pull request's Files tab shows.
+- **One comment per document**, found again by a hidden marker
+  (`<!-- archer:walkthrough <documentId> -->`) and edited in place as the
+  pull request moves on. Each delivery reads the pull request as it is now,
+  so a repeated, late or out-of-order delivery leaves the same comment. A
+  pull request that doesn't change the architecture (formatting and `#`
+  comments don't count) gets none, and one whose later commits undo its
+  changes has its comment say so. A head whose file doesn't validate gets a
+  comment naming the error instead of a diagram.
+- **Who it posts as**: the Archer GitHub App (`archer[bot]`) when it's
+  installed on the repository, needing no one's personal token; otherwise
+  the GitHub token of the user who linked the document, so the comment
+  appears as theirs.
+- **Needs** the webhook (or the App) to send the *Pull requests* event as
+  well as *Pushes* (see Setup).
+- **The diagram** is served from
+  `/api/github/walkthrough?doc=&pr=&base=&head=&theme=&sig=`, a public
+  route. `sig` is an HMAC-SHA256 of the other parameters keyed with
+  `ARCHER_SERVICE_SECRET`. Anything unsigned or altered gets a 404, so the
+  URLs can't be guessed or made up. But anyone who holds one (anyone who can
+  read the pull request, or anyone it's passed on to) can load that
+  diagram, even of a private repository. Since base and head are commits, an
+  image never changes and is cached for good. Each request reads both
+  commits from GitHub again, as the document's linking actor.
+
 ## Setup
 
 **Reading and publishing** use the signed-in user's GitHub token from Clerk
@@ -100,7 +138,8 @@ scope ("Grant access" in the repository picker; see `docs/deploy.md` §2).
 - **A repository webhook** (simplest): the repository's *Settings → Webhooks
   → Add webhook*: payload URL `https://<your-domain>/api/github/webhook`,
   content type `application/json`, the secret you set as
-  `GITHUB_WEBHOOK_SECRET`, events *Pushes* and *Pull requests*.
+  `GITHUB_WEBHOOK_SECRET`, events *Pushes* and *Pull requests* (the
+  second for walkthroughs and for noticing a publish pull request close).
 - **The Archer GitHub App** (for many repositories, and private ones without
   anyone's `repo` scope): create a GitHub App with the same webhook URL and
   secret, repository permissions *Contents: read & write*, *Pull requests:
@@ -129,6 +168,9 @@ Without either, documents still sync whenever someone opens them.
   user who linked each document (their workspace role still applies). Its
   lookup of the documents stored on a branch (`repoSync.documentsForPush`)
   takes the bare server credential and returns ids only.
+- A walkthrough image URL is a capability: it is signed by the server and
+  names one document, pull request, pair of commits and theme. It shows
+  that diagram to whoever holds it and nothing else.
 - Syncs and imports go through the same validation gate as MCP writes
   (`prepareSource` in `packages/mcp/src/analysis.ts`).
 
@@ -148,9 +190,10 @@ Without either, documents still sync whenever someone opens them.
 | | |
 | --- | --- |
 | `packages/lang/src/merge.ts` | three-way semantic merge |
-| `apps/web/lib/repoSync.ts` | the rules: file source, `planSync`, status, publish text (pure) |
-| `apps/web/lib/server/repoSync.ts` | the engine: sync, resolve, publish, create, link, webhook |
-| `apps/web/lib/githubApi.ts`, `lib/server/github.ts` | GitHub REST (files, branches, pull requests, App tokens) |
-| `apps/web/app/api/github/{files,projects,link,sync,publish,webhook}` | routes |
-| `apps/web/convex/repoSync.ts` | Convex side: create, link, unlink, applyImport, setState, documentsForPush |
+| `apps/web/lib/repoSync.ts` | the rules: file source, `planSync`, status, publish text, walkthrough diagram and comment (pure) |
+| `apps/web/lib/server/repoSync.ts` | the engine: sync, resolve, publish, create, link, webhook, walkthroughs and their signed image URLs |
+| `apps/web/lib/svg.ts` | `renderArchSvg(…, { diff })`: the walkthrough's diagram with its changes marked |
+| `apps/web/lib/githubApi.ts`, `lib/server/github.ts` | GitHub REST (files, branches, pull requests, comments, App tokens) |
+| `apps/web/app/api/github/{files,projects,link,sync,publish,webhook,walkthrough}` | routes |
+| `apps/web/convex/repoSync.ts` | Convex side: create, link, unlink, applyImport, setState, documentsForPush, storedDocument |
 | `apps/web/components/RepoSync.tsx`, `GitHubFileDialog.tsx`, `RepoPicker.tsx` | editor UI and dialogs |
