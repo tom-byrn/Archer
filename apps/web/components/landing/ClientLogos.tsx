@@ -1,6 +1,7 @@
-// Monochrome marks for the "works with any MCP client" strip. Every glyph is
-// a single `currentColor` path on a 24-unit box so the strip inherits the
-// text colour and stays legible in both themes.
+// Monochrome marks for the "works with any MCP client" strip and the
+// illustrations that name a client. Every glyph is a single `currentColor`
+// path on a 24-unit box so it inherits the text colour and stays legible in
+// both themes.
 //
 // Sources: Claude and Cursor from Simple Icons (CC0); the OpenAI mark (for
 // Codex) and OpenCode from svgl.app. OpenAI keeps its own 611-unit viewBox,
@@ -8,7 +9,8 @@
 
 import type { ReactNode } from "react";
 
-type Mark = { name: string; viewBox?: string; children: ReactNode };
+export type ClientName = "Codex" | "Claude Code" | "Cursor" | "OpenCode";
+type Mark = { name: ClientName; viewBox?: string; children: ReactNode };
 
 const MARKS: Mark[] = [
   {
@@ -34,22 +36,29 @@ const MARKS: Mark[] = [
   },
 ];
 
-export function ClientLogos() {
+/** A client's mark, sized by `className`. */
+export function ClientMark({ name, className }: { name: ClientName; className?: string }) {
+  const { viewBox = "0 0 24 24", children } = MARKS.find((m) => m.name === name)!;
   return (
-    <ul className="flex cursor-default flex-wrap items-center gap-x-8 gap-y-3 text-ink-3">
-      {MARKS.map(({ name, viewBox = "0 0 24 24", children }) => (
-        <li key={name} className="flex items-center gap-2.5">
-          <svg
-            viewBox={viewBox}
-            fill="currentColor"
-            aria-hidden="true"
-            className="size-5 shrink-0"
-          >
-            {children}
-          </svg>
-          <span className="text-base font-semibold">{name}</span>
-        </li>
-      ))}
-    </ul>
+    <svg viewBox={viewBox} fill="currentColor" aria-hidden="true" className={className}>
+      {children}
+    </svg>
+  );
+}
+
+/** "Works with any MCP client": the label and the clients' marks, centered on one row. */
+export function ClientStrip() {
+  return (
+    <section className="landing-joints flex flex-wrap items-center justify-center gap-x-12 gap-y-4 border-b border-line px-5 py-8 sm:px-10 sm:py-10">
+      <p className="text-base font-medium text-ink-3">Works with any MCP client</p>
+      <ul className="flex cursor-default flex-wrap items-center justify-center gap-x-8 gap-y-3 text-ink-3">
+        {MARKS.map(({ name }) => (
+          <li key={name} className="flex items-center gap-2.5">
+            <ClientMark name={name} className="size-5 shrink-0" />
+            <span className="text-base font-semibold">{name}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

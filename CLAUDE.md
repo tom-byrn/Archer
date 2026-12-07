@@ -118,7 +118,10 @@ Router + React Flow + Convex).
   The sample (`lib/landingSample.ts`) keeps one view of each kind, plays
   along its connections and fits a desktop sandbox
   (`test/landingSample.test.ts`). Absolute URLs come from `lib/site.ts`
-  (`NEXT_PUBLIC_SITE_URL`, default `https://tryarcher.dev`).
+  (`NEXT_PUBLIC_SITE_URL`, default `https://tryarcher.dev`). Outside the
+  sandbox (`Sandbox*.tsx`, `SandboxLoader.tsx`, `SourcePane.tsx`) the landing
+  sets nothing in monospace and draws nothing as a terminal, code block or
+  snippet: no `mono`, `font-mono` or `--code-bg` (`test/landingMono.test.ts`).
 - Docs: `/language` (the spec) and `/language/examples` (worked examples from
   `packages/mcp/src/examples.ts`, which agents also read through the MCP
   tools `list_examples`/`get_example`). Example sources must stay canonical

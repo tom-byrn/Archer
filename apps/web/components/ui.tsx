@@ -53,6 +53,7 @@ import {
   DownloadSimpleIcon,
   FrameCornersIcon,
   GitBranchIcon,
+  GitCommitIcon,
   GitDiffIcon,
   LinkSimpleIcon,
   MagnifyingGlassIcon,
@@ -92,6 +93,7 @@ import {
   TreeStructureIcon,
   ArrowsClockwiseIcon,
   TableIcon,
+  TerminalWindowIcon,
   DiamondIcon,
   CircleIcon,
   PathIcon,
@@ -1006,6 +1008,8 @@ export const Icon = {
   CheckCircle: (p: IconProps) => <CheckCircleIcon {...UI} {...p} />,
   External: (p: IconProps) => <ArrowSquareOutIcon {...UI} {...p} />,
   Plug: (p: IconProps) => <PlugIcon {...UI} {...p} />,
+  /** The archer CLI (the landing page). */
+  Terminal: (p: IconProps) => <TerminalWindowIcon {...UI} {...p} />,
   Duplicate: (p: IconProps) => <CopySimpleIcon {...UI} {...p} />,
   Pencil: (p: IconProps) => <PencilSimpleIcon {...UI} {...p} />,
   History: (p: IconProps) => <ClockCounterClockwiseIcon {...UI} {...p} />,
@@ -1022,6 +1026,8 @@ export const Icon = {
   Reset: (p: IconProps) => <ArrowCounterClockwiseIcon {...UI} {...p} />,
   Diff: (p: IconProps) => <GitDiffIcon {...UI} {...p} />,
   Branch: (p: IconProps) => <GitBranchIcon {...UI} {...p} />,
+  /** A commit on a linked branch (the landing page). */
+  Commit: (p: IconProps) => <GitCommitIcon {...UI} {...p} />,
   Send: (p: IconProps) => <PaperPlaneTiltIcon {...UI} {...p} />,
   Feedback: (p: IconProps) => <ChatCircleTextIcon {...UI} {...p} />,
   Command: (p: IconProps) => <CommandIcon {...UI} {...p} />,

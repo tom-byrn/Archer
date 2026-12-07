@@ -24,9 +24,9 @@ const TAGS = [
 ];
 
 /**
- * A row of catalog glyph tiles, between Features and FAQ, running left to
- * right the whole way across the band and fading out toward the column's
- * rules. The row is drawn twice, end to end, and the pair moves one row's
+ * A row of catalog glyph tiles, above the closing call to action, running
+ * left to right the whole way across the band and fading out toward the
+ * column's rules. The row is drawn twice, end to end, and the pair moves one row's
  * length before starting over, so the loop has no seam. CSS only
  * (`.landing-glyph-strip` and `.landing-glyph-track` in landing.css); it
  * stands still for reduced motion.
@@ -44,7 +44,7 @@ export function GlyphCarousel() {
   );
 }
 
-/** One type: its glyph on a tint of its color, as in Features. */
+/** One type: its glyph on a tint of its color, as in the illustrations. */
 function Tile({ tag }: { tag: string }) {
   const entry = lookupType(tag);
   const style = {
