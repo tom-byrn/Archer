@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CATALOG } from "@archer/catalog";
+import type { MarginBand } from "@/lib/landingMargins";
 import { cx } from "../ui";
 import {
   CodeCheck,
@@ -28,7 +29,8 @@ interface Feature {
 }
 
 interface FeatureSection {
-  id: string;
+  /** The section's anchor, and its band in the margins. */
+  id: MarginBand;
   eyebrow: string;
   title: string;
   lede: string;

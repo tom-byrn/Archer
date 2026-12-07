@@ -220,3 +220,108 @@
 :root[data-theme="dark"] .landing-glyph-tile {
   --type: var(--type-dark);
 }
+
+/* The margins: what is drawn outside the column, on wide windows (Margins.tsx).
+   Nothing below the width where a margin has room for it. */
+.landing-page {
+  --margin-line: color-mix(in srgb, var(--line-2), var(--ink-3) 30%);
+  --margin-glyph: var(--ink-3);
+}
+.landing-margin,
+.landing-margin-grid {
+  display: none;
+}
+@media (min-width: 1240px) {
+  .landing-margin,
+  .landing-margin-grid {
+    display: block;
+  }
+}
+
+/* The canvas's dot grid from each side rule to the window's edge, fading out
+   on the way. The cell is the panels' (half the canvas's); a column of dots
+   every cell from the rule, and a row on the header's rule, so the drawings
+   by the first screen sit on dots. The first few pixels are left clear: the
+   column that would fall on the side rule itself. */
+.landing-margin-grid {
+  --column: 36rem;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: -10;
+  pointer-events: none;
+  background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.5px);
+  background-size: 20px 20px;
+}
+.landing-margin-grid-left {
+  left: 0;
+  right: calc(50% + var(--column));
+  background-position: right -10.5px top 6.5px;
+  mask-image: linear-gradient(to left, transparent 4px, #000 4px, transparent min(100%, 440px));
+}
+.landing-margin-grid-right {
+  right: 0;
+  left: calc(50% + var(--column));
+  background-position: left -10.5px top 6.5px;
+  mask-image: linear-gradient(to right, transparent 4px, #000 4px, transparent min(100%, 440px));
+}
+
+/* One band's margin on one side: a box from the side rule to the window's
+   edge, --up above the band's rule and --down below it, holding the rule's
+   run-on and the band's drawing. It fades out before the window's edge, so
+   a narrow margin never cuts a drawing off. */
+.landing-margin {
+  position: absolute;
+  top: calc(100% - var(--up));
+  width: calc((100vw - 100%) / 2);
+  height: calc(var(--up) + var(--down));
+  pointer-events: none;
+}
+.landing-margin-top {
+  top: calc(-1px - var(--up));
+}
+.landing-margin-right {
+  left: 100%;
+  mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent calc(100% - 8px));
+}
+.landing-margin-left {
+  right: 100%;
+  mask-image: linear-gradient(to left, #000 calc(100% - 56px), transparent calc(100% - 8px));
+}
+/* The band's rule, carried on from the joint. */
+.landing-margin-rule {
+  position: absolute;
+  top: var(--up);
+  width: min(100%, 280px);
+  height: 1px;
+}
+.landing-margin-right .landing-margin-rule {
+  left: 0;
+  background: linear-gradient(to right, var(--line), transparent);
+}
+.landing-margin-left .landing-margin-rule {
+  right: 0;
+  background: linear-gradient(to left, var(--line), transparent);
+}
+/* A drawing needs its first column of nodes whole, so narrower margins keep
+   to the dots and the rules. */
+.landing-margin-art {
+  display: none;
+}
+@media (min-width: 1400px) {
+  .landing-margin-art {
+    display: block;
+  }
+}
+/* The drawing's origin is the joint: the crossing of the two rules' middles,
+   half a pixel into each, which also keeps its 1px lines sharp. */
+.landing-margin-art {
+  position: absolute;
+  top: calc(var(--up) + 0.5px);
+}
+.landing-margin-right .landing-margin-art {
+  left: 0.5px;
+}
+.landing-margin-left .landing-margin-art {
+  right: -0.5px;
+}

@@ -12,7 +12,7 @@ const navLink =
 /**
  * The site shell: one ruled column with diamond joints, header and footer, in
  * the viewer's theme. `backdrop` sits behind the column (the landing's
- * dither); `footerNav` goes above the footer links (the landing's link
+ * dither and the dots in its margins); `footerNav` goes above the footer links (the landing's link
  * columns) and `footerExtra` under them (the landing's wordmark). `header`
  * replaces the default header row (wordmark, public nav, theme toggle) and
  * `footerLinks` the default footer links, for pages that have their own; with
