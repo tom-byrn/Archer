@@ -150,6 +150,16 @@
   background-position: center;
 }
 
+/* The agents panel: the page inverted, ink under page-color text. On the
+   black page an ink panel would be the brightest thing in view, so in dark
+   mode it is a raised surface instead, and --bg (what `text-bg` and the
+   `bg/…` tints inside it draw with) becomes the ink. */
+.landing-inverse {
+  border: 1px solid transparent;
+  background-color: var(--ink);
+  color: var(--bg);
+}
+
 /* Connectors read as ink on the landing canvas, and go all the way to black
    (white in dark mode) under the pointer. */
 .landing-canvas {
@@ -215,6 +225,11 @@
 
 :root[data-theme="dark"] .landing-canvas {
   --edge-strong: #fff;
+}
+:root[data-theme="dark"] .landing-inverse {
+  --bg: var(--ink);
+  border-color: var(--line);
+  background-color: var(--surface);
 }
 :root[data-theme="dark"] .landing-type-tile,
 :root[data-theme="dark"] .landing-glyph-tile {
