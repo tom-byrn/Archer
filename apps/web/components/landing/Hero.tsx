@@ -60,9 +60,6 @@ export function Hero() {
 
       <figure id="sandbox" className="scroll-mt-6 pt-12 sm:pt-14">
         <SandboxLoader />
-        <figcaption className="pt-4 text-center text-base text-ink-3">
-          This is the real editor. Drag a component, play the sequence, and watch the file change.
-        </figcaption>
       </figure>
     </section>
   );
