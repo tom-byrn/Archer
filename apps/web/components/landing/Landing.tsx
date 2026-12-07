@@ -13,7 +13,7 @@ import { Faq } from "./Faq";
 import { Features } from "./Features";
 import { Hero } from "./Hero";
 import { HowItWorks } from "./HowItWorks";
-import { MarginGrid, Margins } from "./Margins";
+import { MarginGrid, MarginRules } from "./Margins";
 import { SiteFrame, siteNavLinkCls } from "./SiteFrame";
 
 const FOOTER_COLUMNS: { title: string; links: [label: string, href: string][] }[] = [
@@ -53,7 +53,7 @@ const NAV: [label: string, href: string][] = [
 
 const header = (
   <>
-    <Margins band="header" />
+    <MarginRules />
     <Link href="/" className="flex items-center gap-2.5 rounded-sm">
       <span className="font-display text-[19px] leading-none text-ink">Archer</span>
     </Link>
@@ -78,7 +78,7 @@ const header = (
 
 const footerNav = (
   <>
-    <Margins band="footer" at="top" />
+    <MarginRules at="top" />
     <div className="grid grid-cols-2 gap-x-10 gap-y-8 px-5 py-10 sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))] sm:px-10 sm:py-12">
       <div className="col-span-2 sm:col-span-1">
         <span className="font-display text-[19px] leading-none text-ink">Archer</span>

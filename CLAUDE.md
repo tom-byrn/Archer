@@ -118,14 +118,10 @@ Router + React Flow + Convex).
   The sample (`lib/landingSample.ts`) keeps one view of each kind, plays
   along its connections and fits a desktop sandbox
   (`test/landingSample.test.ts`). Outside the ruled column, on windows wide
-  enough to have margins, the page draws the canvas it sits on
-  (`components/landing/Margins.tsx`, `.landing-margin*` in `landing.css`): a
-  dot grid fading away from the column (`MarginGrid`, in the backdrop), every
-  band's rule run on past its diamond joint, and small architectures in
-  outline wired to the joints, drawn with `lib/shapes.ts`. The drawings and
-  which band shows which are data in `lib/landingMargins.ts`
-  (`test/landingMargins.test.ts`); a new band needs an entry in
-  `MARGIN_BANDS` and a `<Margins band>` inside it. Absolute URLs come from `lib/site.ts`
+  enough to have margins, the page shows the canvas's dot grid fading away
+  from the column (`MarginGrid`, in the backdrop) and each band's rule run on
+  past its diamond joint (`MarginRules`): `components/landing/Margins.tsx`,
+  `.landing-margin*` in `landing.css`. Nothing else is drawn out there. Absolute URLs come from `lib/site.ts`
   (`NEXT_PUBLIC_SITE_URL`, default `https://tryarcher.dev`). Outside the
   sandbox (`Sandbox*.tsx`, `SandboxLoader.tsx`, `SourcePane.tsx`) the landing
   sets nothing in monospace and draws nothing as a terminal, code block or

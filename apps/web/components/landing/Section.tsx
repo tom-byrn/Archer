@@ -1,17 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { MarginBand } from "@/lib/landingMargins";
 import { Icon, cx } from "../ui";
-import { Margins } from "./Margins";
+import { MarginRules } from "./Margins";
 
-/**
- * One band of the landing page: a ruled row of the column, with the page's
- * section rhythm. Its `id` also names what is drawn beside it in the margins.
- */
-export function Section({ id, children }: { id: MarginBand; children: ReactNode }) {
+/** One band of the landing page: a ruled row of the column, with the page's section rhythm. */
+export function Section({ id, children }: { id?: string; children: ReactNode }) {
   return (
     <section id={id} className="landing-joints border-b border-line px-5 py-16 sm:px-10 sm:py-24 lg:py-28">
-      <Margins band={id} />
+      <MarginRules />
       {children}
     </section>
   );

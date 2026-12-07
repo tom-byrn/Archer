@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { HEADLINE, LEDE } from "@/lib/landingCopy";
 import { Chip, Icon, buttonCls } from "../ui";
 import { CopyPromptButton } from "./AgentPrompt";
-import { Margins } from "./Margins";
+import { MarginRules } from "./Margins";
 import { SandboxLoader } from "./SandboxLoader";
 
 /** A step of the `landing-rise` load sequence: each piece rises in after the one before. */
@@ -29,7 +29,7 @@ export const getStarted = (
 export function Hero() {
   return (
     <section className="landing-joints border-b border-line px-5 pb-12 pt-14 sm:px-10 sm:pb-16 sm:pt-20">
-      <Margins band="hero" />
+      <MarginRules />
       <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-end lg:gap-x-12">
         <div className="landing-rise" style={rise(0)}>
           <Link

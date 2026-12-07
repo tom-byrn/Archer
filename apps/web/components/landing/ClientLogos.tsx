@@ -8,7 +8,7 @@
 // cropped to the glyph; OpenCode is rescaled from 512 to 24.
 
 import type { ReactNode } from "react";
-import { Margins } from "./Margins";
+import { MarginRules } from "./Margins";
 
 export type ClientName = "Codex" | "Claude Code" | "Cursor" | "OpenCode";
 type Mark = { name: ClientName; viewBox?: string; children: ReactNode };
@@ -51,7 +51,7 @@ export function ClientMark({ name, className }: { name: ClientName; className?: 
 export function ClientStrip() {
   return (
     <section className="landing-joints flex flex-wrap items-center justify-center gap-x-12 gap-y-4 border-b border-line px-5 py-8 sm:px-10 sm:py-10">
-      <Margins band="clients" />
+      <MarginRules />
       <p className="text-base font-medium text-ink-3">Works with any MCP client</p>
       <ul className="flex cursor-default flex-wrap items-center justify-center gap-x-8 gap-y-3 text-ink-3">
         {MARKS.map(({ name }) => (

@@ -1,14 +1,14 @@
 import { CopyPromptButton } from "./AgentPrompt";
 import { GlyphCarousel } from "./GlyphCarousel";
 import { getStarted } from "./Hero";
-import { Margins } from "./Margins";
+import { MarginRules } from "./Margins";
 
 /** The band of catalog glyphs, then the closing call to action. */
 export function Closing() {
   return (
     <>
       <div className="landing-joints h-24 border-b border-line sm:h-28">
-        <Margins band="glyphs" />
+        <MarginRules />
         <GlyphCarousel />
       </div>
       <section className="flex flex-col items-center px-5 py-20 text-center sm:px-10 sm:py-28">
