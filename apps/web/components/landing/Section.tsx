@@ -14,7 +14,7 @@ export function Section({ id, children }: { id?: string; children: ReactNode }) 
 /**
  * Every section's heading. `split` puts the title on the left and the
  * paragraph on the right, bottom-aligned, from `lg` up; `stacked` keeps them
- * in one column. `inverse` is for the agents panel (`text-bg` on `bg-ink`).
+ * in one column. `inverse` is for the agents panel (`text-bg` on `landing-inverse`).
  */
 export function SectionHeader({
   eyebrow,
