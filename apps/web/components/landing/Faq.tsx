@@ -1,6 +1,8 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { Icon } from "../ui";
+import { Fragment, type ReactNode, useState } from "react";
+import { Icon, cx } from "../ui";
 import { Section, SectionHeader } from "./Section";
 
 const FAQ: { q: string; a: ReactNode }[] = [
@@ -43,10 +45,18 @@ const FAQ: { q: string; a: ReactNode }[] = [
 ];
 
 /**
- * The questions as a numbered accordion on native `<details>`, so it works
- * without JavaScript; the first starts open.
+ * The questions as an accordion with exactly one answer open, so the list
+ * never changes height: choosing a question closes the one that was open, and
+ * the open one doesn't close on its own.
+ *
+ * Every answer opens to the height of the tallest one at the current width.
+ * Each panel gets that height from the other answers, laid invisibly in the
+ * same grid cell as its own, so no script measures anything and the size is
+ * right from the first paint. Two panels trading places (`0fr` and `1fr`
+ * rows) always add up to one panel.
  */
 export function Faq() {
+  const [open, setOpen] = useState(0);
   return (
     <Section id="faq">
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,620px)] lg:gap-16">
@@ -58,15 +68,61 @@ export function Faq() {
           />
         </div>
         <div className="border-b border-line">
-          {FAQ.map(({ q, a }, i) => (
-            <details key={q} open={i === 0} className="group border-t border-line">
-              <summary className="flex cursor-pointer list-none items-baseline gap-5 py-5 [&::-webkit-details-marker]:hidden">
-                <span className="flex-1 text-xl text-ink">{q}</span>
-                <Icon.Plus className="size-4 shrink-0 self-center text-ink-3 transition-transform duration-200 group-open:rotate-45" />
-              </summary>
-              <p className="max-w-[60ch] pb-6 pr-9 text-lg text-ink-2">{a}</p>
-            </details>
-          ))}
+          {FAQ.map(({ q }, i) => {
+            const isOpen = i === open;
+            return (
+              <Fragment key={q}>
+                <h3 className="border-t border-line">
+                  <button
+                    type="button"
+                    id={`faq-question-${i}`}
+                    aria-expanded={isOpen}
+                    aria-disabled={isOpen}
+                    aria-controls={`faq-answer-${i}`}
+                    onClick={() => setOpen(i)}
+                    className={cx(
+                      "flex w-full items-baseline gap-5 rounded-sm py-5 text-left",
+                      isOpen ? "cursor-default" : "cursor-pointer",
+                    )}
+                  >
+                    <span className="flex-1 text-xl text-ink">{q}</span>
+                    <Icon.Plus
+                      className={cx(
+                        "size-4 shrink-0 self-center text-ink-3 motion-safe:transition-[rotate,opacity] motion-safe:duration-200",
+                        isOpen && "rotate-45 opacity-0",
+                      )}
+                    />
+                  </button>
+                </h3>
+                {/* `visibility` keeps a closed answer from the keyboard and
+                    screen readers; it turns once the panel has shut. */}
+                <div
+                  id={`faq-answer-${i}`}
+                  role="region"
+                  aria-labelledby={`faq-question-${i}`}
+                  className={cx(
+                    "grid motion-safe:transition-[grid-template-rows,visibility] motion-safe:duration-300",
+                    isOpen ? "grid-rows-[1fr]" : "invisible grid-rows-[0fr]",
+                  )}
+                >
+                  <div className="grid overflow-hidden">
+                    {FAQ.map(({ q: of, a }, j) => (
+                      <p
+                        key={of}
+                        aria-hidden={j !== i || undefined}
+                        className={cx(
+                          "col-start-1 row-start-1 max-w-[60ch] pb-6 pr-9 text-lg text-ink-2",
+                          j !== i && "invisible",
+                        )}
+                      >
+                        {a}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              </Fragment>
+            );
+          })}
         </div>
       </div>
     </Section>
