@@ -31,11 +31,11 @@ const POINTS: { icon: ReactNode; title: string; body: string; link?: { label: st
   },
 ];
 
-/** What agents get, on an inverse panel: `bg-ink` with `text-bg`, which flips with the theme. */
+/** What agents get, on the inverse panel (`landing-inverse`): ink with page-color text, a raised surface in dark mode. */
 export function Agents() {
   return (
     <Section id="agents">
-      <div className="rounded-xl bg-ink px-6 py-12 text-bg sm:px-10 sm:py-14 lg:px-14 lg:py-16">
+      <div className="landing-inverse rounded-xl px-6 py-12 sm:px-10 sm:py-14 lg:px-14 lg:py-16">
         <SectionHeader title="Built for agents." layout="stacked" inverse>
           Your agent works on the same document you see, through tools made for it.
         </SectionHeader>
