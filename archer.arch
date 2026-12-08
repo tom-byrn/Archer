@@ -1,266 +1,1221 @@
 arch "Archer-Codebase" v0.2
 
-component dev "Developer" @user {
-  shape person
-  color sky
-  desc "Designs architecture on the canvas; hands compiled specs to coding agents. Reviews what agents and commits changed, and publishes drafts back to the repository."
+plane people "People & agents" {
+  desc "Who works on an Archer document: people on the canvas, coding agents through MCP or in the repository."
+  component dev "Developer" @user {
+    shape person
+    color sky
+    desc "Designs architecture on the canvas, plays sequences and flows, traces what reaches what, and shares links to exact places. Reviews what agents and commits changed (History, diff mode, PR walkthroughs) and publishes drafts back to the repository."
+  }
+  component agent "Coding Agent" @anthropic {
+    shape robot
+    desc "Claude Code or any MCP client. Signs in to the hosted MCP server with OAuth (dynamic client registration + PKCE through Clerk; no API keys) and reads, writes and renders projects with the same powers a human has, a component or view at a time for large documents (get_outline, get_part, update_part). For a document stored in a repository it edits the .arch file with the code instead, guided by the installable Archer skill, and checks it with archer check (--code compares it with the imports)."
+  }
 }
 
-component agent "Coding Agent" @anthropic {
-  shape robot
-  desc "Claude Code or any MCP client. Signs in to the hosted MCP server with OAuth (no API keys) and reads, writes and renders projects with the same powers a human has in the app; receives compiled specs as implementation prompts. For a document stored in a repository, it edits the .arch file alongside the code instead."
-}
-
-component web "Web App" @vercel.nextjs {
-  shape browser
-  desc "Next.js (App Router) + React Flow, signed in with Clerk, hosted on Vercel (with Vercel Analytics) at tryarcher.dev. The canvas is a live render of the .arch source: every canvas gesture becomes an AST transform, formats back to canonical text, and autosaves. One mutation path, so canvas and code can never drift. Also serves the dashboard, the public site and docs, the admin dashboard, and the MCP server at /mcp."
-  src "apps/web"
-  component editor "Editor" {
-    shape phone
-    icon sliders
-    color sky
-    desc "Orchestrator: holds the source + undo/redo history, derives doc/diagnostics/flow-graph per keystroke, routes every mutation through transform -> format -> save. Multi-select, clipboard as .arch text, ⌘K commands and ⌘F find, tracing what a component reaches or what reaches it, links that reopen the same place (view, open component, selection, trace) from the URL hash, history and drift, and the GitHub storage button (Synced, or Publish with the number of changes). A stored document gets autosave, share, export and repo sync; a sandbox keeps everything in memory."
-    src "apps/web/components/Editor.tsx"
-    src "apps/web/lib/useArchDoc.ts"
-    src "apps/web/components/CommandPalette.tsx"
-    src "apps/web/components/Trace.tsx"
-    src "apps/web/lib/reach.ts"
-    src "apps/web/lib/deepLink.ts"
-    src "apps/web/lib/useDeepLink.ts"
-    src "apps/web/components/ActivityPanel.tsx"
-    src "apps/web/components/RepoSync.tsx"
-  }
-  component canvas "Canvas" {
-    shape document
-    icon flow
-    color sky
-    desc "React Flow: components drawn as their shape with the icon they picked, else their product logo or glyph (an untyped component without an icon shows none), tinted in their color; planes as titled regions that stay open, drag/connect/nest, opening any component to its own canvas with breadcrumbs, snap-back for dangling arrows (E101 is unrepresentable from the UI), connection labels on hover or selection, PNG export."
-    src "apps/web/components/ArchCanvas.tsx"
-    src "apps/web/components/nodes.tsx"
-    src "apps/web/lib/toFlow.ts"
-    src "apps/web/lib/shapes.ts"
-    src "apps/web/lib/edgeRoute.ts"
-  }
-  component palette "Palette" {
-    shape document
-    icon grid
-    color sky
-    desc "Searchable shapes, curated catalog and this workspace's custom types (whose icon can be any of the picker's); drag or click to place. Collapsible, and closed when a document opens."
-    src "apps/web/components/Palette.tsx"
-  }
-  component detail "Detail Panel" {
-    shape phone
-    icon sidebar
-    color sky
-    desc "Opens read-only on the selection: a component's type, shape, description, sources (each a link: files, folders or URLs), payloads (markdown and tables rendered) and connections (every one reaching it or a part nested in it, outgoing first; a click opens it), or a connection's ends, direction, type and label. Icon and color are left to the canvas. Edit switches to the form: per-component name/id/type/shape/icon (a searchable picker of ~500 Phosphor icons)/color (18 named colors or any hex)/description, a list of sources to add to or remove from, and payload editors with live format validation; per-connection direction/type/label."
-    src "apps/web/components/DetailPanel.tsx"
-    src "apps/web/lib/connectionsOf.ts"
-    src "apps/web/components/Markdown.tsx"
-    src "apps/web/components/ShapePicker.tsx"
-    src "apps/web/components/IconPicker.tsx"
-    src "apps/web/components/ColorPicker.tsx"
-    src "apps/web/components/TypeCombobox.tsx"
-  }
-  component code_view "Code Pane" {
+plane hosting "Vercel · tryarcher.dev" @vercel {
+  desc "The Next.js app, its API routes and the MCP endpoint deploy together on Vercel (with Vercel Analytics)."
+  component web "Web App" @vercel.nextjs {
     shape browser
-    icon code
-    color sky
-    desc "The raw .arch text with syntax highlighting, collapsible, editable in both directions, with diagnostics (code + line number)."
-    src "apps/web/components/CodePane.tsx"
-    src "apps/web/components/CodeMirror.tsx"
-    src "apps/web/lib/archLanguage.ts"
-  }
-  component dashboard "Dashboard" {
-    shape browser
-    icon house
-    color sky
-    desc "The signed-in home at /: the workspace's documents, personal and team workspaces with members and email invites, new documents from scratch or from the sample gallery, connecting an agent, and Send feedback."
-    src "apps/web/app/page.tsx"
-    src "apps/web/components/MembersDialog.tsx"
-    src "apps/web/components/SampleDialog.tsx"
-    src "apps/web/lib/samples"
-    src "apps/web/components/ConnectAgentDialog.tsx"
-    src "apps/web/components/FeedbackDialog.tsx"
-  }
-  component site "Site & Docs" {
-    shape browser
-    icon globe
-    color sky
-    desc "The public pages: the landing page (a one-line agent prompt typed out like a terminal, and a live sandbox), the language spec and worked examples, the MCP and CLI docs built from docs/*.md, /sandbox/<slug> (the real editor, in memory), share links with their server-rendered SVG image, the same drawing agents get from render_project, and what agents pick up on their own: /llms.txt and the installable skill."
-    src "apps/web/app/welcome"
-    src "apps/web/components/landing"
-    src "apps/web/app/language"
-    src "apps/web/app/docs"
-    src "apps/web/app/sandbox"
-    src "apps/web/app/share"
-    src "apps/web/app/llms.txt"
-    src "apps/web/app/.well-known/agent-skills"
-    src "skills"
-    src "apps/web/lib/svg.ts"
-  }
-  component admin "Admin Dashboard" {
-    shape browser
-    icon chart_bar
-    color rose
-    desc "/admin-dashboard, for one person (isAdmin; everyone else gets a 404): users, documents, agents and their tool calls, activity over time and feedback, with read-only canvases at any revision. Usage comes from each signed-in tab's heartbeat (UsageBeacon) and the tool calls the /mcp route records."
-    src "apps/web/app/admin-dashboard"
-    src "apps/web/components/admin"
-    src "apps/web/lib/adminMetrics.ts"
-    src "apps/web/lib/server/admin.ts"
-    src "apps/web/components/UsageBeacon.tsx"
+    desc "Next.js 15 (App Router) + React Flow, signed in with Clerk, data in Convex. The canvas is a live render of the .arch source: every gesture is a pure AST transform from @archer/lang, formatted back to canonical text and autosaved, so canvas and code never drift. Also serves the dashboard, the public site, docs and sandbox, share links and their images, repo sync and its GitHub routes, the admin dashboard and the MCP server at /mcp. Shared UI (ui.tsx, Markdown.tsx, logos.tsx, ThemeToggle, theme.ts, useIsDark, workspace.ts, userLibrary.ts, site.ts) belongs to the app as a whole; every color, radius and text size is a token in globals.css."
+    src "apps/web"
+    component shell "App Shell" {
+      icon layout
+      color sky
+      desc "What wraps every page: the root layout (theme resolved before first paint), ConvexProviderWithClerk, the middleware that sends signed-out visitors from / to /welcome and keeps public routes public, the account menu (workspaces, theme, connect an agent), Send feedback, the usage heartbeat for signed-in tabs, and the first-run tour that starts on the dashboard and ends in the new document's editor."
+      src "apps/web/app/layout.tsx"
+      src "apps/web/middleware.ts"
+      src "apps/web/components/Providers.tsx"
+      src "apps/web/components/AccountMenu.tsx"
+      src "apps/web/components/ConnectAgentDialog.tsx"
+      src "apps/web/components/FeedbackDialog.tsx"
+      src "apps/web/components/UsageBeacon.tsx"
+      src "apps/web/components/Tour.tsx"
+      src "apps/web/lib/onboarding.ts"
+    }
+    component dashboard "Dashboard" {
+      shape browser
+      icon house
+      color sky
+      desc "The signed-in home at /: the workspace's documents with live thumbnails, personal and team workspaces with members, roles and email invites, the 15-project quota (documents.quota disables the create buttons and says why), new documents from scratch, from the sample gallery or From GitHub, and /new?example=<slug>."
+      src "apps/web/app/page.tsx"
+      src "apps/web/app/new"
+      src "apps/web/components/MembersDialog.tsx"
+      src "apps/web/components/SampleDialog.tsx"
+      src "apps/web/lib/samples"
+    }
+    component editor "Editor" {
+      shape desktop
+      icon sliders
+      color indigo
+      desc "One editor for two sessions: a stored document (autosave, history and drift, share, export, repo sync) and the in-memory sandbox. Opens in view mode (read-only canvas, code and inspector); Edit or E enters edit mode with the components sidebar; Done leaves it. Empty documents and the walkthrough open in edit mode."
+      component core "Editor Core" {
+        icon sliders
+        color indigo
+        desc "Orchestrator. useArchDoc holds the source with undo/redo; deriveDoc parses and validates it on every keystroke; mutate()/mutateWith() run a transform on the laid-out doc and push format(doc) as one undoable step. Owns the selection (component and plane paths, connection keys), focus (the open component), the open view, playback, the trace and diff mode; copy/paste as .arch text (extractFragment/insertFragment), drops onto components and planes (resolveDropTarget), ⌘K commands, Share, Export (PNG, SVG, Copy as prompt) and the document page that autosaves."
+        src "apps/web/components/Editor.tsx"
+        src "apps/web/app/documents"
+        src "apps/web/components/SandboxEditor.tsx"
+        src "apps/web/lib/useArchDoc.ts"
+        src "apps/web/lib/clipboard.ts"
+        src "apps/web/lib/dropTarget.ts"
+        src "apps/web/components/CommandPalette.tsx"
+        src "apps/web/components/ShareDialog.tsx"
+        api table ```
+        | function                        | what it does                                                        |
+        | ------------------------------- | ------------------------------------------------------------------- |
+        | useArchDoc(initial)             | source + past/future stacks; setSource, mutate, mutateWith, undo    |
+        | mutateWith(fn)                  | autoLayout(parse(source)) → fn(doc) → push(format(doc))             |
+        | deriveDoc(source, types)        | parse + validate with catalog, workspace types and icon names       |
+        | resolveDropTarget(…)            | a drop onto a component nests, onto a plane places it there         |
+        | parseFragment / extractFragment | the clipboard is plain .arch text                                   |
+        ```
+      }
+      component canvas "Canvas" {
+        shape document
+        icon flow
+        color indigo
+        desc "React Flow, fed by toFlow(doc): components drawn as their shape with their icon, else their logo or glyph, tinted in their color; planes as titled regions; a component with parts as a box with a count badge that opens to its own canvas (outside ends as ctx:<path> context nodes); connections routed by edgeRoute with labels on hover or selection; snap-back for dangling arrows (E101 can't happen from the UI); diff marks, drift markers, spotlight and highlighted edges for playback and trace."
+        src "apps/web/components/ArchCanvas.tsx"
+        src "apps/web/components/nodes.tsx"
+        src "apps/web/components/canvas.css"
+        src "apps/web/lib/toFlow.ts"
+      }
+      component palette "Components Sidebar" {
+        shape document
+        icon grid
+        color indigo
+        desc "Edit mode's components sidebar: searchable shapes, the catalog grouped neutral-first (NEUTRAL_NAMESPACES, NAMESPACE_LABELS), and the workspace's custom types; drag or click to place. Hides itself; a Components button on the canvas brings it back."
+        src "apps/web/components/Palette.tsx"
+      }
+      component inspector "Inspector" {
+        shape phone
+        icon sidebar
+        color indigo
+        desc "DetailPanel. In view mode: a component's type, shape, description, sources (View code opens them), payloads (markdown and tables rendered), connections (everything reaching it or its parts), Trace, In sequences / In views and Stored in; or a connection's ends, direction, type, label and payloads. In edit mode, the form: name, id, type, shape, icon (~570 Phosphor icons), color (18 named or any hex), description, sources and payload editors with live validation, through the shape, icon, color and type pickers."
+        src "apps/web/components/DetailPanel.tsx"
+        src "apps/web/lib/connectionsOf.ts"
+        src "apps/web/components/ShapePicker.tsx"
+        src "apps/web/components/IconPicker.tsx"
+        src "apps/web/components/ColorPicker.tsx"
+        src "apps/web/components/TypeCombobox.tsx"
+        src "apps/web/lib/icons.ts"
+      }
+      component code "Code Pane" {
+        shape browser
+        icon code
+        color indigo
+        desc "The .arch text in CodeMirror with the Archer grammar and linter, editable both ways, with a tab per file when the document is spread over several (expandFiles/splitFiles; Move to its own file… in FileDialog). The code popout (CodeDialog) also hosts the source viewer: a component's src files and folders read from GitHub with the viewer's own token, highlighted by a lazily loaded CodeMirror language."
+        src "apps/web/components/CodePane.tsx"
+        src "apps/web/components/CodeMirror.tsx"
+        src "apps/web/lib/archLanguage.ts"
+        src "apps/web/components/CodeDialog.tsx"
+        src "apps/web/components/FileDialog.tsx"
+        src "apps/web/components/SourceViewer.tsx"
+        src "apps/web/lib/sourceView.ts"
+        src "apps/web/lib/sourceLanguage.ts"
+      }
+      component views "Views" {
+        icon stack
+        color indigo
+        desc "Sequences, flows, state machines and data models: a view is a place, not a tab. The header's view switcher moves between the architecture and every view; each kind has its diagram and inspector, and sequences and flows play on the canvas."
+        component switcher "View Switcher" {
+          icon list
+          color indigo
+          desc "ViewSwitcher after the title (architecture plus every view, New view…), the view kinds' labels and icons, and the inspector's In sequences / In views lists, which reach the editor through SequenceNavContext."
+          src "apps/web/components/ViewSwitcher.tsx"
+          src "apps/web/components/viewKinds.ts"
+          src "apps/web/components/InSequences.tsx"
+        }
+        component sequences "Sequence Diagrams" {
+          icon arrows_left_right
+          color indigo
+          desc "SequenceView + SequenceDiagram (lifelines in order of first appearance, calls, replies, async calls, alt/opt/loop/par fragments, notes; geometry from sequenceLayout) and SequenceInspector, which edits steps by index path (insertStep, moveStep, wrapInFragment, setMessageMeta…) and adds the connection a call needs."
+          src "apps/web/components/SequenceView.tsx"
+          src "apps/web/components/SequenceDiagram.tsx"
+          src "apps/web/components/SequenceInspector.tsx"
+        }
+        component graphs "Flows, States & Models" {
+          icon tree_structure
+          color indigo
+          desc "ViewCanvas + ViewDiagrams (FlowDiagram with a lane per component, StatesDiagram, ModelDiagram; rank columns and right-angled routes from graphLayout) and ViewInspector. A dragged node is kept as view <id> { node: { at } } in the layout block (placeViewNode); in a flow only x counts, and dropping a node in another lane changes its in."
+          src "apps/web/components/ViewCanvas.tsx"
+          src "apps/web/components/ViewDiagrams.tsx"
+          src "apps/web/components/ViewInspector.tsx"
+        }
+        component playback "Playback" {
+          icon monitor_play
+          color indigo
+          desc "PlaybackBar plays a sequence on the canvas (the step's connection lit, the rest faded), FlowPlaybackBar walks a flow lighting its lanes' components and the connection between them, and StateSimulatorBar steps a state machine in its own view. lib/playback.ts is shared with the landing sandbox."
+          src "apps/web/components/PlaybackBar.tsx"
+          src "apps/web/lib/playback.ts"
+        }
+      }
+      component trace "Trace & Deep Links" {
+        icon path
+        color indigo
+        desc "reach(doc, path, up|down|both): what a component depends on and what depends on it, transitively, from the component and everything nested in it. The editor keeps one trace (ended by a new selection, Esc or playback), driven from the inspector's Trace section, the canvas's TraceBar and ⌘K. deepLink.ts is the URL hash grammar, also used by server code that writes links (componentLink); useDeepLink applies it on mount and hashchange and writes it with replaceState, never search params, so the sandbox and share pages stay static."
+        src "apps/web/components/Trace.tsx"
+        src "apps/web/lib/reach.ts"
+        src "apps/web/lib/deepLink.ts"
+        src "apps/web/lib/useDeepLink.ts"
+        hash table ```
+        | hash        | opens                                          |
+        | ----------- | ---------------------------------------------- |
+        | #view=<id>  | a view                                         |
+        | #in=<path>  | the inside of a component                      |
+        | #c=<path>   | a component selected                           |
+        | #conn=<key> | a connection selected                          |
+        | &trace=     | up, down or both from the selection            |
+        ```
+      }
+      component history "History & Drift" {
+        icon clock_counter_clockwise
+        color indigo
+        desc "ActivityPanel: every revision with its author (the user, an agent by its client's name, or a git commit with a link), diff against the current source (diffDocs, summarizeDiff), restoring a past version, the commit timeline of a linked repository, and drift reports from agents or archer check --code --report drawn on the canvas, with the prompt to ask an agent for a fresh check."
+        src "apps/web/components/ActivityPanel.tsx"
+        src "apps/web/lib/activity.ts"
+      }
+    }
+    component site "Site & Docs" {
+      shape globe
+      icon globe
+      color sky
+      desc "The public, mostly prerendered pages, and what agents pick up on their own. SiteFrame (the header and footer every public page and the dashboard share) and landingCopy (the headline the metadata also uses) belong to the site as a whole."
+      src "apps/web/components/landing/SiteFrame.tsx"
+      src "apps/web/lib/landingCopy.ts"
+      component landing "Landing" {
+        shape browser
+        icon rocket
+        color sky
+        desc "/welcome (signed-out /): a sectioned product page (hero with the agent prompt, how it works, agents, features, FAQ with one answer open at a time) with no terminal styling outside the sandbox. The sandbox is the real ArchCanvas in embedded mode on a local useArchDoc, lazy-loaded after first paint, with tabs for the sample's views, playback, and a code pane that lights the open view's block. Plus the OG image, drawn with the shared shape geometry."
+        src "apps/web/app/welcome"
+        src "apps/web/components/landing"
+        src "apps/web/lib/landingSample.ts"
+        src "apps/web/lib/sourceLines.ts"
+      }
+      component docs "Language & Tool Docs" {
+        shape book
+        icon book_open
+        color sky
+        desc "/language (the spec, kept identical to docs/language-spec.md), /language/examples (worked examples with prerendered light and dark SVGs per example and per view, View code and Open in sandbox), and /docs/mcp and /docs/cli rendered from docs/*.md at build time, the MCP tool reference generated from the registered tools."
+        src "apps/web/app/language"
+        src "apps/web/app/docs"
+        src "apps/web/components/docs"
+        src "apps/web/lib/docs.ts"
+        src "apps/web/lib/mcpDocs.ts"
+        src "apps/web/lib/toolReference.ts"
+        src "apps/web/lib/highlightArch.ts"
+        src "apps/web/lib/languageSpec.ts"
+      }
+      component sandbox "Sandbox" {
+        shape browser
+        icon flask
+        color sky
+        desc "/sandbox/<slug>: each worked example in the real editor, prerendered, custom types from local storage, nothing saved; leaving the page discards every edit."
+        src "apps/web/app/sandbox"
+      }
+      component share "Share Viewer" {
+        shape browser
+        icon share_network
+        color sky
+        desc "/share/<slug>: DocumentViewer, the editor's canvas, inspector, views and code read-only with the view switcher and deep links, also used for viewers of a document and by the admin dashboard; and /share/<slug>/image.svg (?view=<id>), the server-rendered drawing."
+        src "apps/web/app/share"
+        src "apps/web/components/DocumentViewer.tsx"
+      }
+      component discovery "Agent Discovery" {
+        shape document
+        icon robot
+        color sky
+        desc "What agents find without being told: /llms.txt listing the docs, and the Agent Skill (skills/archer/SKILL.md, under 150 lines) served prerendered at /.well-known/agent-skills/index.json (sha256 digest) and /.well-known/agent-skills/archer/SKILL.md, installed with npx skills add https://tryarcher.dev --skill archer."
+        src "apps/web/app/llms.txt"
+        src "apps/web/app/.well-known/agent-skills"
+        src "apps/web/lib/agentSkill.ts"
+        src "skills"
+      }
+      component branding "Brand Kit" {
+        shape document
+        icon palette
+        color sky
+        desc "/branding, signed-in only and linked from nowhere: logo, colors, type, radii, icons and ui.tsx primitives, parsed from globals.css at build time."
+        src "apps/web/app/branding"
+        src "apps/web/components/brand"
+        src "apps/web/lib/brand.ts"
+      }
+    }
+    component render "Renderer" {
+      icon paint_brush
+      color cyan
+      desc "One geometry for every drawing: the canvas, the views, share images, docs examples, render_project and PR walkthroughs all draw the same shapes, routes and layouts, light or dark, with logos where allowed."
+      component geometry "Shape & Edge Geometry" {
+        shape hexagon
+        icon shapes
+        color cyan
+        desc "lib/shapes.ts: pure geometry for all 47 shapes at any box size (outline paths, label area, edge-anchor insets). lib/edgeRoute.ts: orthogonal edge routes around boxes, untangled and with bends separated, with room for label chips."
+        src "apps/web/lib/shapes.ts"
+        src "apps/web/lib/edgeRoute.ts"
+      }
+      component view_layout "View Layout" {
+        shape hexagon
+        icon flow_arrow
+        color cyan
+        desc "sequenceLayout (lifelines, rows, fragments) and graphLayout (rank columns, flow lanes, state and entity sizes, right-angled routes), shared by the editor's view diagrams and viewSvg."
+        src "apps/web/lib/sequenceLayout.ts"
+        src "apps/web/lib/graphLayout.ts"
+      }
+      component svg "Architecture SVG" {
+        shape document
+        icon image
+        color cyan
+        desc "renderArchSvg(source, { theme, logos, diff }): the architecture as a standalone SVG, for share images, docs examples, render_project, walkthrough diagrams (diff marks) and the dashboard's DocPreview thumbnails."
+        src "apps/web/lib/svg.ts"
+        src "apps/web/lib/preview.tsx"
+      }
+      component view_svg "View SVG" {
+        shape document
+        icon image
+        color cyan
+        desc "renderViewSvg(source, view, options): a sequence, flow, state machine or data model drawn with the editor's geometry, for /share/<slug>/image.svg?view=, render_project with view, examples' per-view images and Export → Download SVG."
+        src "apps/web/lib/viewSvg.ts"
+      }
+    }
+    component mcp_route "MCP Endpoint" {
+      shape server
+      icon plug
+      color violet
+      desc "/mcp (Streamable HTTP, stateless, CORS open). Verifies the bearer token with Clerk (verifyClerkToken + audience check), names the agent from its OAuth client, calls handleRemoteRequest with the renderer passed in, and after responding records each tool call for the admin dashboard. The OAuth discovery documents live under /.well-known. The web app never imports the MCP SDK itself."
+      src "apps/web/app/mcp"
+      src "apps/web/app/.well-known/oauth-protected-resource"
+      src "apps/web/app/.well-known/oauth-authorization-server"
+      src "apps/web/lib/server/usage.ts"
+      src "apps/web/lib/server/audience.ts"
+    }
+    component repo_sync "Repo Sync" {
+      icon git_branch
+      color green
+      desc "Documents stored in a .arch file on a branch: the file is the truth and the document its working copy; the draft is whatever differs from repo.base. Syncs on open, on focus (every 30 s at most) and on every push; publishes drafts as pull requests or commits; comments a diagram of the changes on pull requests."
+      component ui "GitHub Controls" {
+        icon git_pull_request
+        color green
+        desc "The editor header's storage button (Synced · Conflict · Sync problem, or Publish with the number of changes, Create file before it exists), the publish, conflict and stop-syncing dialogs, From GitHub / Move to GitHub file pickers, and lib/github.ts, the browser's client for the GitHub routes (fetchRepos, syncWithGitHub, publishToGitHub, useCommits)."
+        src "apps/web/components/RepoSync.tsx"
+        src "apps/web/components/GitHubFileDialog.tsx"
+        src "apps/web/components/RepoDialog.tsx"
+        src "apps/web/components/RepoPicker.tsx"
+        src "apps/web/lib/github.ts"
+      }
+      component routes "GitHub Routes" {
+        shape server
+        icon broadcast
+        color green
+        desc "Next.js route handlers under /api/github, signed in as the caller (signedInActor) except the webhook, which authenticates by X-Hub-Signature-256 only, and the walkthrough image, which needs an HMAC of ARCHER_SERVICE_SECRET."
+        src "apps/web/app/api/github"
+        src "apps/web/lib/server/routes.ts"
+        routes table ```
+        | route        | does                                                         |
+        | ------------ | ------------------------------------------------------------ |
+        | repos        | the user's repositories                                      |
+        | branches     | a repository's branches                                      |
+        | commits      | the commit timeline for the History panel                    |
+        | files        | .arch files on a branch (archFiles)                          |
+        | projects     | From GitHub: create a stored document (createFromRepo)       |
+        | link         | Move to GitHub: store an existing document (linkFile)        |
+        | sync         | sync now, or settle a conflict (syncDocument, resolveConflict) |
+        | publish      | publish the draft as a PR or commit (publishDocument)        |
+        | source       | a src file or folder for the code viewer (getSource)         |
+        | walkthrough  | the signed walkthrough diagram (walkthroughDiagram)          |
+        | webhook      | push and pull_request deliveries (handleWebhook)             |
+        ```
+      }
+      component engine "Sync Engine" {
+        shape gear
+        icon gear
+        color green
+        desc "lib/server/repoSync.ts, server-only: reads the document's files at head (readDocFiles, following use paths), gates them like an MCP write (prepareSource), plans and applies syncs, publishes in one commit for many files (splitFiles + commitFiles), handles webhooks as each document's linking user, and writes PR walkthroughs and their signed image URLs."
+        src "apps/web/lib/server/repoSync.ts"
+        api table ```
+        | function                 | what it does                                                     |
+        | ------------------------ | ---------------------------------------------------------------- |
+        | syncDocument             | head vs base vs draft → adopt, fast-forward, merge, conflict, problem |
+        | resolveConflict          | Keep mine / Keep theirs (resolveMerge)                           |
+        | publishDocument          | branch archer/<title>-<id>, one commit, a PR (or commit to branch) |
+        | createFromRepo, linkFile | store a document in a file, after checking the user's own access |
+        | handleWebhook            | push → sync each stored document; pull_request → walkthrough     |
+        | walkthroughPullRequest   | one comment per document, found by its hidden marker, edited in place |
+        | walkthroughImageUrl      | signed /api/github/walkthrough URL (HMAC of the parameters)      |
+        | walkthroughDiagram       | re-reads both commits, renderArchSvg(…, { diff })                |
+        ```
+      }
+      component rules "Sync Rules" {
+        shape hexagon
+        icon scales
+        color green
+        desc "lib/repoSync.ts, pure: fileSource (canonical, no layout), sameArchitecture, planSync, resolveMerge, syncStatus for the header, describeChanges, publishTitle/publishBody, and the walkthrough's fileDiff, changeDiagram and walkthroughComment (with componentLink per component)."
+        src "apps/web/lib/repoSync.ts"
+      }
+      component client "GitHub Client" {
+        shape server
+        icon cloud_arrow_up
+        color green
+        desc "All GitHub REST goes through githubApi.ts (pure: repos, branches, commits, getFile/getSource, listArchFiles, createBranch, putFile, commitFiles, pull requests, merge base, issue comments, App installation tokens). lib/server/github.ts picks the token: the user's Clerk GitHub OAuth token, or the GitHub App's installation token; githubWebhook.ts verifies deliveries."
+        src "apps/web/lib/githubApi.ts"
+        src "apps/web/lib/server/github.ts"
+        src "apps/web/lib/githubWebhook.ts"
+      }
+    }
+    component admin "Admin Dashboard" {
+      shape browser
+      icon chart_bar
+      color rose
+      desc "/admin-dashboard, linked from nowhere, for one person (isAdmin: a verified email or GitHub login, hard-coded; everyone else gets a 404, and every page calls requireAdmin itself). Users from Clerk, documents, agents and their tool calls, activity over time and feedback, computed by adminMetrics (pure) and drawn with the --viz-* tokens; read-only canvases at any revision through DocumentViewer."
+      src "apps/web/app/admin-dashboard"
+      src "apps/web/components/admin"
+      src "apps/web/lib/adminMetrics.ts"
+      src "apps/web/lib/server/admin.ts"
+      src "apps/web/lib/admin.ts"
+    }
   }
 }
 
-component lang "Language Core" {
-  icon brackets_angle
-  color blue
-  desc "@archer/lang — the Archer language itself. Pure TypeScript with zero app dependencies, shared verbatim by the web app, the MCP server and the CLI."
-  src "packages/lang"
-  component parser "Parser" {
+plane packages "Packages" {
+  desc "The pnpm workspace's TypeScript packages, shared by the app, the hosted MCP server and the CLI."
+  component lang "Language Core" {
+    icon brackets_angle
+    color blue
+    desc "@archer/lang: the Archer language itself, pure TypeScript with no app dependencies, shared verbatim by the web app, the MCP server and the CLI. The package root owns the AST types (ArchDoc, ComponentNode, ConnectionNode, the view nodes, Diagnostic), scope helpers (findComponent, scopeAt, planeTree, forEachScope), the shape and color vocabularies (SHAPES, SHAPE_INFO, COLORS, resolveColor) and the index that re-exports everything."
+    src "packages/lang"
+    component parser "Parser" {
+      shape hexagon
+      icon tree_structure
+      color blue
+      desc "lex() then recursive descent to a typed AST: components, planes, imports and use, connections with payloads, the four view kinds and the layout block (with view groups). Positioned E001 diagnostics with statement-level recovery; E004 for a second shape, icon or color."
+      src "packages/lang/src/lexer.ts"
+      src "packages/lang/src/parser.ts"
+    }
+    component validator "Validator" {
+      shape hexagon
+      icon shield_check
+      color blue
+      desc "validate(doc, { knownTypes, knownConnectionTypes, knownIcons }): E002/E003 identity, E101 resolution (connections, participants, lanes, of, on; nothing is auto-created), E102 view edges and references, E201 payload syntax, W301–W308 warnings. checkPayload validates one payload while it's typed; normalizeLayout drops layout entries for nothing (W303)."
+      src "packages/lang/src/validate.ts"
+    }
+    component views "View Model" {
+      shape hexagon
+      icon stack
+      color blue
+      desc "views.ts: one namespace for sequences, flows, state machines and data models (allViews, findView, viewComponents, viewPositions, remapViewPaths). sequence.ts: steps by index path (stepAt, addressKey), sequenceRows, sequenceMessages, sequenceParticipants, and messageConnection, the connection a call travels on (W307, In sequences)."
+      src "packages/lang/src/views.ts"
+      src "packages/lang/src/sequence.ts"
+    }
+    component files "Several Files" {
+      shape hexagon
+      icon folders
+      color blue
+      desc "files.ts (spec §2.2): expandFiles puts a document spread over use/import files together (each component carries its contents inline and its use); splitFiles writes each piece back, every connection and view in the deepest file that holds all of it; checkFiles validates file by file (E401–E405); moveToFile and moveInline re-point nested use paths."
+      src "packages/lang/src/files.ts"
+    }
+    component formatter "Formatter" {
+      shape hexagon
+      icon list
+      color blue
+      desc "format(doc): canonical form, the only form anything saves. Fixed section order, planes written where their first component comes, connections sorted by source then target, views in document order with contents as written, smart fences. Idempotent; round-trips with zero diagnostics."
+      src "packages/lang/src/format.ts"
+    }
+    component layouter "Auto-layout" {
+      shape hexagon
+      icon grid
+      color blue
+      desc "autoLayout(doc, { reset }): arranges a document with no positions, or keeps positions and places new components next to their neighbours; Re-layout starts over. layoutMap and canvasAt turn plane-relative cells into canvas positions."
+      src "packages/lang/src/layout.ts"
+      component layered "Layered Engine" {
+        shape hexagon
+        icon rows
+        color blue
+        desc "layeredLayout: connections flow left to right with few crossings, long edges get lanes of their own, planes wrap what sits on them, and each component's inside is a canvas of its own."
+        src "packages/lang/src/layered.ts"
+      }
+      component simplex "Network Simplex" {
+        shape hexagon
+        icon function
+        color blue
+        desc "networkSimplex(constraints): the solver that ranks layers and assigns coordinates for the layered engine."
+        src "packages/lang/src/simplex.ts"
+      }
+    }
+    component edits "Edits" {
+      icon magic_wand
+      color blue
+      desc "Everything that changes a document, as pure functions of an ArchDoc."
+      component transforms "Transforms" {
+        shape hexagon
+        icon magic_wand
+        color blue
+        desc "transform.ts, about 80 pure AST edits behind every gesture: add/remove/rename/move/resize/reparent components and planes, setComponentMeta, payloads, connections and their endpoints, copy/paste fragments, duplicate, group on a plane, nest, componentToPlane, partial re-layout; sequences by index path (insertStep, moveStep, wrapInFragment, addBranch…), stepsFromConnections, graph views by id (addFlowNode, addState, addEntity, setEntityFields…), placeViewNode/clearViewLayout. Anything that changes paths calls remapViewPaths."
+        src "packages/lang/src/transform.ts"
+      }
+      component parts "Parts" {
+        shape hexagon
+        icon puzzle_piece
+        color blue
+        desc "part.ts: outline() maps a document; readComponentPart/readViewPart read one component (with everything nested in it and every connection that touches it) or one view; writeComponentPart/writeViewPart put that piece back and leave the rest alone. Behind get_outline, get_part and update_part."
+        src "packages/lang/src/part.ts"
+      }
+    }
+    component compare "Compare" {
+      icon git_diff
+      color blue
+      desc "What changed, and whether it matches the code."
+      component diff "Semantic Diff" {
+        shape hexagon
+        icon git_diff
+        color blue
+        desc "diffDocs(a, b): added, removed and changed components, planes, connections and views (layout never counts); summarizeDiff and isEmptyDiff for History, diff mode, sync status and walkthroughs; connectionKey, the identity of a connection."
+        src "packages/lang/src/diff.ts"
+      }
+      component merge "Three-way Merge" {
+        shape hexagon
+        icon git_merge
+        color blue
+        desc "mergeDocs(base, ours, theirs): components and planes match by path, payloads by name, connections by identity, views whole by id; returns the merged document and one MergeConflict per item both sides changed."
+        src "packages/lang/src/merge.ts"
+      }
+      component drift "Code Drift" {
+        shape hexagon
+        icon magnifying_glass
+        color blue
+        desc "checkDrift(doc, graph), no filesystem: each file belongs to the component with the longest covering src; W309 for a src path that doesn't exist, W310 for an import between two components' code that no connection carries (either way, any arrow, ancestors and parts count), and unbacked connections whose ends share no import. validate() never emits these."
+        src "packages/lang/src/drift.ts"
+      }
+    }
+    component exporter "Agent Export" {
+      shape document
+      icon export
+      color blue
+      desc "compileForAgent(doc): canonical text with a complete layout block and a reading-guide preamble: Copy as prompt in the editor, compile_for_agent over MCP."
+      src "packages/lang/src/agentExport.ts"
+    }
+  }
+  component catalog "Catalog" {
+    icon books
+    color teal
+    desc "@archer/catalog: what a type tag, icon or logo resolves to. Tags, glyph keys and icon names end up in saved documents: add freely, never rename or remove one."
+    src "packages/catalog"
+    component types "Types" {
+      icon cube
+      color teal
+      desc "CATALOG: 350 component types, vendor-neutral building blocks grouped by concern in slate (AI & agents in one violet) and real technologies in their brand color by vendor group, plus the 25 connection types; lookupType, knownTypes, knownConnectionTypes."
+      src "packages/catalog/src/index.ts"
+    }
+    component glyphs "Glyphs" {
+      icon shapes
+      color teal
+      desc "122 Phosphor glyphs as SVG path strings (so lib/svg.ts and the OG image can draw them), generated by scripts/glyphs.ts."
+      src "packages/catalog/src/glyphs.ts"
+      src "packages/catalog/scripts/glyphs.ts"
+    }
+    component icons "Icons" {
+      icon smiley
+      color teal
+      desc "About 570 icon names a component can pick with icon: the glyph keys plus Phosphor icons in snake case, grouped and searchable for the picker (ICON_GROUPS, ICON_KEYWORDS, canonicalIcon, iconMarkup)."
+      src "packages/catalog/src/icons.ts"
+    }
+    component logos "Logos" {
+      icon image
+      color teal
+      desc "LOGOS: 138 product logos for vendor types, generated by scripts/logos.ts: Simple Icons / Lobe Icons marks in the brand color, full-colour artwork as is, and AWS's own Architecture Icons unchanged (vendor/aws, CC BY-ND 2.0). Brands that require permission keep their glyph, with the reason in NO_LOGO. Loaded after first paint, only under a LogoProvider and in share and docs images."
+      src "packages/catalog/src/logos.ts"
+      src "packages/catalog/scripts/logos.ts"
+      src "packages/catalog/vendor"
+    }
+  }
+  component mcp "MCP Server" @mcp {
     shape hexagon
-    icon tree_structure
-    color blue
-    desc "Lexer + recursive descent to a typed AST; positioned E001 diagnostics with statement-level error recovery, E004 for a second shape, icon or color in one component."
-    src "packages/lang/src/lexer.ts"
-    src "packages/lang/src/parser.ts"
+    desc "@archer/mcp: human-parity agent access, served by the web app at /mcp: 30 tools plus the archer://guide and worked-example resources. Writes are validation-gated (errors reject, diagnostics returned) and layout-preserving (surviving components keep their positions); every save is a revision attributed to the agent. Results carry hints when a canvas is over the component budget or the diagram is mostly grey."
+    src "packages/mcp"
+    component remote "Remote Handler" {
+      shape server
+      icon plug
+      color violet
+      desc "handleRemoteRequest(req, auth, options): a fresh McpServer and stateless Streamable HTTP transport per request, trusting the auth the route verified. Lives here so the app never imports the SDK (two copies, one per zod peer, don't interoperate)."
+      src "packages/mcp/src/remote.ts"
+    }
+    component server "Tools" {
+      shape hexagon
+      icon wrench
+      color violet
+      desc "registerArcherTools(server, { renderSvg }): the resources and 30 tools. JSON results are typed in contract.ts and built with satisfies, so the CLI reads the same shapes. A project stored in a repository answers with its repository.path and saves agent writes to its draft."
+      src "packages/mcp/src/server.ts"
+      src "packages/mcp/src/contract.ts"
+      tools table ```
+      | group     | tools                                                                      |
+      | --------- | -------------------------------------------------------------------------- |
+      | guide     | get_guide, list_examples, get_example                                      |
+      | language  | validate_source, format_source, compile_for_agent, auto_layout_source      |
+      | types     | list_types, create_custom_type, delete_custom_type                         |
+      | projects  | list_projects, get_project, create_project, update_project, delete_project |
+      | parts     | get_outline, get_part, update_part                                         |
+      | canvas    | render_project, auto_layout_project                                        |
+      | history   | get_history, get_revision, diff_project                                    |
+      | drift     | link_repository, report_drift, get_drift                                   |
+      | workspace | get_workspace_info, list_workspaces, use_workspace                         |
+      | feedback  | send_feedback                                                              |
+      ```
+    }
+    component analysis "Analysis" {
+      shape hexagon
+      icon shield_check
+      color violet
+      desc "The validation gate, shared with repo sync and the CLI: analyzeSource / analyzeFiles (parse + validate with the catalog, workspace types and icons), prepareSource (reject on errors, else mergeLayout with the previous version or autoLayout, then format), readabilityHints (CANVAS_BUDGET: 12 components, 16 lines per canvas) and colorHints."
+      src "packages/mcp/src/analysis.ts"
+    }
+    component backend "Convex Backend Client" {
+      shape server
+      icon database
+      color violet
+      desc "backend.ts: the request's user and agent name, the ConvexHttpClient calls behind every tool (db.getProject, updateProject, reportDrift, listWorkspaces…) with the service credential svc_<ARCHER_SERVICE_SECRET>.<userId> in apiKey, knownTypesFor the workspace, and prepareWrite."
+      src "packages/mcp/src/backend.ts"
+    }
+    component content "Guide & Examples" {
+      shape book
+      icon book_open
+      color violet
+      desc "GUIDE and BRIEF (workflows, validation, error codes, advice, then the whole spec), LANGUAGE_SPEC (a copy of docs/language-spec.md that tests keep identical) and EXAMPLES, the worked examples the docs site, the sandbox and list_examples/get_example all read."
+      src "packages/mcp/src/guide.ts"
+      src "packages/mcp/src/languageSpec.ts"
+      src "packages/mcp/src/examples.ts"
+    }
+    component reference "Tool Reference" {
+      shape document
+      icon list_checks
+      color violet
+      desc "describeServer() lists the registered tools; TOOL_GROUPS and TOOL_DOCS give each an example call, run against a fake backend in tests, and generate the reference in docs/mcp.md and /docs/mcp."
+      src "packages/mcp/src/reference.ts"
+    }
   }
-  component validator "Validator" {
-    shape hexagon
-    icon shield_check
-    color blue
-    desc "Spec rules: E002/E003 identity, E101 connection resolution (nothing is ever auto-created), E201 payload syntax for json/yaml/table, W301-W306 warnings (W304: an unknown shape draws as a box; W305: an unknown icon isn't drawn; W306: a color that is neither a palette name nor #rrggbb)."
-    src "packages/lang/src/validate.ts"
-    src "packages/lang/src/shapes.ts"
-    src "packages/lang/src/colors.ts"
-  }
-  component formatter "Formatter" {
-    shape hexagon
-    icon list
-    color blue
-    desc "Canonical form: fixed section order, sorted connections/layout, smart fences. Idempotent; round-trips with zero diagnostics."
-    src "packages/lang/src/format.ts"
-  }
-  component layouter "Auto-layout" {
-    shape hexagon
-    icon grid
-    color blue
-    desc "Layered engine (network simplex): connections flow left to right with few crossings, long edges get lanes of their own, planes wrap what sits on them, and each component's inside is a canvas of its own. Existing positions are kept and new components land next to what they connect to; Re-layout starts over."
-    src "packages/lang/src/layout.ts"
-    src "packages/lang/src/layered.ts"
-    src "packages/lang/src/simplex.ts"
-  }
-  component exporter "Agent Export" {
-    shape document
-    icon export
-    color blue
-    desc "compileForAgent: canonical text with a complete layout block and a reading-guide preamble prepended."
-    src "packages/lang/src/agentExport.ts"
-  }
-  component transforms "Transforms" {
-    shape hexagon
-    icon magic_wand
-    color blue
-    desc "Pure AST edits behind every canvas gesture: add/move/resize/nest/rename components and planes, connections, payloads, shapes, icons, colors, copy/paste fragments, grouping on planes."
-    src "packages/lang/src/transform.ts"
-  }
-  component merge "Diff & Merge" {
-    shape hexagon
-    icon merge
-    color blue
-    desc "Semantic diff (layout never counts) for history and review, and the three-way merge repo sync uses to combine edits in Archer with commits to the file."
-    src "packages/lang/src/diff.ts"
-    src "packages/lang/src/merge.ts"
+  component cli "Archer CLI" @cli {
+    color orange
+    desc "archerctl on npm (bin archer), bundled with tsup. check and fmt need no account (CI, pre-commit hooks); check --code compares a document with the code its src paths name; login, workspace, list, push and pull go through the hosted MCP tools with the same OAuth sign-in agents use; archer mcp relays clients that only run local servers; archer guide prints the spec. cli.ts and config.ts parse arguments and hold the app URL."
+    src "packages/cli"
+    component commands "Commands" {
+      shape terminal
+      icon terminal_window
+      color orange
+      desc "commands.ts: check (validates with analyzeFiles, the server's code), fmt (canonical form, --layout, --drop-comments), init (starter file + .mcp.json), login/logout, workspace, list, push and pull (archer.json links files to projects). Exit codes 0 ok, 1 problems, 2 usage, IO or auth."
+      src "packages/cli/src/commands.ts"
+      src "packages/cli/src/starter.ts"
+      commands table ```
+      | command                         | does                                                 |
+      | ------------------------------- | ---------------------------------------------------- |
+      | check [--code --report]         | validate; with --code, W309/W310 against the imports |
+      | fmt [--check]                   | rewrite in canonical form                            |
+      | init                            | architecture.arch + .mcp.json entry                  |
+      | login / logout                  | OAuth sign-in, ~/.archer/auth.json                   |
+      | workspace / list                | workspaces and projects                              |
+      | push / pull                     | file ↔ project via update_project / get_project      |
+      | mcp                             | stdio relay to the hosted server                     |
+      | guide                           | print the language spec                              |
+      ```
+    }
+    component auth "Sign-in" {
+      icon key
+      color orange
+      desc "auth.ts: the MCP OAuth flow any client runs (discovery, dynamic client registration as Archer CLI, PKCE, a localhost redirect through Clerk), the session stored in ~/.archer/auth.json and refreshed."
+      src "packages/cli/src/auth.ts"
+    }
+    component code_graph "Code Graph" {
+      icon graph
+      color orange
+      desc "codeGraph(root), dependency-free: files from git ls-files (else a walk), a JS/TS import scanner, and a resolver for relative paths, tsconfig paths/baseUrl and workspace packages (dist/ back to src/)."
+      src "packages/cli/src/codeGraph.ts"
+    }
+    component tools "MCP Client" {
+      icon plugs_connected
+      color orange
+      desc "callTool(name, args): one JSON-RPC tools/call to the hosted /mcp with the stored token."
+      src "packages/cli/src/tools.ts"
+    }
+    component relay "Stdio Relay" {
+      icon arrows_left_right
+      color orange
+      desc "archer mcp: reads JSON-RPC on stdin and forwards it to /mcp with the user's sign-in, for clients that only run local servers."
+      src "packages/cli/src/relay.ts"
+    }
   }
 }
 
-component catalog "Catalog" {
-  icon books
-  color teal
-  desc "@archer/catalog — ~350 component types (vendor-neutral building blocks like load balancers, queues, LLMs and agents, plus real technologies), the connection-type vocabulary, Phosphor glyphs and the ~500 icons a component can pick (grouped and searchable), and product logos (AWS's official icons among them) for about 140 vendor types."
-  src "packages/catalog"
-}
-
-component mcp "MCP Server" @mcp {
-  shape hexagon
-  desc "@archer/mcp — human-parity agent access, served by the web app at /mcp (Streamable HTTP, OAuth sign-in, no API keys): 27 tools plus the archer://guide and worked-example resources. Writes are validation-gated (errors reject, diagnostics returned) and layout-preserving (surviving components keep their canvas positions); every save is a revision attributed to the agent. Results carry hints when a canvas is over the 5–9 component budget or the diagram is mostly grey."
-  src "packages/mcp"
-  src "apps/web/app/mcp/route.ts"
-  tools table ```
-  | group      | tools                                                                       |
-  | ---------- | --------------------------------------------------------------------------- |
-  | docs       | get_guide, list_examples, get_example                                       |
-  | language   | validate_source, format_source, compile_for_agent, auto_layout_source       |
-  | catalog    | list_types, create_custom_type, delete_custom_type                          |
-  | projects   | list_projects, get_project, create_project, update_project, delete_project  |
-  | canvas     | render_project, auto_layout_project                                         |
-  | history    | get_history, get_revision, diff_project                                     |
-  | drift      | link_repository, report_drift, get_drift                                    |
-  | workspace  | get_workspace_info, list_workspaces, use_workspace                          |
-  | feedback   | send_feedback                                                               |
-  ```
-}
-
-component convex "Convex Backend" @convex {
-  shape cylinder
-  desc "Documents, revisions, drift reports, workspaces and custom types, plus the usage and feedback the admin dashboard reads. Live queries push agent saves and repo syncs onto open canvases instantly. Browsers call it with their Clerk JWT, the MCP server and repo sync with a server-held credential for the user; every function checks the caller's role in the workspace (owner, editor or viewer), and the admin queries take the bare server credential."
-  src "apps/web/convex"
-  schema table ```
-  | table        | fields                                                   |
-  | ------------ | -------------------------------------------------------- |
-  | documents    | workspaceId, title, source, updatedAt, publicSlug, repo  |
-  | revisions    | documentId, source, author, summary, createdAt           |
-  | drift        | documentId, findings, author, reportedAt                 |
-  | workspaces   | name, ownerId                                            |
-  | members      | workspaceId, userId, email, role                         |
-  | agentPrefs   | userId, workspaceId                                      |
-  | libraryTypes | workspaceId, tag, name, color, glyph                     |
-  | sessions     | userId, key, startedAt, lastSeenAt, activeMs, paths      |
-  | toolCalls    | userId, tool, agent, ok, ms, at                          |
-  | feedback     | userId, message, path, device                            |
-  ```
-}
-
-component cli "Archer CLI" @cli {
-  color sky
-  desc "archerctl on npm. archer check and fmt validate and format .arch files with no account (CI, pre-commit hooks); check --code also compares a document with the code its src paths name (missing paths, imports no connection carries) and can report what it finds to the project; login, push, pull and workspace go through the hosted MCP tools with the same OAuth sign-in agents use; archer mcp relays clients that only run local servers."
-  src "packages/cli"
-}
-
-component github "GitHub" @github {
-  shape cloud
-  desc "Sign-in (through Clerk) and repo sync: a document can be stored in a .arch file on a branch, and then that file is the truth. Archer imports pushes through a webhook, merges them with drafts, and publishes drafts back as pull requests. A pull request that changes the file gets one comment with the diagram and the changes marked. This file is one."
-  src "apps/web/lib/githubApi.ts"
-  src "apps/web/lib/server/repoSync.ts"
-  src "apps/web/app/api/github"
-}
-
-component clerk "Clerk" @clerk {
-  shape cloud
-  desc "Auth: GitHub sign-in for the app, the JWTs Convex trusts, the OAuth server agents and the CLI sign in with, and the user list the admin dashboard reads."
-  src "apps/web/middleware.ts"
-  src "apps/web/components/Providers.tsx"
-  src "apps/web/convex/auth.config.ts"
+plane services "Services" {
+  desc "Hosted services Archer runs on."
+  component convex "Convex Backend" @convex {
+    shape cylinder
+    desc "Documents, revisions, drift, workspaces and members, custom types, onboarding, usage and feedback. Live queries push agent saves and repo syncs onto open canvases instantly. Browsers call it with their Clerk JWT (auth.config.ts trusts Clerk), the MCP tools and repo sync with the service credential for a user; every workspace-scoped function calls requireWorkspace (viewer to read, editor to change documents, owner to manage) from access.ts, the admin queries and the webhook lookup take the bare server credential (requireServer), and projectQuota (limits.ts) caps an account at 15 projects. Errors meant for people are ConvexErrors. The data model below writes field names in snake case."
+    src "apps/web/convex"
+    component documents "Documents & Revisions" {
+      shape cylinder
+      icon files
+      color amber
+      desc "documents.ts and revisions.ts: a document's source and title, share slug and repo link; every save is a revision with its author (user, agent or git) and summary, user saves coalesced. Called by the editor (live query + autosave), the dashboard, the share viewer, repo sync and the MCP project, part and history tools."
+      src "apps/web/convex/documents.ts"
+      src "apps/web/convex/revisions.ts"
+      functions table ```
+      | function                       | needs  |
+      | ------------------------------ | ------ |
+      | list, get, quota               | viewer |
+      | getPublic                      | public |
+      | create (projectQuota)          | editor |
+      | updateSource, setRepo, markSeen | editor |
+      | setPublic, remove              | editor |
+      | revisions.list, listFull, get, baseline | viewer |
+      ```
+    }
+    component workspaces "Workspaces" {
+      shape cylinder
+      icon users_three
+      color amber
+      desc "workspaces.ts: personal (id = Clerk user id) and team workspaces, members with owner/editor/viewer roles, email invites accepted on sign-in, claimLegacy for pre-auth anonymous workspaces. agentPrefs.ts: the workspace a user's agents and CLI act on. Called by the dashboard, the account menu and the MCP workspace tools."
+      src "apps/web/convex/workspaces.ts"
+      src "apps/web/convex/agentPrefs.ts"
+    }
+    component repo_sync "Repo Sync State" {
+      shape cylinder
+      icon git_branch
+      color amber
+      desc "repoSync.ts: create and link stored documents (server-only, after the server checked the user's GitHub access), unlink, applyImport (source + a git revision), setState (base, pr, incoming, problem), storedDocument, and documentsForPush, which finds documents by syncKey owner/name@branch and returns ids only."
+      src "apps/web/convex/repoSync.ts"
+    }
+    component drift "Drift" {
+      shape cylinder
+      icon warning
+      color amber
+      desc "drift.ts: the latest drift report per document (missing, changed, extra findings), written by report_drift (agents, archer check --code --report), replaced on every report, read by get_drift and drawn on the canvas, dismissed or cleared from the History panel."
+      src "apps/web/convex/drift.ts"
+    }
+    component library "Custom Types" {
+      shape cylinder
+      icon palette
+      color amber
+      desc "library.ts: the workspace's custom types (tag, name, color, glyph), shown in every member's palette, created and deleted from the app or with create_custom_type / delete_custom_type."
+      src "apps/web/convex/library.ts"
+    }
+    component onboarding "Onboarding" {
+      shape cylinder
+      icon flag
+      color amber
+      desc "onboarding.ts: where a user is in the first-run walkthrough (get, startEditor, end), read and moved on by the Tour."
+      src "apps/web/convex/onboarding.ts"
+    }
+    component usage "Usage & Feedback" {
+      shape cylinder
+      icon chart_line
+      color amber
+      desc "usage.ts (heartbeat → sessions, recordToolCall → toolCalls), feedback.ts (send) and adminDashboard.ts (overview, document, revision, userActivity, feedback), the queries only the admin dashboard can call. Written by UsageBeacon, FeedbackDialog, send_feedback and the /mcp route after each tool call."
+      src "apps/web/convex/usage.ts"
+      src "apps/web/convex/feedback.ts"
+      src "apps/web/convex/adminDashboard.ts"
+    }
+  }
+  component github "GitHub" @github {
+    shape cloud
+    desc "Sign-in (through Clerk) and the home of stored documents: a .arch file on a branch is the truth, and this file is one. Sends push and pull_request webhooks (or through the Archer GitHub App), takes publishes as branches, commits and pull requests, and shows Archer's walkthrough comment on pull requests."
+  }
+  component clerk "Clerk" @clerk {
+    shape cloud
+    desc "Auth: GitHub sign-in for the app, the JWTs Convex trusts, the OAuth authorization server agents and the CLI sign in with (dynamic client registration on), users' GitHub OAuth tokens for repo access, and the user list the admin dashboard reads."
+  }
 }
 
 agent -> github @writes : "edits the .arch file with the code"
-agent -> mcp @mcp : "MCP over HTTP, OAuth sign-in"
-cli -> mcp @mcp : "login, push, pull, stdio relay"
-dev -> agent : "pastes compiled specs / prompts"
-dev -> web @http : "designs on the canvas"
-mcp -> catalog @depends
-mcp -> convex @http : "queries + mutations"
-mcp -> lang @depends : "identical pipeline to the app"
-web -> catalog @depends
-web -> clerk @auth : "GitHub sign-in"
-web <-> convex @ws : "live queries + debounced autosave"
-web <-> github @http : "repo sync: import, publish, webhooks"
-web -> lang @depends : "parse, validate, format on every edit"
-web -> mcp : "serves it at /mcp, with the SVG renderer"
-web.admin -> clerk @http : "user list"
-web.admin -> convex @http : "usage, feedback, documents"
-web.dashboard -> web.editor : "opens a document"
-web.editor -> web.canvas : "renders the doc"
-web.editor -> web.code_view : "source + diagnostics"
-web.editor -> web.detail : "selection"
-web.palette -> web.canvas : "drag or click to place"
-web.site -> web.editor : "sandbox runs it in memory"
+agent -> web.mcp_route @mcp : "MCP over HTTP, OAuth sign-in"
+catalog.icons -> catalog.glyphs @depends : "glyph keys are icons"
+catalog.logos -> catalog.types @depends : "a logo per vendor type"
+catalog.types -> catalog.glyphs @depends : "each type's glyph"
+cli -> lang @depends : "parse, format, files"
+cli -> mcp @depends : "shared checks and contract"
+cli.commands -> cli.auth : "login, logout, signed-in commands"
+cli.commands -> cli.code_graph : "check --code"
+cli.commands -> cli.tools : "push, pull, list, workspace, --report"
+cli.commands -> lang.compare.drift @depends : "checkDrift"
+cli.commands -> mcp.analysis @depends : "analyzeFiles"
+cli.relay -> cli.auth : "the stored token"
+cli.relay -> web.mcp_route @mcp : "stdio ↔ Streamable HTTP"
+cli.tools -> web.mcp_route @mcp : "JSON-RPC tools/call"
+convex.documents <-> web.editor.core @ws : "live query + debounced autosave"
+convex.repo_sync -> convex.documents : "applyImport patches the source, adds a git revision"
+dev -> agent : "asks for changes, pastes compiled specs"
+dev -> web.editor.canvas @http : "designs on the canvas, publishes drafts"
+github -> web.repo_sync.routes @webhook : "push, pull_request, walkthrough images"
+lang.compare -> lang.formatter @depends
+lang.compare -> lang.layouter @depends
+lang.compare -> lang.validator @depends
+lang.compare -> lang.views @depends
+lang.compare.merge -> lang.compare.diff @depends : "diffDocs per side"
+lang.edits -> lang.formatter @depends
+lang.edits -> lang.parser @depends
+lang.edits -> lang.views @depends : "remapViewPaths, step addresses"
+lang.edits.parts -> lang.edits.transforms @depends : "writeComponentPart"
+lang.edits.transforms -> lang.layouter @depends : "places new components"
+lang.exporter -> lang.formatter @depends
+lang.exporter -> lang.layouter @depends : "a complete layout block"
+lang.files -> lang.formatter @depends
+lang.files -> lang.parser @depends
+lang.files -> lang.validator @depends : "checkFiles"
+lang.files -> lang.views @depends
+lang.layouter -> lang.validator @depends : "normalizeLayout"
+lang.layouter.layered -> lang.layouter.simplex @depends : "networkSimplex"
+lang.validator -> lang.files @depends : "use paths"
+lang.validator -> lang.views @depends : "W307 messageConnection"
+mcp -> catalog @depends : "known types and icons"
+mcp.analysis -> lang @depends : "the validation gate"
+mcp.backend -> convex @http : "workspaces, types, drift"
+mcp.backend -> convex.documents @http : "projects and revisions"
+mcp.backend -> mcp.analysis @depends : "prepareWrite → prepareSource"
+mcp.reference -> mcp.remote @depends
+mcp.reference -> mcp.server @depends : "describeServer()"
+mcp.remote -> mcp.server @depends : "registerArcherTools"
+mcp.server -> lang @depends : "parts, export, diff"
+mcp.server -> mcp.analysis @depends : "validate_source, hints"
+mcp.server -> mcp.backend @depends : "db.*, prepareWrite"
+mcp.server -> mcp.content @depends : "get_guide, get_example"
+web -> catalog @depends : "types, icons, logos"
+web <-> convex @ws : "live queries (Clerk JWT)"
+
+web -> lang @depends : "parse, validate, transform, format" {
+  calls table ```
+  | web part         | calls in @archer/lang                                                              |
+  | ---------------- | ---------------------------------------------------------------------------------- |
+  | editor.core      | parse, validate, autoLayout, format, ~40 transforms, compileForAgent, diffDocs, moveToFile, moveInline |
+  | editor.canvas    | layoutMap, planeTree, scopeAt, shapeOf, resolveColor                               |
+  | editor.inspector | renameComponent, setComponentMeta, setPayload, setConnectionMeta, checkPayload     |
+  | editor.code      | expandFiles, splitFiles, checkFiles, mountsOf, fileOf                              |
+  | editor.views     | allViews, sequenceMessages, insertStep, moveStep, wrapInFragment, placeViewNode, addState, setEntityFields |
+  | editor.history   | diffDocs, summarizeDiff                                                            |
+  | editor.trace     | findComponent, connectionKey                                                       |
+  | render           | autoLayout, layoutMap, planeTree, shapeOf, sequenceRows, viewPositions             |
+  | repo_sync        | mergeDocs, diffDocs, mergeForDiff, isEmptyDiff, splitFiles, mountsOf, format       |
+  | site             | parse, allViews, viewName, and the sandbox's transforms                            |
+  | dashboard, admin | parse, format, componentPaths                                                      |
+  ```
+}
+
+web -> mcp @depends : "examples, tool docs, write gate"
+web.admin -> web.render.svg : "DocPreview"
+web.admin -> web.repo_sync.ui : "RepoLink"
+web.admin -> web.site.share : "read-only canvases at any revision"
+web.dashboard -> web.render.svg : "DocPreview thumbnails"
+web.dashboard -> web.repo_sync.ui : "From GitHub"
+web.dashboard -> web.shell : "account menu, feedback, tour"
+web.dashboard -> web.site : "SiteFrame header and footer"
+web.editor.canvas -> web.render.geometry : "shape outlines, edge routes"
+web.editor.code -> web.repo_sync.client : "githubTreeUrl, GitHubSource"
+web.editor.code -> web.repo_sync.routes @http : "GET /api/github/source"
+web.editor.code -> web.repo_sync.ui : "RepoLink"
+web.editor.core -> lang @depends : "every edit"
+web.editor.core <-> web.editor.canvas : "toFlow(doc) down, gestures up"
+web.editor.core -> web.editor.code : "source + diagnostics"
+web.editor.core -> web.editor.history : "History, drift"
+web.editor.core -> web.editor.inspector : "selection"
+web.editor.core -> web.editor.palette : "edit mode"
+web.editor.core -> web.editor.trace : "trace + deep link"
+web.editor.core -> web.editor.views.graphs : "flows, states, models"
+web.editor.core -> web.editor.views.playback : "plays on the canvas"
+web.editor.core -> web.editor.views.sequences : "sequences"
+web.editor.core -> web.editor.views.switcher : "the header's view switcher"
+web.editor.core -> web.render.view_svg : "Export → Download SVG"
+web.editor.core -> web.repo_sync.ui : "storage button, Move to GitHub"
+web.editor.core -> web.shell : "account menu, feedback, tour"
+web.editor.core -> web.site.share : "viewers get the read-only viewer"
+web.editor.history -> web.repo_sync.ui : "commit timeline"
+web.editor.inspector -> web.editor.canvas : "Glyph"
+web.editor.inspector -> web.editor.code : "CodeMirror, View code"
+web.editor.inspector -> web.editor.trace : "Trace section"
+web.editor.inspector -> web.editor.views.switcher : "In sequences / In views"
+web.editor.inspector -> web.render.geometry : "shape previews in ShapePicker"
+web.editor.inspector -> web.repo_sync.client : "githubTreeUrl for src links"
+web.editor.inspector -> web.repo_sync.ui : "RepoLink"
+web.editor.palette -> web.editor.canvas : "GlyphSwatch"
+web.editor.palette -> web.editor.inspector : "ShapePicker"
+web.editor.views.graphs -> web.editor.canvas : "Glyph"
+web.editor.views.graphs -> web.editor.inspector : "CommitInput"
+web.editor.views.graphs -> web.editor.views.playback : "FlowPlaybackBar, StateSimulatorBar"
+web.editor.views.graphs -> web.render.view_layout : "layoutFlow, layoutMachine, layoutModel"
+web.editor.views.playback -> web.editor.canvas : "CanvasPlayback: lights the step"
+web.editor.views.playback -> web.editor.trace : "reach() for the spotlight"
+web.editor.views.playback -> web.editor.views.sequences : "the step being played"
+web.editor.views.sequences -> web.editor.canvas : "Glyph"
+web.editor.views.sequences -> web.editor.inspector : "CommitInput, connectionKey"
+web.editor.views.sequences -> web.render.view_layout : "layoutSequence"
+web.editor.views.switcher -> web.editor.views.graphs : "ComponentPicker for New view…"
+web.mcp_route -> clerk @auth : "verifies OAuth tokens"
+web.mcp_route -> mcp.remote @depends : "handleRemoteRequest"
+web.mcp_route -> web.render.svg : "renderSvg for render_project"
+web.mcp_route -> web.render.view_svg : "render_project with view"
+web.render.svg -> web.render.geometry : "the canvas's shapes and routes"
+web.render.view_svg -> web.render.svg : "PALETTES, componentIconSvg"
+web.render.view_svg -> web.render.view_layout : "the editor's view geometry"
+web.repo_sync.client -> github @http : "REST as the user or the GitHub App"
+web.repo_sync.engine -> convex.repo_sync @http : "sync state (service credential)"
+web.repo_sync.engine -> web.render.svg : "renderArchSvg(…, { diff })"
+web.repo_sync.engine -> web.repo_sync.client : "files, branches, commits, PRs, comments"
+web.repo_sync.engine -> web.repo_sync.rules : "planSync, walkthroughComment"
+web.repo_sync.routes -> web.render.svg : "walkthrough diagram"
+web.repo_sync.routes -> web.repo_sync.client : "verifyWebhookSignature, tokens"
+web.repo_sync.routes -> web.repo_sync.engine : "sync, publish, link, webhook, walkthrough"
+web.repo_sync.rules -> web.editor.trace : "componentLink()"
+web.repo_sync.rules -> web.render.svg : "DiffMarks for the walkthrough"
+web.repo_sync.ui -> web.repo_sync.client : "githubTreeUrl"
+web.repo_sync.ui -> web.repo_sync.routes @http : "fetch /api/github/*"
+web.repo_sync.ui -> web.repo_sync.rules : "syncStatus, describeChanges"
+web.shell -> clerk @auth : "GitHub sign-in, Clerk JWT"
+web.shell -> web.site.discovery : "skill install command"
+web.site -> web.editor : "the sandbox and viewer are the real editor"
+web.site -> web.render.svg : "share, examples and OG images"
+web.site -> web.render.view_svg : "per-view images"
+web.site -> web.repo_sync.ui : "RepoLink"
+web.site.branding -> web.site.docs : "highlightArch for code samples"
+web.site.branding -> web.site.landing : "the landing sample"
+web.site.landing -> web.render.geometry : "OG image shapes"
+
+sequence canvas_edit "Nest a component on the canvas" {
+  dev -> web.editor.canvas : "drops Billing onto Orders"
+  web.editor.canvas -> web.editor.core : "onDrop"
+  web.editor.core -> web.editor.core : "resolveDropTarget → nest"
+  web.editor.core -> lang : "autoLayout(parse(source))"
+  lang --> web.editor.core : "laid-out ArchDoc"
+  web.editor.core -> lang : "nestInComponent(doc, from, into)"
+  lang --> web.editor.core : "new ArchDoc, view paths remapped"
+  web.editor.core -> lang : "format(doc)"
+  lang --> web.editor.core : "canonical .arch"
+  note over web.editor.core "useArchDoc pushes the text as one undo step"
+  web.editor.core -> lang : "deriveDoc: parse() + validate(doc, options)"
+  lang --> web.editor.core : "doc, laid-out doc, diagnostics"
+  par {
+    web.editor.core -> web.editor.canvas : "toFlow(laidOut)"
+  } else {
+    web.editor.core -> web.editor.code : "source + diagnostics"
+  }
+  web.editor.core ~> convex.documents @ws : "updateSource (debounced)"
+  note over convex.documents "requireWorkspace(editor)"
+  convex.documents ~> web.editor.core @ws : "live query reaches every open tab"
+}
+
+sequence agent_update "An agent updates a project over MCP" {
+  agent -> web.mcp_route @mcp : "tools/call update_project"
+  web.mcp_route -> clerk @auth : "verifyClerkToken + audience"
+  clerk --> web.mcp_route : "user id, OAuth client"
+  web.mcp_route -> mcp.remote : "handleRemoteRequest(req, auth, { renderSvg })"
+  mcp.remote -> mcp.server : "registerArcherTools on a fresh McpServer"
+  mcp.server -> mcp.backend : "db.getProject"
+  mcp.backend -> convex.documents @http : "documents.get (svc_ credential)"
+  convex.documents --> mcp.backend : "current source"
+  mcp.server -> mcp.backend : "prepareWrite(source, ws, previous)"
+  mcp.backend -> mcp.analysis : "prepareSource()"
+  mcp.analysis -> lang : "parse + validate with the workspace's types"
+  alt "errors" {
+    mcp.analysis --> mcp.backend : "rejected: errors and warnings"
+  } else "valid" {
+    mcp.analysis -> lang : "mergeLayout keeps positions, then format()"
+    mcp.analysis --> mcp.backend : "canonical text + hints"
+    mcp.server -> mcp.backend : "db.updateProject(summary)"
+    mcp.backend -> convex.documents @http : "updateSource (author: agent)"
+    convex.documents ~> web.editor.core @ws : "the open canvas updates live"
+  }
+  mcp.server --> mcp.remote : "result"
+  mcp.remote --> web.mcp_route : "JSON response"
+  note over web.mcp_route "after(): recordToolCall for the admin dashboard"
+  web.mcp_route --> agent : "result, diagnostics, hints"
+}
+
+sequence repo_push "A push reaches the canvas" {
+  agent -> github @writes : "pushes a commit that edits archer.arch"
+  github -> web.repo_sync.routes @webhook : "POST /api/github/webhook (push)"
+  web.repo_sync.routes -> web.repo_sync.client : "verifyWebhookSignature"
+  web.repo_sync.routes -> web.repo_sync.engine : "handleWebhook(event, payload)"
+  web.repo_sync.engine -> convex.repo_sync @http : "documentsForPush(owner, name, branch)"
+  convex.repo_sync --> web.repo_sync.engine : "document ids + linkedBy"
+  loop "each document stored on the branch" {
+    web.repo_sync.engine -> web.repo_sync.client : "readDocFiles at head"
+    web.repo_sync.client -> github @http : "contents, as the App or the linking user"
+    github --> web.repo_sync.client : "the file and every file it uses"
+    web.repo_sync.engine -> web.repo_sync.engine : "prepareSource(): the gate MCP writes pass"
+    web.repo_sync.engine -> web.repo_sync.rules : "planSync({ base, draft, head })"
+    note over web.repo_sync.rules "mergeDocs when both changed"
+    alt "adopt, fast-forward or merge" {
+      web.repo_sync.engine -> convex.repo_sync @http : "applyImport (author: git, commit link)"
+      convex.repo_sync -> convex.documents : "source + revision"
+      convex.documents ~> web.editor.core @ws : "the canvas follows the branch"
+    } else "conflict" {
+      web.repo_sync.engine -> convex.repo_sync @http : "setState(incoming, conflicts)"
+    } else "head doesn't validate" {
+      web.repo_sync.engine -> convex.repo_sync @http : "setState(problem)"
+    }
+  }
+}
+
+sequence pr_walkthrough "A pull request gets its walkthrough" {
+  agent -> github @writes : "opens a pull request that changes archer.arch"
+  github -> web.repo_sync.routes @webhook : "pull_request: opened"
+  web.repo_sync.routes -> web.repo_sync.engine : "handleWebhook → walkthroughPullRequest"
+  web.repo_sync.engine -> web.repo_sync.client : "getPullRequest, getMergeBase"
+  web.repo_sync.client -> github @http : "REST"
+  web.repo_sync.engine -> web.repo_sync.client : "readDocFiles at merge base and head"
+  web.repo_sync.engine -> web.repo_sync.rules : "fileDiff → walkthroughComment()"
+  web.repo_sync.rules -> web.editor.trace : "componentLink() per component"
+  web.repo_sync.engine -> web.repo_sync.client : "find the marker; create or update the comment"
+  web.repo_sync.client -> github @http : "issue comment as archer[bot] or the linking user"
+  note over github "a reviewer opens the pull request"
+  github -> web.repo_sync.routes @webhook : "GET /api/github/walkthrough?…&sig="
+  web.repo_sync.routes -> web.repo_sync.engine : "verifyWalkthroughImage → walkthroughDiagram"
+  web.repo_sync.engine -> web.repo_sync.client : "re-read both commits"
+  web.repo_sync.engine -> web.repo_sync.rules : "changeDiagram(base, head)"
+  web.repo_sync.engine -> web.render.svg : "renderArchSvg(…, { diff, theme })"
+  web.repo_sync.engine --> web.repo_sync.routes : "SVG, cached for good"
+}
+
+sequence publish "Publish a draft as a pull request" {
+  note over web.repo_sync.ui "the developer clicks Publish (3 changes)"
+  web.repo_sync.ui -> web.repo_sync.routes @http : "POST /api/github/publish (publishToGitHub)"
+  web.repo_sync.routes -> web.repo_sync.engine : "publishDocument(actor, id, { mode: pr })"
+  web.repo_sync.engine -> convex.repo_sync @http : "storedDocument"
+  convex.repo_sync --> web.repo_sync.engine : "draft, base, pr"
+  web.repo_sync.engine -> web.repo_sync.rules : "publishTitle, publishBody"
+  web.repo_sync.engine -> web.repo_sync.engine : "splitFiles(draft): a file per use"
+  opt "a pull request is already open" {
+    note over web.repo_sync.engine "add a commit to its branch"
+  }
+  web.repo_sync.engine -> web.repo_sync.client : "createBranch, commitFiles, createPullRequest"
+  web.repo_sync.client -> github @http : "one commit, one pull request"
+  web.repo_sync.engine -> convex.repo_sync @http : "setState(base, pr)"
+  web.repo_sync.routes --> web.repo_sync.ui : "pull request URL"
+  note over github "when it merges, the next sync adopts the draft"
+}
+
+sequence code_check "archer check --code --report" {
+  note over cli.commands "an agent, a developer or CI runs it"
+  cli.commands -> mcp.analysis : "analyzeFiles(): every .arch file"
+  cli.commands -> cli.code_graph : "codeGraph(root)"
+  cli.code_graph --> cli.commands : "CodeGraph { files, imports }"
+  cli.commands -> lang.compare.drift : "checkDrift(doc, graph)"
+  lang.compare.drift --> cli.commands : "W309, W310 and unbacked connections"
+  opt "--report" {
+    cli.commands -> cli.tools : "callTool(report_drift)"
+    cli.tools -> web.mcp_route @mcp : "JSON-RPC with the stored token"
+    web.mcp_route -> mcp.remote : "report_drift"
+    mcp.remote -> mcp.server : "W309 → missing, W310 → changed"
+    mcp.server -> mcp.backend : "db.reportDrift"
+    mcp.backend -> convex @http : "drift.report replaces the last one"
+    note over convex "History and the canvas show the findings live"
+  }
+}
+
+flow sync_plan "Plan a sync" {
+  start begin in web.repo_sync.engine
+  step read "Read head + its files" in web.repo_sync.client
+  decision valid "Valid?" in mcp.analysis
+  step problem "Record a sync problem" in convex.repo_sync
+  decision same "Nothing new?" in web.repo_sync.rules
+  step adopt "Move base to head" in convex.repo_sync
+  decision drafted "Any draft?" in web.repo_sync.rules
+  step forward "Fast-forward to head" in convex.repo_sync
+  step merge "mergeDocs(base, draft, head)" in lang.compare.merge
+  decision conflicts "Conflicts?" in web.repo_sync.rules
+  step incoming "Wait: mine or theirs" in convex.repo_sync
+  step import "applyImport(merged)" in convex.repo_sync
+  end done
+  begin -> read
+  read -> valid
+  valid -> problem : "no"
+  valid -> same : "yes"
+  same -> adopt : "yes"
+  same -> drafted : "no"
+  drafted -> forward : "no"
+  drafted -> merge : "yes"
+  merge -> conflicts
+  conflicts -> incoming : "yes"
+  conflicts -> import : "no"
+  problem -> done
+  adopt -> done
+  forward -> done
+  incoming -> done
+  import -> done
+}
+
+flow write_gate "Every write passes one gate" {
+  start begin in mcp.analysis
+  step parse "parse + validate" in lang.validator
+  decision errors "Errors?" in mcp.analysis
+  step reject "Reject with diagnostics" in mcp.analysis
+  decision previous "Saved before?" in mcp.analysis
+  step keep "mergeLayout: keep positions" in lang.layouter
+  step place "autoLayout" in lang.layouter
+  step canonical "format()" in lang.formatter
+  step save "Save a revision" in convex.documents
+  end done
+  begin -> parse
+  parse -> errors
+  errors -> reject : "yes"
+  errors -> previous : "no"
+  previous -> keep : "yes"
+  previous -> place : "no"
+  keep -> canonical
+  place -> canonical
+  canonical -> save
+  reject -> done
+  save -> done
+}
+
+states stored_file "A document stored in a repository" of convex.repo_sync {
+  state archer "Stored in Archer" initial
+  state linked "Linked, no file yet"
+  state synced "Synced"
+  state draft "Unpublished draft"
+  state pr_open "Pull request open"
+  state conflict "Conflict"
+  state problem "Sync problem"
+  archer -> linked : "Move to GitHub"
+  archer -> synced : "From GitHub"
+  linked -> pr_open : "Create file"
+  synced -> draft : "edit in Archer or over MCP"
+  synced -> synced : "push merged in"
+  synced -> problem : "head fails validation or the file is deleted"
+  draft -> synced : "Publish as a commit, or edits undone"
+  draft -> pr_open : "Publish as a pull request"
+  draft -> conflict : "a push changes the same thing"
+  pr_open -> synced : "pull request merged; the next sync adopts it"
+  pr_open -> draft : "pull request closed"
+  conflict -> draft : "Keep mine"
+  conflict -> synced : "Keep theirs"
+  problem -> synced : "fixed on the branch"
+  synced -> archer : "Stop syncing"
+}
+
+states editor_mode "Editor modes" of web.editor.core {
+  state view "View" initial
+  state edit "Edit"
+  state playing "Playing a view"
+  state tracing "Tracing"
+  view -> edit : "Edit or E"
+  edit -> view : "Done"
+  view -> playing : "play a sequence or flow"
+  playing -> view : "stop or Esc"
+  view -> tracing : "Trace up, down or both"
+  tracing -> view : "selection moves or Esc"
+  tracing -> playing : "playback starts"
+}
+
+states tour "First-run walkthrough" of convex.onboarding {
+  state fresh "No row, no documents" initial
+  state editor "Continues in the editor"
+  state done "Done" final
+  state skipped "Skipped" final
+  fresh -> editor : "New document on the last dashboard step"
+  editor -> done : "opened the code"
+  fresh -> skipped : "Skip"
+  editor -> skipped : "Skip"
+}
+
+entities schema "Convex data model" on convex {
+  entity documents "documents" {
+    id "Id<documents>" pk
+    workspace_id string
+    title string
+    source "string (.arch)"
+    updated_at number
+    seen_revision_at number optional
+    public_slug string unique optional
+    repo repo_link optional -> repo_link
+    sync_key "owner/name@branch" optional
+  }
+  entity repo_link "repo (embedded)" {
+    owner string
+    name string
+    branch string
+    path string optional
+    linked_at number
+    linked_by string optional
+    base "{ commit, blob, source, at }" optional
+    pr "{ number, url, branch, openedAt }" optional
+    incoming "{ commit, conflicts[] }" optional
+    problem "{ message, commit, at }" optional
+    checked_at number optional
+  }
+  entity revisions "revisions" {
+    id "Id<revisions>" pk
+    workspace_id string
+    document_id "Id<documents>" -> documents.id
+    source string
+    title string
+    created_at number
+    author "user | agent | git"
+    summary string optional
+    commit "{ sha, url }" optional
+  }
+  entity drift "drift" {
+    id "Id<drift>" pk
+    workspace_id string
+    document_id "Id<documents>" unique -> documents.id
+    reported_at number
+    author "user | agent | git"
+    findings "{ status, path, name, src, note }[]"
+  }
+  entity workspaces "workspaces" {
+    id "Id<workspaces>" pk
+    name string
+    owner_id string
+    created_at number
+  }
+  entity members "members" {
+    id "Id<members>" pk
+    workspace_id string -> workspaces.id
+    user_id string optional
+    email string
+    role "owner | editor | viewer"
+    invited_by string
+    created_at number
+  }
+  entity agent_prefs "agentPrefs" {
+    id "Id<agentPrefs>" pk
+    user_id string unique
+    workspace_id string
+  }
+  entity library_types "libraryTypes" {
+    id "Id<libraryTypes>" pk
+    workspace_id string
+    tag string
+    name string
+    color string
+    glyph string
+  }
+  entity onboarding "onboarding" {
+    id "Id<onboarding>" pk
+    user_id string unique
+    status "editor | done | skipped"
+    document_id "Id<documents>" optional -> documents.id
+    updated_at number
+  }
+  entity sessions "sessions" {
+    id "Id<sessions>" pk
+    user_id string
+    key string unique
+    started_at number
+    last_seen_at number
+    active_ms number
+    pageviews number
+    paths "string[]"
+    device string optional
+  }
+  entity tool_calls "toolCalls" {
+    id "Id<toolCalls>" pk
+    user_id string
+    tool string
+    agent string
+    ok boolean
+    ms number
+    at number
+  }
+  entity feedback "feedback" {
+    id "Id<feedback>" pk
+    user_id string
+    message string
+    path string
+    device string optional
+  }
+}
