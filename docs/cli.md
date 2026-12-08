@@ -246,13 +246,13 @@ as markdown. Hand it to an agent that has a shell but no MCP client:
 ### `archer login`
 
 ```
-archer login [--no-browser]
+archer login [code] [--no-browser]
 ```
 
 Signs you in with GitHub, in the browser. This is the standard MCP sign-in,
 the same one an agent goes through when it connects to the server: the CLI
 registers itself as "Archer CLI", opens the consent page, and receives the
-result on a `localhost` address it listens on for the next five minutes.
+result.
 
 ```console
 $ archer login
@@ -262,8 +262,15 @@ Signed in to tryarcher.dev — workspace Personal (owner)
 ```
 
 The sign-in page opens in your default browser, and its address is printed
-too in case it doesn't. `--no-browser` only prints it. The browser has to be
-able to reach `localhost` on the machine running `archer`: see
+too in case it doesn't. On your own computer that is all: the browser hands
+the result to the CLI, which waits five minutes for it.
+
+When the browser is on another machine (you're connected over SSH, or
+`archer` runs in a container or a cloud shell), it can't hand anything to
+the CLI. `login` notices, and the sign-in ends on a page of the app that
+shows a code to paste back. `--no-browser` asks for this second way
+anywhere. Where there is no terminal to ask in, `login` prints the address
+and stops, and `archer login <code>` finishes the sign-in. See
 [Signing in on a remote machine](#signing-in-on-a-remote-machine).
 
 The session is saved in `~/.archer/auth.json` and renewed automatically. A
@@ -467,6 +474,8 @@ Your sign-in, one entry per server: the CLI's client registration, the
 tokens, and the server's sign-in settings. Only you can read it (mode `0600`,
 in a `0700` directory). It is only ever sent to the server it came from.
 `logout` deletes the tokens and keeps the registration for the next `login`.
+Between a `login` that printed an address and the `archer login <code>` that
+finishes it, the file also holds that sign-in's one-time secret.
 
 ## Output formats
 
@@ -529,7 +538,9 @@ or `team` and `role` is `owner`, `editor` or `viewer`.
 | --- | --- |
 | `ARCHER_APP_URL` | The Archer app to use. Defaults to `https://tryarcher.dev`. The MCP server is `$ARCHER_APP_URL/mcp`, and sign-ins are kept per server, so a different app needs its own `archer login`. `archer --help` shows the current value. |
 
-Point it at another deployment, or at a local development server:
+| `BROWSER` | The command `login` opens the sign-in page with, given the address as its one argument. Without it, `login` uses the desktop's own opener, and opens nothing where there is no desktop. |
+
+Point `ARCHER_APP_URL` at another deployment, or at a local development server:
 
 ```sh
 ARCHER_APP_URL=http://localhost:3000 archer login
@@ -670,18 +681,42 @@ for your custom types, and waits up to 30 seconds before giving up. Pass
 
 ### Signing in on a remote machine
 
-`archer login` listens for the browser on `localhost`, on the machine where
-it runs. Over SSH or in a container, your browser can't reach that address:
-after you approve, it shows a connection error. Copy the address from the
-browser's address bar (it starts with `http://localhost:`), and while `login`
-is still waiting, open it on the machine running `archer`:
+Over SSH, in a container or in a cloud shell, the browser you sign in with
+runs on a different machine from `archer`. `login` takes that from the
+environment (an SSH session, or Linux with no display), and `--no-browser`
+says so yourself. Open the printed address in any browser, on any device.
+When you've signed in, the page shows a code and a button that copies it.
+Paste it at the prompt:
 
-```sh
-curl 'http://localhost:43411/callback?code=…&state=…'
+```console
+$ archer login
+Sign in to https://tryarcher.dev in your browser:
+  https://…/oauth/authorize?response_type=code&client_id=…
+Paste the code the page gives you: MME0NJU4YTQ….wer1cGO2AaYw
+Signed in to tryarcher.dev — workspace Personal (owner)
 ```
 
-`login` then finishes as usual. Alternatively, forward the port before
-approving: its number is in the printed address's `redirect_uri`.
+**With no terminal to type in.** An agent, a script or a CI job can't answer
+a prompt, so there `login` prints the address and exits. Run it again with
+the code to finish:
+
+```console
+$ archer login --no-browser
+Sign in to https://tryarcher.dev in your browser:
+  https://…/oauth/authorize?response_type=code&client_id=…
+The page gives you a code. Finish with: archer login <code>
+$ archer login MME0NJU4YTQ….wer1cGO2AaYw
+Signed in to tryarcher.dev — workspace Personal (owner)
+```
+
+This is how to sign in an agent that works on another machine: it runs the
+first command and gives you the address, you give it the code, and it runs
+the second. Pressing Enter at the prompt leaves the sign-in open the same
+way.
+
+A code works once, and only for the latest `login` on that machine: it is no
+use to anyone without what that `login` saved in `~/.archer/auth.json`. If
+the page didn't load, its address works in place of the code.
 
 <!-- site:end — the docs site (/docs/cli) renders this file up to here. -->
 
@@ -694,7 +729,7 @@ The CLI is `packages/cli`, written in TypeScript and bundled with tsup.
 | `src/cli.ts` | Argument parsing, help, dispatch, exit codes. |
 | `src/commands.ts` | The commands. |
 | `src/codeGraph.ts` | `check --code`: the files under the repository root and the JS/TS imports between them, for `checkDrift` in `@archer/lang`. |
-| `src/auth.ts` | Sign-in: an MCP SDK `OAuthClientProvider` backed by `~/.archer/auth.json`, the loopback listener for `login`, `logout`, and `connect()`, which gives the commands a signed-in MCP client. |
+| `src/auth.ts` | Sign-in: an MCP SDK `OAuthClientProvider` backed by `~/.archer/auth.json`; the two ways `login` gets its code (a loopback listener, or a paste from the app's `/cli/callback` page, format in `@archer/mcp/cliLogin`); `logout`; and `connect()`, which gives the commands a signed-in MCP client. |
 | `src/tools.ts` | `callTool`: calls a hosted tool and parses its JSON result, throwing `ToolError` on error results. |
 | `src/relay.ts` | `archer mcp`: stdio on one side, the hosted server on the other. |
 | `src/config.ts` | The app and MCP URLs, the version, `~/.archer`. |

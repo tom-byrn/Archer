@@ -7,6 +7,7 @@
     "./server": "./src/server.ts",
     "./backend": "./src/backend.ts",
     "./analysis": "./src/analysis.ts",
+    "./cliLogin": "./src/cliLogin.ts",
     "./contract": "./src/contract.ts",
     "./examples": "./src/examples.ts",
     "./languageSpec": "./src/languageSpec.ts",

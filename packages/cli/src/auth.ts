@@ -12,13 +12,16 @@ import type {
   OAuthClientMetadata,
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
+import { CLI_CALLBACK_PATH, parseLoginCode } from "@archer/mcp/cliLogin";
 import { APP_URL, MCP_URL, VERSION, archerDir } from "./config";
 
 // Sign-in is the MCP OAuth flow any agent runs against the hosted server:
 // discovery, dynamic client registration, authorization code + PKCE in the
-// browser with a loopback redirect, then refresh tokens. The result lives in
-// ~/.archer/auth.json (0600), per server URL, and is only ever sent to that
-// server's authorization server and to /mcp.
+// browser, then refresh tokens. The code comes back one of two ways: to a
+// loopback listener, when the browser is on this machine, or to a page of the
+// app that shows it for the user to paste, when it isn't (SSH, a container).
+// The result lives in ~/.archer/auth.json (0600), per server URL, and is only
+// ever sent to that server's authorization server and to /mcp.
 
 /** How the CLI appears on the consent screen and in project history. */
 const CLIENT_NAME = "Archer CLI";
@@ -37,6 +40,8 @@ interface Session {
   client?: OAuthClientInformationMixed;
   tokens?: OAuthTokens;
   discovery?: OAuthDiscoveryState;
+  /** A sign-in whose code the user has yet to paste; a later `archer login <code>` finishes it. */
+  pending?: { state: string; verifier: string; redirectUrl: string };
 }
 interface Store {
   servers: Record<string, Session>;
@@ -99,10 +104,12 @@ interface BrowserFlow {
  * user to the browser throws LoginRequired instead.
  */
 class StoredAuth implements OAuthClientProvider {
-  private verifier: string | undefined;
   private handedOut: OAuthTokens | undefined;
 
-  constructor(private readonly flow?: BrowserFlow) {}
+  constructor(
+    private readonly flow?: BrowserFlow,
+    private verifier?: string,
+  ) {}
 
   get redirectUrl(): string {
     // Must be set even when unused: without one the SDK picks a machine grant.
@@ -227,9 +234,24 @@ async function listenLoopback(
   };
 }
 
-function openBrowser(url: string): void {
-  const [command, args] =
-    process.platform === "darwin"
+/**
+ * Whether a browser the user can see runs on this machine, so that it can
+ * reach a listener here: not over SSH, and not on Linux without a display (a
+ * container, a cloud shell).
+ */
+export function browserIsLocal(env: NodeJS.ProcessEnv = process.env, platform: string = process.platform): boolean {
+  if (env.SSH_CONNECTION || env.SSH_CLIENT || env.SSH_TTY) return false;
+  return platform !== "linux" || !!(env.DISPLAY || env.WAYLAND_DISPLAY);
+}
+
+/** Open the sign-in page with $BROWSER when it is set, else with the desktop's own opener. */
+function openBrowser(url: string, desktop: boolean): void {
+  const custom = process.env.BROWSER;
+  // With no desktop, xdg-open would start a terminal browser nobody sees.
+  if (!custom && !desktop) return;
+  const [command, args] = custom
+    ? [custom, [url]]
+    : process.platform === "darwin"
       ? ["open", [url]]
       : process.platform === "win32"
         ? ["rundll32", ["url.dll,FileProtocolHandler", url]]
@@ -258,12 +280,21 @@ export interface LoginOptions {
   timeoutMs?: number;
 }
 
-/** Sign in through the browser and store the tokens. */
-export async function login(opts: LoginOptions): Promise<void> {
-  // A new sign-in replaces the old one; the client registration is reused.
+/**
+ * A new sign-in replaces the old one. The client registration is reused when
+ * it has this redirect address: they are registered exactly, port included.
+ */
+function resetFor(redirectUrl: string): void {
   updateSession((s) => {
     delete s.tokens;
+    delete s.pending;
+    if (registeredRedirect(s.client) !== redirectUrl) delete s.client;
   });
+}
+
+/** Sign in through a browser on this machine, which hands the code to a loopback listener. */
+export async function login(opts: LoginOptions): Promise<void> {
+  // Ask for the port of the last sign-in here, so its registration can be reused.
   const registered = registeredRedirect(session().client);
   const state = randomBytes(16).toString("base64url");
 
@@ -271,7 +302,7 @@ export async function login(opts: LoginOptions): Promise<void> {
   const code = new Promise<string>((resolve, reject) => {
     settle = { resolve, reject };
   });
-  const loopback = await listenLoopback(registered ? Number(new URL(registered).port) : 0, (req, res) => {
+  const loopback = await listenLoopback(registered?.startsWith("http://localhost:") ? Number(new URL(registered).port) : 0, (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     if (url.pathname !== CALLBACK_PATH || url.searchParams.get("state") !== state) {
       res.writeHead(404, { "content-type": "text/plain" }).end("Not found");
@@ -293,17 +324,13 @@ export async function login(opts: LoginOptions): Promise<void> {
 
   try {
     const redirectUrl = `http://localhost:${loopback.port}${CALLBACK_PATH}`;
-    // Redirect URIs are registered exactly, port included.
-    if (registered && registered !== redirectUrl)
-      updateSession((s) => {
-        delete s.client;
-      });
+    resetFor(redirectUrl);
     const provider = new StoredAuth({
       redirectUrl,
       state,
       open: (url) => {
         opts.log(`Sign in to ${APP_URL} in your browser:\n  ${url.href}`);
-        if (opts.browser) openBrowser(url.href);
+        if (opts.browser) openBrowser(url.href, true);
       },
     });
     if ((await auth(provider, { serverUrl: MCP_URL })) === "REDIRECT") {
@@ -320,6 +347,53 @@ export async function login(opts: LoginOptions): Promise<void> {
   } finally {
     loopback.close();
   }
+}
+
+/**
+ * Start a sign-in for a browser that can't reach this machine: the app's
+ * callback page shows the code, and `finishLogin` takes it, in this process or
+ * a later one.
+ */
+export async function startLogin(opts: Pick<LoginOptions, "browser" | "log">): Promise<void> {
+  const redirectUrl = `${APP_URL}${CLI_CALLBACK_PATH}`;
+  resetFor(redirectUrl);
+  const state = randomBytes(16).toString("base64url");
+  const provider = new StoredAuth({
+    redirectUrl,
+    state,
+    open: (url) => {
+      opts.log(`Sign in to ${APP_URL} in your browser:\n  ${url.href}`);
+      if (opts.browser) openBrowser(url.href, false);
+    },
+  });
+  if ((await auth(provider, { serverUrl: MCP_URL })) === "REDIRECT")
+    updateSession((s) => {
+      s.pending = { state, verifier: provider.codeVerifier(), redirectUrl };
+    });
+}
+
+/** Finish the sign-in `startLogin` began, with what the user pasted from the callback page. */
+export async function finishLogin(pasted: string): Promise<void> {
+  const pending = session().pending;
+  if (!pending) throw new Error("No sign-in is waiting for a code. Run: archer login");
+  const got = parseLoginCode(pasted);
+  if (!got) throw new Error("That is not a sign-in code. Copy the whole code from the page the sign-in ended on.");
+  if (got.state !== pending.state)
+    throw new Error("That code is from another sign-in. Use the link from your latest archer login.");
+  const provider = new StoredAuth({ redirectUrl: pending.redirectUrl, state: pending.state, open: () => {} }, pending.verifier);
+  try {
+    await auth(provider, { serverUrl: MCP_URL, authorizationCode: got.code });
+  } catch (e) {
+    // A code works once, so this sign-in is over either way.
+    updateSession((s) => {
+      delete s.pending;
+    });
+    const why = e instanceof Error ? e.message : String(e);
+    throw new Error(`Sign-in was not completed: ${why}. Run archer login to start again.`);
+  }
+  updateSession((s) => {
+    delete s.pending;
+  });
 }
 
 /**

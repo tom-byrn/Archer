@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import {
   autoLayout,
@@ -344,8 +345,39 @@ async function customTypes(): Promise<string[]> {
   return list.custom_types.map((t) => t.tag);
 }
 
-export async function login(opts: { browser: boolean }): Promise<number> {
-  await account.login({ browser: opts.browser, log: (line) => console.error(line) });
+/** One line from the terminal; empty when the user gives none (Enter, Ctrl-C, Ctrl-D). */
+function ask(question: string): Promise<string> {
+  const rl = createInterface({ input: process.stdin, output: process.stderr });
+  return new Promise((resolve) => {
+    rl.once("SIGINT", () => rl.close());
+    rl.once("close", () => resolve(""));
+    rl.question(question, (answer) => {
+      resolve(answer.trim());
+      rl.close();
+    });
+  });
+}
+
+/**
+ * Sign in. With a browser on this machine it hands the result straight back;
+ * otherwise (SSH, a container, --no-browser) the sign-in ends on a page that
+ * shows a code, taken here at the prompt or by a later `archer login <code>`,
+ * which is how an agent with no terminal finishes it.
+ */
+export async function login(code: string | undefined, opts: { browser: boolean }): Promise<number> {
+  const log = (line: string) => console.error(line);
+  if (code !== undefined) await account.finishLogin(code);
+  else if (opts.browser && account.browserIsLocal()) await account.login({ browser: true, log });
+  else {
+    await account.startLogin({ browser: opts.browser, log });
+    const terminal = process.stdin.isTTY;
+    const pasted = terminal ? await ask("Paste the code the page gives you: ") : "";
+    if (!pasted) {
+      log(`${terminal ? "No code entered" : "The page gives you a code"}. Finish with: archer login <code>`);
+      return EXIT.ok;
+    }
+    await account.finishLogin(pasted);
+  }
   const info = await withServer((client) => callTool<WorkspaceInfo>(client, "get_workspace_info"));
   const where = info.workspace_name ?? info.workspace_id;
   console.log(

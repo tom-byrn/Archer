@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { formatLoginCode } from "@archer/mcp/cliLogin";
+import { browserIsLocal } from "../src/auth";
 import { TEAM, USER, startHost, type Host } from "./host";
 
 // End to end: the real CLI (spawned) signs in to a stand-in app (./host.ts)
@@ -32,16 +34,19 @@ beforeEach(() => {
   host.convex.prefs.clear();
 });
 
-const env = () => ({ ...process.env, HOME: home, USERPROFILE: home, ARCHER_APP_URL: host.appUrl });
+// A desktop as far as `archer login` can tell, whatever runs the tests (CI has
+// no display), with a browser command that doesn't exist, so nothing opens.
+const DESKTOP = { DISPLAY: ":0", SSH_CONNECTION: "", SSH_CLIENT: "", SSH_TTY: "", BROWSER: "archer-test-no-browser" };
+const env = () => ({ ...process.env, ...DESKTOP, HOME: home, USERPROFILE: home, ARCHER_APP_URL: host.appUrl });
 const write = (name: string, text: string) => writeFileSync(join(dir, name), text);
 const read = (name: string) => readFileSync(join(dir, name), "utf8");
 const storePath = () => join(home, ".archer", "auth.json");
 const session = () => JSON.parse(readFileSync(storePath(), "utf8")).servers[`${host.appUrl}/mcp`] ?? {};
 
 // Async on purpose: the stand-in app runs in this process and must keep serving.
-function run(args: string[]) {
+function run(args: string[], extra: Record<string, string> = {}) {
   return new Promise<{ code: number | null; out: string; err: string }>((resolve) => {
-    const child = spawn(TSX, [CLI, ...args], { cwd: dir, env: env() });
+    const child = spawn(TSX, [CLI, ...args], { cwd: dir, env: { ...env(), ...extra } });
     let out = "";
     let err = "";
     child.stdout.on("data", (d) => (out += d));
@@ -51,9 +56,11 @@ function run(args: string[]) {
   });
 }
 
-/** `archer login --no-browser`, with this test playing the browser. */
+const AUTHORIZE = /(http:\/\/127\.0\.0\.1:\d+\/oauth\/authorize\S+)/;
+
+/** `archer login` on a desktop, with this test playing the browser. */
 async function login() {
-  const child = spawn(TSX, [CLI, "login", "--no-browser"], { cwd: dir, env: env() });
+  const child = spawn(TSX, [CLI, "login"], { cwd: dir, env: env() });
   const exited = new Promise<number | null>((r) => child.on("close", r));
   let out = "";
   let err = "";
@@ -61,7 +68,7 @@ async function login() {
   const authorizeUrl = await new Promise<string>((resolve, reject) => {
     child.stderr.on("data", (d) => {
       err += d;
-      const m = /(http:\/\/127\.0\.0\.1:\d+\/oauth\/authorize\S+)/.exec(err);
+      const m = AUTHORIZE.exec(err);
       if (m) resolve(m[1]!);
     });
     void exited.then(() => reject(new Error(`login exited before printing a URL:\n${err}`)));
@@ -75,6 +82,19 @@ async function login() {
   const forgedStatus = (await fetch(forged)).status;
   const page = await (await fetch(callback)).text();
   return { code: await exited, out, err, callback, page, forgedStatus };
+}
+
+/**
+ * The first half of a sign-in whose browser is on another machine: the CLI
+ * prints the link and exits, and this test follows it to the app's callback
+ * page. `pasted` is the code that page shows.
+ */
+async function startLogin(args = ["login", "--no-browser"], extra: Record<string, string> = {}) {
+  const r = await run(args, extra);
+  const consent = await fetch(AUTHORIZE.exec(r.err)?.[1] ?? "", { redirect: "manual" });
+  const callback = new URL(consent.headers.get("location") ?? "");
+  const pasted = formatLoginCode(callback.searchParams.get("code") ?? "", callback.searchParams.get("state") ?? "");
+  return { ...r, callback, pasted };
 }
 
 const SHOP = `arch "Shop" v0.2
@@ -116,6 +136,89 @@ describe("archer login", () => {
     expect(r.err).toContain("access_denied");
     expect(r.page).toContain("Sign-in failed");
     expect(session().tokens).toBeUndefined();
+  });
+
+  it("knows when the browser can't be on this machine", () => {
+    expect(browserIsLocal({}, "darwin")).toBe(true);
+    expect(browserIsLocal({}, "win32")).toBe(true);
+    expect(browserIsLocal({ DISPLAY: ":0" }, "linux")).toBe(true);
+    expect(browserIsLocal({ WAYLAND_DISPLAY: "wayland-0" }, "linux")).toBe(true);
+    expect(browserIsLocal({}, "linux")).toBe(false); // a container, a cloud shell
+    expect(browserIsLocal({ SSH_CONNECTION: "10.0.0.2 50000 10.0.0.1 22" }, "darwin")).toBe(false);
+    expect(browserIsLocal({ DISPLAY: ":0", SSH_TTY: "/dev/pts/0" }, "linux")).toBe(false);
+  });
+});
+
+describe("archer login from another machine", () => {
+  it("prints the link, then signs in with the code the app's page shows", async () => {
+    const start = await startLogin();
+    expect(start.code).toBe(0);
+    expect(start.out).toBe("");
+    expect(start.err).toContain("Finish with: archer login <code>");
+    // The sign-in comes back to the app, not to a localhost nobody can reach.
+    expect(start.callback.href).toMatch(new RegExp(`^${host.appUrl}/cli/callback\\?`));
+    expect(session().tokens).toBeUndefined();
+
+    const r = await run(["login", start.pasted]);
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toContain(`Signed in to ${new URL(host.appUrl).host} — workspace Personal (owner)`);
+    const s = session();
+    expect(s.tokens.access_token).toMatch(/^at_/);
+    expect(s.pending).toBeUndefined();
+    expect(s.client.redirect_uris).toEqual([`${host.appUrl}/cli/callback`]);
+    expect((await run(["list"])).code).toBe(0);
+  });
+
+  it("does the same without being told, over SSH and with no display", async () => {
+    const remote: Record<string, string>[] = [{ SSH_CONNECTION: "10.0.0.2 50000 10.0.0.1 22" }];
+    if (process.platform === "linux") remote.push({ DISPLAY: "" });
+    for (const where of remote) {
+      const start = await startLogin(["login"], where);
+      expect(start.err).toContain("Finish with: archer login <code>");
+      expect((await run(["login", start.pasted])).code).toBe(0);
+    }
+  });
+
+  it("takes the page's address in place of the code", async () => {
+    const start = await startLogin();
+    expect((await run(["login", start.callback.href])).code).toBe(0);
+    expect(session().tokens.access_token).toMatch(/^at_/);
+  });
+
+  it("refuses a code from an earlier sign-in, and the latest one still works", async () => {
+    const first = await startLogin();
+    const second = await startLogin();
+    const r = await run(["login", first.pasted]);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("from another sign-in");
+    expect(session().tokens).toBeUndefined();
+    expect((await run(["login", second.pasted])).code).toBe(0);
+  });
+
+  it("says what to do with something that isn't a code, a dead code, or no sign-in to finish", async () => {
+    let r = await run(["login", "abc.def"]);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("No sign-in is waiting for a code");
+
+    const start = await startLogin();
+    r = await run(["login", "hello"]);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("not a sign-in code");
+
+    r = await run(["login", `dead.${start.callback.searchParams.get("state")}`]);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("Sign-in was not completed");
+    expect(r.err).toContain("Run archer login to start again");
+    expect(session().tokens).toBeUndefined();
+    expect(session().pending).toBeUndefined();
+  });
+
+  it("goes back to the browser on this machine, registering again for it", async () => {
+    const start = await startLogin();
+    expect((await run(["login", start.pasted])).code).toBe(0);
+    const r = await login();
+    expect(r.code).toBe(0);
+    expect(session().client.redirect_uris[0]).toMatch(/^http:\/\/localhost:\d+\/callback$/);
   });
 });
 

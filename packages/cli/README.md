@@ -26,7 +26,7 @@ Or install it globally (Node.js 20 or later): `npm i -g archerctl`, then use
 | `archer fmt [paths…]` | Rewrite files in canonical form. `--check` reports without writing, `--layout` also completes the `layout` block, `--drop-comments` formats files that have `#` comments (canonical form drops them). |
 | `archer init [file]` | Write a starter `architecture.arch` (never overwrites) and add the hosted MCP server to `./.mcp.json` as `{ "type": "http", "url": "<app>/mcp" }` (merges; keeps an existing entry). `--title`, `--no-mcp`. |
 | `archer guide` | Print the language specification. |
-| `archer login` | Sign in with GitHub in the browser (MCP OAuth: dynamic client registration, PKCE, a `localhost` redirect). `--no-browser` only prints the URL. Stores the session in `~/.archer/auth.json` (0600) and renews it as needed. |
+| `archer login [code]` | Sign in with GitHub in the browser (MCP OAuth: dynamic client registration, PKCE). On your own computer the browser hands the result back; over SSH, in a container or with `--no-browser`, the sign-in ends on a page that shows a code to paste, at the prompt or as `archer login <code>`. Stores the session in `~/.archer/auth.json` (0600) and renews it as needed. |
 | `archer logout` | Revoke and forget the stored session. |
 | `archer workspace [id]` | List your workspaces (`*` marks the current one; `--json`), or switch to one. The current workspace is shared with your agents. |
 | `archer list` | Projects in the current workspace (`--json`). |

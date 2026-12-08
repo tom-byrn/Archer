@@ -13,6 +13,9 @@ const isPublic = createRouteMatcher([
   "/sandbox(.*)",
   "/share(.*)",
   "/llms.txt",
+  // Where `archer login` ends for a browser on another machine: it shows the
+  // sign-in's code, and nothing of the account.
+  "/cli/callback",
   // Hosted MCP server: it verifies OAuth bearer tokens itself, and its
   // discovery documents must be readable by unauthenticated clients.
   "/mcp(.*)",

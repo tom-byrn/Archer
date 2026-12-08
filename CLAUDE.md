@@ -62,10 +62,15 @@ Router + React Flow + Convex).
   in the web env. `registerArcherTools(server)` registers 30 tools (`get_outline`/`get_part`/`update_part` read and write one component or view: `packages/lang/src/part.ts`); `render_project` draws
   with `lib/svg.ts`, which the route passes in (`handleRemoteRequest(…, {
   renderSvg })`), since the renderer lives in the web app. The CLI
-  (`archer login`) runs the same OAuth flow as any MCP client (DCR + PKCE +
-  localhost redirect, client name "Archer CLI"), stores the session in
-  `~/.archer/auth.json`, and calls the tools; the JSON shapes it reads are
-  typed in `mcp/src/contract.ts` and built with `satisfies` in `server.ts`.
+  (`archer login`) runs the same OAuth flow as any MCP client (DCR + PKCE,
+  client name "Archer CLI"), stores the session in `~/.archer/auth.json`, and
+  calls the tools; the JSON shapes it reads are typed in
+  `mcp/src/contract.ts` and built with `satisfies` in `server.ts`. Its code
+  comes back to a localhost listener when the browser is on the same machine
+  (`browserIsLocal`), and otherwise (SSH, a container, `--no-browser`) to the
+  app's public `/cli/callback` page, which shows it for the user to paste: at
+  the prompt, or as `archer login <code>` where there is no terminal (agents).
+  The pasted format is `@archer/mcp/cliLogin`, shared by the page and the CLI.
   `packages/cli/test/account.test.ts` runs the CLI end to end against a
   stand-in OAuth server + the real tools over a fake Convex.
 - GitHub: documents can link a repo + branch (`documents.repo`). With

@@ -21,8 +21,9 @@ Usage
       --title <t>  --no-mcp
   archer guide                 Print the language specification
 
-  archer login                 Sign in with GitHub in your browser (MCP OAuth)
-      --no-browser             Print the sign-in URL instead of opening it
+  archer login [code]          Sign in with GitHub in your browser (MCP OAuth)
+      --no-browser             For a browser on another machine: print the sign-in
+                               URL, then take the code its last page shows
   archer logout                Sign out on this machine
   archer workspace [id]        List your workspaces (* = current), or switch
   archer list [--json]         Projects in the current workspace
@@ -88,7 +89,8 @@ async function main(argv: string[]): Promise<number> {
       console.log((await import("@archer/mcp/languageSpec")).LANGUAGE_SPEC);
       return EXIT.ok;
     case "login":
-      return login({ browser: !values["no-browser"] });
+      if (rest.length > 1) throw new UsageError("archer login takes at most one code.");
+      return login(rest[0], { browser: !values["no-browser"] });
     case "logout":
       return logout();
     case "workspace":
