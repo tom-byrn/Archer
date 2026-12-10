@@ -147,6 +147,8 @@ export interface ArchEdgeData extends Record<string, unknown> {
   endSelected?: boolean;
   /** Set by the canvas while it's picked out in the inspector's list: drawn like a selected one. */
   highlighted?: boolean;
+  /** Set by the canvas while a component it connects is selected: which `--hue-N` (1–8) it's drawn in. */
+  hue?: number;
   /**
    * Set by the canvas while a playback step travels on it: it fills with
    * colour from the sender's end (the target when `reverse`); a new token

@@ -17,6 +17,7 @@ import {
 } from "../lib/graphLayout";
 import { Glyph } from "./nodes";
 import { cx } from "./ui";
+import "./views.css";
 
 /**
  * Diagrams for flows, state machines and data models. Like the sequence
@@ -166,8 +167,8 @@ function EdgeLabels({ routes, selected, onSelect }: { routes: RoutedEdge[]; sele
             type="button"
             onClick={() => onSelect?.(edgeKey(r.index))}
             className={cx(
-              "absolute -translate-y-1/2 whitespace-nowrap rounded-sm bg-ground px-1 text-xs",
-              selected === edgeKey(r.index) ? "font-semibold text-accent" : "text-ink-2",
+              "absolute -translate-y-1/2 whitespace-nowrap rounded-full border bg-surface px-2 py-px text-xs shadow-sm",
+              selected === edgeKey(r.index) ? "border-accent font-semibold text-accent" : "border-line text-ink-2",
             )}
             style={{ left: r.label.x, top: r.label.y }}
           >
@@ -207,11 +208,20 @@ export function FlowDiagram({ doc, flow, selected, onSelect, className, placed, 
             y={l.y}
             width={layout.width - 64}
             height={l.h}
-            style={{ fill: i % 2 ? "transparent" : "color-mix(in srgb, var(--surface-2) 55%, transparent)", stroke: "var(--line)", strokeWidth: 1 }}
+            rx={14}
+            style={{ fill: "color-mix(in srgb, var(--surface) 55%, transparent)", stroke: "var(--line)", strokeWidth: 1 }}
           />
         ))}
         {layout.lanes.map((l, i) => (
-          <line key={`d${i}`} x1={32 + LANE_HEAD} x2={32 + LANE_HEAD} y1={l.y} y2={l.y + l.h} style={{ stroke: "var(--line)" }} />
+          <rect
+            key={`d${i}`}
+            x={32}
+            y={l.y}
+            width={LANE_HEAD}
+            height={l.h}
+            rx={14}
+            style={{ fill: "color-mix(in srgb, var(--accent) 5%, var(--surface-2))", stroke: "var(--line)", strokeWidth: 1 }}
+          />
         ))}
         <Edges routes={routes} selected={selected} onSelect={onSelect} marker={marker} />
       </svg>
@@ -225,8 +235,12 @@ export function FlowDiagram({ doc, flow, selected, onSelect, className, placed, 
               <span className="text-ink-3">No lane</span>
             ) : (
               <>
-                {c && <Glyph tag={c.type} color={c.color} icon={c.icon} size={18} className="shrink-0" />}
-                <span className={cx("min-w-0 truncate font-medium", c ? "text-ink" : "text-danger")}>{c?.name ?? key}</span>
+                {c && (
+                  <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-surface shadow-sm">
+                    <Glyph tag={c.type} color={c.color} icon={c.icon} size={16} />
+                  </span>
+                )}
+                <span className={cx("min-w-0 truncate font-semibold", c ? "text-ink" : "text-danger")}>{c?.name ?? key}</span>
               </>
             )}
           </div>
@@ -245,9 +259,14 @@ export function FlowDiagram({ doc, flow, selected, onSelect, className, placed, 
           return (
             <button key={n.id} type="button" {...bound} title={n.name ?? n.id} aria-label={`${n.node} ${n.name ?? n.id}`} className="absolute" style={{ ...bound.style, left: b.x, top: b.y, width: b.w, height: b.h }}>
               <span
-                className={cx("block h-full w-full rounded-full", ring, n.node === "start" ? "bg-ink" : "border-2 border-ink p-[4px]")}
+                className={cx(
+                  "block h-full w-full rounded-full",
+                  ring,
+                  n.node === "start" ? "shadow-md" : "border-2 border-accent bg-surface p-[4px] shadow-sm",
+                )}
+                style={n.node === "start" ? { background: "var(--gradient-brand)" } : undefined}
               >
-                {n.node === "end" && <span className="block h-full w-full rounded-full bg-ink" />}
+                {n.node === "end" && <span className="block h-full w-full rounded-full bg-accent" />}
               </span>
               {n.name && (
                 <span className="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap text-xs text-ink-2">{n.name}</span>
@@ -260,7 +279,8 @@ export function FlowDiagram({ doc, flow, selected, onSelect, className, placed, 
               <svg width={b.w} height={b.h} className="absolute inset-0" aria-hidden>
                 <path
                   d={`M${b.w / 2} 1 L${b.w - 1} ${b.h / 2} L${b.w / 2} ${b.h - 1} L1 ${b.h / 2} Z`}
-                  style={{ fill: "var(--surface)", stroke: on ? "var(--accent)" : "var(--line-2)", strokeWidth: on ? 2 : 1.25 }}
+                  strokeLinejoin="round"
+                  style={{ fill: "color-mix(in srgb, var(--accent) 7%, var(--surface))", stroke: on ? "var(--accent)" : "color-mix(in srgb, var(--accent) 35%, var(--line))", strokeWidth: on ? 2 : 1.25 }}
                 />
               </svg>
               <span className="relative max-w-[70%] text-center text-sm leading-tight text-ink">{label}</span>
@@ -272,8 +292,8 @@ export function FlowDiagram({ doc, flow, selected, onSelect, className, placed, 
             type="button"
             {...bound}
             className={cx(
-              "absolute flex items-center justify-center rounded-lg border bg-surface px-3 text-center text-sm leading-tight text-ink shadow-sm",
-              on ? "border-accent ring-1 ring-accent" : "border-line-2",
+              "absolute flex items-center justify-center rounded-xl border bg-surface px-3 text-center text-sm font-medium leading-tight text-ink shadow-card",
+              on ? "border-accent ring-1 ring-accent" : "border-line",
             )}
             style={{ ...bound.style, left: b.x, top: b.y, width: b.w, height: b.h }}
           >
@@ -305,7 +325,8 @@ export function StatesDiagram({ doc, machine, selected, onSelect, className, pla
             const y = b.y + b.h / 2;
             return (
               <g key={`init-${s.id}`}>
-                <circle cx={b.x - 34} cy={y} r={7} style={{ fill: "var(--ink)" }} />
+                <circle cx={b.x - 34} cy={y} r={11} style={{ fill: "var(--accent-soft)" }} />
+                <circle cx={b.x - 34} cy={y} r={6} style={{ fill: "var(--accent)" }} />
                 <path d={`M${b.x - 27} ${y} H${b.x - 2}`} markerEnd={`url(#${marker(false)})`} style={{ stroke: "var(--edge-strong)", strokeWidth: 1.5 }} />
               </g>
             );
@@ -330,9 +351,9 @@ export function StatesDiagram({ doc, machine, selected, onSelect, className, pla
             type="button"
             {...bound}
             className={cx(
-              "absolute flex items-center justify-center rounded-full bg-surface px-4 text-sm font-medium text-ink shadow-sm",
+              "absolute flex items-center justify-center rounded-full bg-surface px-4 text-sm font-medium text-ink shadow-card",
               s.final ? "border-[3px] border-double" : "border",
-              on ? "border-accent ring-1 ring-accent" : "border-line-2",
+              on ? "border-accent ring-1 ring-accent" : s.final ? "border-accent" : "border-line",
               current === s.id && "bg-accent-soft",
             )}
             style={{ ...bound.style, left: b.x, top: b.y, width: b.w, height: b.h }}
@@ -392,28 +413,29 @@ export function ModelDiagram({ doc, model, selected, onSelect, className, placed
             type="button"
             {...bound}
             className={cx(
-              "absolute flex flex-col overflow-hidden rounded-lg border bg-surface text-left shadow-sm",
-              sel ? "border-accent ring-1 ring-accent" : "border-line-2",
+              "absolute flex flex-col overflow-hidden rounded-xl border bg-surface text-left shadow-card",
+              sel ? "border-accent ring-1 ring-accent" : "border-line",
             )}
             style={{ ...bound.style, left: b.x, top: b.y, width: b.w, height: b.h }}
           >
             <span className="flex shrink-0 items-center gap-2 border-b border-line bg-surface-2 px-3 text-sm font-semibold text-ink" style={{ height: ENTITY_HEAD }}>
+              <span className="size-2 shrink-0 rounded-full" style={{ background: "var(--gradient-brand)" }} />
               <span className="truncate">{e.name ?? e.id}</span>
-              {e.name !== undefined && <span className="mono ml-auto text-xs font-normal text-ink-3">{e.id}</span>}
+              {e.name !== undefined && <span className="v-pill ml-auto">{e.id}</span>}
             </span>
             {e.fields.length === 0 ? (
               <span className="px-3 text-xs text-ink-3" style={{ lineHeight: `${FIELD_ROW}px` }}>No fields</span>
             ) : (
               e.fields.map((f) => (
                 <span key={f.name} className="flex items-center gap-2 px-3 text-xs" style={{ height: FIELD_ROW }}>
-                  <span className={cx("mono min-w-0 truncate", f.pk ? "font-semibold text-ink" : "text-ink")}>
+                  <span className={cx("min-w-0 truncate", f.pk ? "font-semibold text-ink" : "font-medium text-ink")}>
                     {f.name}
                     {f.optional && <span className="text-ink-3">?</span>}
                   </span>
-                  {f.pk && <span className="rounded-xs bg-accent-soft px-1 text-xs text-accent">PK</span>}
-                  {f.ref && <span className="rounded-xs bg-surface-3 px-1 text-xs text-ink-2">FK</span>}
-                  {f.unique && !f.pk && <span className="rounded-xs bg-surface-3 px-1 text-xs text-ink-2">UQ</span>}
-                  <span className="mono ml-auto shrink-0 text-ink-3">{f.type}</span>
+                  {f.pk && <span className="v-pill pk">PK</span>}
+                  {f.ref && <span className="v-pill fk">FK</span>}
+                  {f.unique && !f.pk && <span className="v-pill uq">UQ</span>}
+                  <span className="ml-auto shrink-0 text-ink-3">{f.type}</span>
                 </span>
               ))
             )}

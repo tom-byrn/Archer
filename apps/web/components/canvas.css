@@ -8,13 +8,14 @@
     opacity 120ms ease;
 }
 .arch-node-component {
-  border-color: var(--line-2);
+  border-color: var(--line);
+  box-shadow: var(--shadow-card);
 }
 .arch-plane-untyped {
   background-color: color-mix(in srgb, var(--surface-2) 50%, transparent);
 }
 .react-flow__node:hover .arch-node-component {
-  border-color: color-mix(in srgb, var(--edge-strong) 40%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line-2));
 }
 /* A component that picked a color (`color blue`) takes a tint of it, like a
    typed shape (--card-accent, nodes.tsx ArchCardNode). */
@@ -27,9 +28,10 @@
 }
 .react-flow__node.selected .arch-node,
 .react-flow__node.arch-selected .arch-node {
+  border-color: var(--accent);
   box-shadow:
-    0 0 0 2px var(--ground),
-    0 0 0 4px var(--accent);
+    0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent),
+    0 10px 28px -8px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .react-flow__node.dragging .arch-node {
   box-shadow: var(--shadow-md);
@@ -39,13 +41,14 @@
    behind it, like a stack. */
 .arch-node-nested {
   box-shadow:
-    3px 3px 0 -1px var(--surface),
-    3px 3px 0 0 var(--line-2);
+    4px 4px 0 -1px var(--surface),
+    4px 4px 0 0 var(--line-2),
+    var(--shadow-card);
 }
 .react-flow__node.dragging .arch-node-nested {
   box-shadow:
-    3px 3px 0 -1px var(--surface),
-    3px 3px 0 0 var(--line-2),
+    4px 4px 0 -1px var(--surface),
+    4px 4px 0 0 var(--line-2),
     var(--shadow-md);
 }
 
@@ -310,6 +313,64 @@ button.arch-nested:hover {
 .react-flow__edge .arch-edge-arrow.arch-edge-highlighted {
   fill: var(--accent);
 }
+/* A focused component's connections: each in its own hue (--edge-c, set per
+   edge from --hue-N), its chip carrying a dot of the same. */
+.react-flow__edge .arch-edge-path.arch-edge-hued {
+  stroke: var(--edge-c);
+  stroke-width: 2;
+}
+.react-flow__edge .arch-edge-arrow.arch-edge-hued {
+  fill: var(--edge-c);
+}
+.react-flow__edge:hover .arch-edge-path.arch-edge-hued {
+  stroke-width: 2.75;
+}
+/* The picked connection: a soft glow under it and a slow flow along it. */
+.arch-edge-halo {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 9;
+  stroke-opacity: 0.16;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.arch-edge-flow {
+  fill: none;
+  stroke: var(--accent-ink);
+  stroke-width: 1.25;
+  stroke-opacity: 0.85;
+  stroke-dasharray: 2 10;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.react-flow__edge.selected .arch-edge-path,
+.react-flow__edge .arch-edge-path.arch-edge-highlighted {
+  stroke-width: 3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arch-edge-flow {
+    animation: arch-edge-flow 900ms linear infinite;
+  }
+}
+@keyframes arch-edge-flow {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+.arch-edge-chip-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--edge-c, var(--accent));
+}
+.arch-edge-chip.arch-edge-chip-hued {
+  border-color: color-mix(in srgb, var(--edge-c) 45%, var(--line));
+}
+.arch-edge-chip.arch-edge-chip-picked {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
 /* Label chips show only while their edge, or a component it connects, is
    hovered or selected. Hidden ones take no pointer events; visibility waits
    out the fade before switching off.
@@ -369,6 +430,13 @@ button.arch-nested:hover {
 .react-flow__edge.dim,
 .arch-edge-chip.dim {
   opacity: 0.6;
+}
+/* Something selected: what it doesn't touch steps back. */
+.react-flow__node.arch-faded {
+  opacity: 0.4;
+}
+.react-flow__edge.arch-faded {
+  opacity: 0.18;
 }
 .react-flow__node,
 .react-flow__edge {
@@ -489,8 +557,8 @@ button.arch-nested:hover {
 .react-flow__controls {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 6px;
-  box-shadow: var(--shadow-sm);
+  border-radius: 10px;
+  box-shadow: var(--shadow-md);
   overflow: hidden;
 }
 .react-flow__controls-button {
@@ -499,8 +567,8 @@ button.arch-nested:hover {
   border-bottom: 1px solid var(--line);
   color: var(--ink-2);
   fill: var(--ink-2);
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
 }
 .react-flow__controls-button:last-child {
   border-bottom: none;
@@ -537,17 +605,13 @@ button.arch-nested:hover {
   border-radius: 2px;
 }
 
-/* ---- Edge ends (drag to reconnect) ---- */
+/* ---- Edge ends: the picked connection's endpoints, and where it can be
+   reconnected, the handles to drag ---- */
 .arch-edge-end {
   fill: var(--surface);
   stroke: var(--accent);
-  stroke-width: 1.5;
-  opacity: 0;
+  stroke-width: 2;
   pointer-events: none;
-}
-/* Only where the edge can be reconnected: React Flow renders the updaters then. */
-.react-flow__edge.selected:has(.react-flow__edgeupdater) .arch-edge-end {
-  opacity: 1;
 }
 
 /* ---- Selection rectangle ---- */

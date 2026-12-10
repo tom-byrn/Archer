@@ -247,7 +247,8 @@ function CanvasInner({
 }: ArchCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<ArchNode>(derivedNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<ArchEdge>(derivedEdges);
-  const { screenToFlowPosition, getNodes, fitView } = useReactFlow();
+  const { screenToFlowPosition, getNodes, fitView, getViewport, setViewport, getNodesBounds } =
+    useReactFlow();
   const initialized = useNodesInitialized();
   const [hover, setHover] = useState<Hover>(null);
   const [busy, setBusy] = useState(false); // dragging, connecting, reconnecting or resizing
@@ -375,6 +376,82 @@ function CanvasInner({
     return () => clearTimeout(t);
   }, [reveal, initialized, getNodes, fitView, onRevealed]);
 
+  // The canvas narrows when the inspector opens beside it, and React Flow keeps
+  // the viewport pinned to the top-left, so whatever sat on the right ended up
+  // under the panel. Keep the view anchored on its centre instead, and if the
+  // whole diagram was in view before, fit it into the new room.
+  const lastSize = useRef<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = wrapper.current;
+    if (!el || embedded) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const ro = new ResizeObserver(() => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      const prev = lastSize.current;
+      lastSize.current = { w, h };
+      if (!prev || !initialized || (prev.w === w && prev.h === h)) return;
+      const all = getNodes();
+      if (all.length === 0) return;
+      const vp = getViewport();
+      const b = getNodesBounds(all);
+      const left = b.x * vp.zoom + vp.x;
+      const top = b.y * vp.zoom + vp.y;
+      const wasWhole =
+        left >= -1 && top >= -1 && left + b.width * vp.zoom <= prev.w + 1 && top + b.height * vp.zoom <= prev.h + 1;
+      void setViewport({ x: vp.x + (w - prev.w) / 2, y: vp.y + (h - prev.h) / 2, zoom: vp.zoom });
+      if (wasWhole) {
+        clearTimeout(t);
+        t = setTimeout(() => void fitView({ padding: 0.2, maxZoom: 1, duration: 250 }), 30);
+      }
+    });
+    ro.observe(el);
+    return () => {
+      clearTimeout(t);
+      ro.disconnect();
+    };
+  }, [embedded, initialized, getNodes, getViewport, setViewport, getNodesBounds, fitView]);
+
+  // Whatever is selected (a component, or both ends of a connection) stays on
+  // screen: picked from the inspector's lists it may sit off to the side, or
+  // under the panel that just opened. Pans the least that shows it.
+  const revealSelection = useMemo(() => {
+    const ids = new Set(selNodes);
+    for (const e of edges) {
+      if (e.data && selEdgeSet.has(e.data.key)) {
+        ids.add(e.source);
+        ids.add(e.target);
+      }
+    }
+    return [...ids].sort().join("|");
+  }, [selNodes, selEdgeSet, edges]);
+  useEffect(() => {
+    if (!initialized || !revealSelection || embedded) return;
+    const t = setTimeout(() => {
+      const el = wrapper.current;
+      const wanted = new Set(revealSelection.split("|"));
+      const picked = getNodes().filter((n) => wanted.has(n.id));
+      if (!el || picked.length === 0) return;
+      const vp = getViewport();
+      const b = getNodesBounds(picked);
+      const margin = 48;
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      const bw = b.width * vp.zoom;
+      const bh = b.height * vp.zoom;
+      if (bw > w - 2 * margin || bh > h - 2 * margin) {
+        void fitView({ nodes: picked.map((n) => ({ id: n.id })), padding: 0.2, maxZoom: vp.zoom, duration: 300 });
+        return;
+      }
+      const left = b.x * vp.zoom + vp.x;
+      const top = b.y * vp.zoom + vp.y;
+      const dx = left < margin ? margin - left : left + bw > w - margin ? w - margin - (left + bw) : 0;
+      const dy = top < margin ? margin - top : top + bh > h - margin ? h - margin - (top + bh) : 0;
+      if (dx !== 0 || dy !== 0) void setViewport({ x: vp.x + dx, y: vp.y + dy, zoom: vp.zoom }, { duration: 300 });
+    }, 120);
+    return () => clearTimeout(t);
+  }, [revealSelection, initialized, embedded, getNodes, getViewport, getNodesBounds, setViewport, fitView]);
+
   // A bar over the bottom edge came or went: fit the diagram into the rest.
   // Starts from 0, so a canvas mounted under a bar moves up out of its way
   // once its first fit is done (hence the wait, as for a reveal).
@@ -465,6 +542,27 @@ function CanvasInner({
   }, [playback, nodes]);
   const travels = !!playback?.edge && edges.some((e) => e.data?.key === playback.edge);
 
+  // Components a selection touches (itself, its connections' far ends and
+  // their planes); the rest fade back while nothing is hovered.
+  const focusNodes = useMemo(() => {
+    if (lit !== null || playback || (selectedEnds.size === 0 && selEdgeSet.size === 0)) return null;
+    const keep = new Set<string>(selectedEnds);
+    for (const e of edges) {
+      const picked = e.data !== undefined && selEdgeSet.has(e.data.key);
+      if (picked || selectedEnds.has(e.source) || selectedEnds.has(e.target)) {
+        keep.add(e.source);
+        keep.add(e.target);
+      }
+    }
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    for (const id of [...keep]) {
+      for (let p = byId.get(id)?.parentId; p; p = byId.get(p)?.parentId) keep.add(p);
+    }
+    // A selected plane keeps what's on it.
+    for (const n of nodes) if (isAncestorIn(n.id, selectedEnds, byId)) keep.add(n.id);
+    return keep;
+  }, [lit, playback, selectedEnds, selEdgeSet, edges, nodes]);
+
   const styledNodes = useMemo(
     () =>
       nodes.map((n) => {
@@ -476,12 +574,13 @@ function CanvasInner({
           ...(changed ? { data: { ...n.data, resizable, dropTarget: target } } : {}),
           className: joinCls(
             lit !== null && !lit.nodes.has(n.id) && "dim",
+            focusNodes !== null && !focusNodes.has(n.id) && "arch-faded",
             selectedPath === n.id && "arch-selected",
             playTo === n.id && (travels ? "arch-play-receive" : "arch-play-receive-now"),
           ),
         };
       }),
-    [nodes, lit, selectedPath, soleSelected, dropTarget, playTo, travels],
+    [nodes, lit, focusNodes, selectedPath, soleSelected, dropTarget, playTo, travels],
   );
   // React Flow stacks edges by z-index, then in array order, and lifts an edge
   // touching a component on a plane one level per plane. Selected, highlighted
@@ -497,6 +596,11 @@ function CanvasInner({
     return max;
   }, [nodes]);
   const styledEdges = useMemo(() => {
+    // With something selected and nothing hovered, the rest steps back, and
+    // each connection of the selected components takes its own hue (its chip
+    // carries the same dot), so a bundle of lines reads one by one.
+    const focusing = lit === null && !playback && (selectedEnds.size > 0 || selEdgeSet.size > 0);
+    let nextHue = 0;
     const styled = edges.map((e) => {
       const on = lit === null ? undefined : lit.edges.has(e.id);
       const ends = selectedEnds.has(e.source) || selectedEnds.has(e.target);
@@ -505,24 +609,27 @@ function CanvasInner({
         playback?.edge != null && e.data?.key === playback.edge
           ? { token: playback.token, reverse: playback.reverse }
           : undefined;
+      const hue = ends && !e.selected && !spot ? (nextHue++ % 8) + 1 : undefined;
       const raised = !!e.selected || spot || on === true || travel !== undefined;
+      const faded = focusing && !ends && !e.selected && !spot;
       return {
         ...e,
         ...(e.data &&
         (on !== e.data.lit ||
           ends !== !!e.data.endSelected ||
           spot !== !!e.data.highlighted ||
+          hue !== e.data.hue ||
           travel?.token !== e.data.travel?.token ||
           travel?.reverse !== e.data.travel?.reverse)
-          ? { data: { ...e.data, lit: on, endSelected: ends, highlighted: spot, travel } }
+          ? { data: { ...e.data, lit: on, endSelected: ends, highlighted: spot, hue, travel } }
           : {}),
-        ...(raised ? { zIndex: nodeDepth } : {}),
-        className: joinCls(on === false && "dim"),
+        ...(raised || hue !== undefined ? { zIndex: nodeDepth } : {}),
+        className: joinCls(on === false && "dim", faded && "arch-faded"),
       };
     });
     const top = styled.filter((e) => e.zIndex !== undefined);
     return top.length === 0 ? styled : [...styled.filter((e) => e.zIndex === undefined), ...top];
-  }, [edges, lit, selectedEnds, highlightedEdges, nodeDepth, playback]);
+  }, [edges, lit, selectedEnds, selEdgeSet, highlightedEdges, nodeDepth, playback]);
 
   /** Report where dragged nodes landed: absolute position in this view, center, and grid size. */
   /** Top-left of a node in the canvas's own coordinates (positions are relative to its plane). */

@@ -337,7 +337,7 @@ function ArchShapeNode({ id, data, width, height, shape }: NodeProps<ArchNode> &
         </div>
         {layout.sub && (
           <div className="mt-0.5 max-w-full truncate text-xs leading-tight text-ink-3" title={srcTitle(marks?.src)}>
-            <span className={typed ? "mono" : undefined}>{sub}</span>
+            <span className={typed ? "font-medium" : undefined}>{sub}</span>
             <SrcHint src={marks?.src} />
           </div>
         )}
@@ -374,7 +374,7 @@ function ArchCardNode({ id, data, width, height }: NodeProps<ArchNode>) {
     <div
       style={{ width, height, ...(colored ? { "--card-accent": accent } : {}) } as CSSProperties}
       className={cx(
-        "arch-node arch-node-component relative flex items-center gap-2.5 rounded-md border bg-surface px-2.5",
+        "arch-node arch-node-component relative flex items-center gap-2.5 rounded-lg border bg-surface px-3",
         colored && "arch-card-colored",
         nested && "arch-node-nested",
         data.dropTarget && "arch-drop-target",
@@ -395,7 +395,7 @@ function ArchCardNode({ id, data, width, height }: NodeProps<ArchNode>) {
           box={32}
           size={18}
           background={alpha(tile, 0.14)}
-          className="rounded-sm"
+          className="rounded-md"
         />
       )}
       <div className="min-w-0">
@@ -403,7 +403,7 @@ function ArchCardNode({ id, data, width, height }: NodeProps<ArchNode>) {
           {data.label}
         </div>
         <div className="truncate text-xs leading-tight text-ink-3" title={srcTitle(marks?.src)}>
-          <span className={data.typeTag ? "mono" : undefined}>
+          <span className={data.typeTag ? "font-medium" : undefined}>
             {data.typeTag ?? "component"}
           </span>
           <SrcHint src={marks?.src} />
@@ -429,7 +429,7 @@ export function ArchPlaneNode({ id, data, width, height }: NodeProps<ArchNode>) 
         backgroundColor: typed ? alpha(color, 0.05) : undefined,
       }}
       className={cx(
-        "arch-node arch-node-plane relative rounded-lg border",
+        "arch-node arch-node-plane relative rounded-xl border",
         typed ? "" : "arch-plane-untyped",
         data.dropTarget && "arch-drop-target",
         diffClass(marks),
@@ -444,7 +444,7 @@ export function ArchPlaneNode({ id, data, width, height }: NodeProps<ArchNode>) 
         <Glyph tag={data.typeTag} color={accent} glyph={data.glyphKey} size={16} />
         <span className="arch-node-label truncate text-sm font-semibold text-ink">{data.label}</span>
         {data.typeTag && (
-          <span className="mono truncate text-xs text-ink-3">{data.typeTag}</span>
+          <span className="truncate rounded-full bg-surface-2 px-1.5 py-px text-xs font-medium text-ink-3">{data.typeTag}</span>
         )}
       </div>
     </div>
@@ -462,7 +462,7 @@ export function ArchContextNode({ data, width, height }: NodeProps<ArchNode>) {
     <div
       style={{ width, height }}
       title={`${data.path} — outside this component. Click to go there.`}
-      className="arch-node arch-node-context relative flex items-center gap-2 rounded-md border border-dashed px-2"
+      className="arch-node arch-node-context relative flex items-center gap-2 rounded-lg border border-dashed px-2"
     >
       <EdgeHandles />
       {hasIcon(data) && (
@@ -477,7 +477,7 @@ export function ArchContextNode({ data, width, height }: NodeProps<ArchNode>) {
       )}
       <div className="min-w-0 leading-tight">
         <div className="truncate text-sm font-semibold text-ink-2">{data.label}</div>
-        <div className="mono truncate text-xs text-ink-3">{data.path}</div>
+        <div className="truncate text-xs text-ink-3">{data.path}</div>
       </div>
     </div>
   );
@@ -574,30 +574,40 @@ export function ArchEdgeComponent({
     selected || highlighted || !!travel || data?.endSelected === true || data?.lit === true;
   // Chips of connections sharing this path stack, one row each.
   const [slot, of] = data?.stack ?? [0, 1];
-  const chipY = labelY + (slot - (of - 1) / 2) * 22;
+  const chipY = labelY + (slot - (of - 1) / 2) * 24;
   const diff = data?.diff;
   const diffCls = diff ? `arch-edge-diff-${diff}` : "";
   const litCls = highlighted && "arch-edge-highlighted";
+  const hue = data?.hue;
+  const hueCls = hue !== undefined && !diff && "arch-edge-hued";
+  const hueStyle = hue !== undefined ? ({ "--edge-c": `var(--hue-${hue})` } as CSSProperties) : undefined;
+  const picked = (selected || highlighted) && !diff;
   return (
     <>
+      {/* The picked connection glows, so it reads apart from its neighbours. */}
+      {picked && <path d={path} className="arch-edge-halo" />}
       <BaseEdge
         id={id}
         path={path}
-        className={cx("arch-edge-path", litCls, diffCls)}
+        className={cx("arch-edge-path", litCls, hueCls, diffCls)}
+        style={hueStyle}
         interactionWidth={16}
       />
+      {picked && <path d={path} className="arch-edge-flow" />}
       {/* fill attr: fallback so heads are never SVG-default black if canvas.css is late. */}
       {arrow !== "--" && (
         <polygon
           fill="var(--edge)"
-          className={cx("arch-edge-arrow", litCls, diffCls)}
+          className={cx("arch-edge-arrow", litCls, hueCls, diffCls)}
+          style={hueStyle}
           points={arrowhead(targetX, targetY, targetPosition)}
         />
       )}
       {arrow === "<->" && (
         <polygon
           fill="var(--edge)"
-          className={cx("arch-edge-arrow", litCls, diffCls)}
+          className={cx("arch-edge-arrow", litCls, hueCls, diffCls)}
+          style={hueStyle}
           points={arrowhead(sourceX, sourceY, sourcePosition)}
         />
       )}
@@ -612,7 +622,7 @@ export function ArchEdgeComponent({
           ]}
         />
       )}
-      {selected && (
+      {(selected || highlighted) && (
         <>
           <circle className="arch-edge-end" cx={sourceX} cy={sourceY} r={4} />
           <circle className="arch-edge-end" cx={targetX} cy={targetY} r={4} />
@@ -621,17 +631,19 @@ export function ArchEdgeComponent({
       {hasLabel && (
         <EdgeLabelRenderer>
           <div
-            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${chipY}px)` }}
+            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${chipY}px)`, ...hueStyle }}
             className={cx(
-              "arch-edge-chip nodrag nopan absolute flex h-[18px] items-center gap-1 rounded-sm border bg-surface px-1.5 text-xs leading-none",
+              "arch-edge-chip nodrag nopan absolute flex h-5 items-center gap-1.5 rounded-full border bg-surface px-2 text-xs leading-none shadow-sm",
               showLabel && "arch-edge-chip-shown",
               data?.lit === false && "dim",
-              diff === "added" || selected || highlighted || travel ? "border-accent" : "border-line",
+              hueCls && "arch-edge-chip-hued",
+              diff === "added" || picked || travel ? "arch-edge-chip-picked" : "border-line",
               diffCls,
             )}
           >
+            {(hueCls || picked) && <span aria-hidden className="arch-edge-chip-dot" />}
             {data?.protocol !== undefined && (
-              <span className="mono text-ink-2">{data.protocol}</span>
+              <span className="font-medium text-ink-2">{data.protocol}</span>
             )}
             {data?.protocol !== undefined && data?.label !== undefined && (
               <span className="text-ink-3">·</span>
@@ -639,7 +651,7 @@ export function ArchEdgeComponent({
             {data?.label !== undefined && <span className="text-ink">{data.label}</span>}
             {payloads > 0 && (
               <span
-                className="mono text-ink-3"
+                className="text-ink-3"
                 title={`${payloads} payload${payloads === 1 ? "" : "s"} on this connection`}
               >
                 {"{}"}
