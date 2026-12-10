@@ -186,6 +186,26 @@ const joinCls = (...parts: Array<string | undefined | false>) =>
 
 const EMPTY: readonly string[] = [];
 
+/**
+ * `list` with each item swapped for the previous render's object when it's
+ * shallowly equal, so React Flow only revisits the nodes and edges that changed.
+ */
+function useStableItems<T extends { id: string }>(list: T[]): T[] {
+  const prev = useRef(new Map<string, T>());
+  return useMemo(() => {
+    const out = list.map((item) => {
+      const old = prev.current.get(item.id);
+      if (!old) return item;
+      const a = old as Record<string, unknown>;
+      const b = item as Record<string, unknown>;
+      const keys = Object.keys(b);
+      return keys.length === Object.keys(a).length && keys.every((k) => a[k] === b[k]) ? old : item;
+    });
+    prev.current = new Map(out.map((item) => [item.id, item]));
+    return out;
+  }, [list]);
+}
+
 /** The component a node stands for: its own path, or for a context node the outside one's. */
 const pathOf = (id: string) => (id.startsWith(CONTEXT_PREFIX) ? id.slice(CONTEXT_PREFIX.length) : id);
 
@@ -669,14 +689,17 @@ function CanvasInner({
     menu(target, { x: e.clientX, y: e.clientY });
   };
 
+  const stableNodes = useStableItems(styledNodes);
+  const stableEdges = useStableItems(styledEdges);
+
   return (
     <ResizeContext.Provider value={editable && callbacks.onResize ? onResizeEnd : null}>
       <OpenContext.Provider value={embedded ? null : callbacks.onDrillIn}>
         <ReactFlow
           ref={wrapper}
           className={playback ? "arch-playing" : undefined}
-          nodes={styledNodes}
-          edges={styledEdges}
+          nodes={stableNodes}
+          edges={stableEdges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}

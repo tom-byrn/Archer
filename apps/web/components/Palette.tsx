@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { CATALOG, type CatalogType } from "@archer/catalog";
 import { SHAPES, SHAPE_INFO, type Shape } from "@archer/lang";
 import { ALL_ICONS, iconLabel, iconRank } from "@/lib/icons";
@@ -391,7 +391,7 @@ function NewTypeForm({
   );
 }
 
-export function Palette({
+function PaletteView({
   open,
   onAdd,
   onAddPlane,
@@ -629,3 +629,5 @@ export function Palette({
     </aside>
   );
 }
+
+export const Palette = memo(PaletteView);
