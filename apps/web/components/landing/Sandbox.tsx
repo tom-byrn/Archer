@@ -40,7 +40,8 @@ import { toFlow } from "@/lib/toFlow";
 import { deriveDoc, useArchDoc } from "@/lib/useArchDoc";
 import { useIsDark } from "@/lib/useIsDark";
 import { SandboxInspector, type SandboxSelection } from "./SandboxInspector";
-import { SandboxTabs, sandboxTabs } from "./SandboxTabs";
+import { sandboxTabs } from "@/lib/sandboxTabs";
+import { SandboxTabs } from "./SandboxTabs";
 import { SandboxView } from "./SandboxView";
 import { SourcePane } from "./SourcePane";
 

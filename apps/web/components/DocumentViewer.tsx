@@ -6,6 +6,7 @@ import { ViewCanvas } from "./ViewCanvas";
 import { ViewSwitcher, type EditorView } from "./ViewSwitcher";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   compileForAgent,
   componentPaths,
@@ -18,7 +19,6 @@ import {
   type PlaneNode,
 } from "@archer/lang";
 import { lookupType } from "@archer/catalog";
-import { archLanguage } from "@/lib/archLanguage";
 import type { LinkState, TraceDirection } from "@/lib/deepLink";
 import { reach, reachCount, withHolders } from "@/lib/reach";
 import { linkReveal, linkTo, useDeepLink } from "@/lib/useDeepLink";
@@ -27,12 +27,14 @@ import { toFlow } from "@/lib/toFlow";
 import { deriveDoc } from "@/lib/useArchDoc";
 import { displayColor, useIsDark } from "@/lib/useIsDark";
 import { ArchCanvas, type CanvasCallbacks } from "./ArchCanvas";
-import { CodeEditor } from "./CodeMirror";
 import { ComponentDetails, PlaneDetails } from "./DetailPanel";
 import { LogoProvider } from "./logos";
 import { TraceBar, type Trace, type TraceControl } from "./Trace";
 import { GlyphSwatch } from "./nodes";
 import { Button, Chip, Icon, IconButton, Kbd, Menu, SidePanel, cx, relativeTime } from "./ui";
+
+// The code pane starts closed; CodeMirror loads when it first opens.
+const ArchSource = dynamic(() => import("./ArchSource").then((m) => m.ArchSource), { ssr: false });
 
 const resolveType = (tag: string) => {
   const entry = lookupType(tag);
@@ -91,7 +93,6 @@ function DocumentView({
   /** What a link that landed brings into view on the canvas. */
   const [reveal, setReveal] = useState<{ paths: string[]; nonce: number } | null>(null);
   const clearReveal = useCallback(() => setReveal(null), []);
-  const archExtensions = useMemo(() => [archLanguage()], []);
 
   const liveFocus = useMemo(
     () =>
@@ -315,7 +316,7 @@ function DocumentView({
               <Chip className="ml-2">read-only</Chip>
             </div>
             <div className="min-h-0 flex-1">
-              <CodeEditor value={source} readOnly extensions={archExtensions} className="h-full" />
+              <ArchSource value={source} className="h-full" />
             </div>
           </div>
         )}

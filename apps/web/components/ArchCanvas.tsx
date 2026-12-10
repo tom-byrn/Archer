@@ -31,13 +31,16 @@ import {
   type OnReconnect,
   type ResizeParams,
 } from "@xyflow/react";
-import { toPng } from "html-to-image";
 import { isShape, type Shape } from "@archer/lang";
 import { CELL, CONTEXT_PREFIX, type ArchEdge, type ArchNode } from "@/lib/toFlow";
 import { DND_MIME, DND_PLANE_MIME, DND_SHAPE_MIME } from "./Palette";
 import { OpenContext, ResizeContext, edgeTypes, nodeTypes } from "./nodes";
 import { Icon } from "./ui";
 import "./canvas.css";
+
+// PNG export is rare; html-to-image loads when it's first used.
+const toPng = (...args: Parameters<typeof import("html-to-image").toPng>) =>
+  import("html-to-image").then((m) => m.toPng(...args));
 
 export interface DragEndInfo {
   topLeft: { x: number; y: number };

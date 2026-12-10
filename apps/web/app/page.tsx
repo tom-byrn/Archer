@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
-import { format, parse } from "@archer/lang";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useWorkspace, type WorkspaceSummary } from "@/lib/workspace";
@@ -53,7 +52,9 @@ type Pending =
   | null;
 
 /** Rewrite the document header title, keeping the rest of the source intact. */
-const withTitle = (source: string, title: string): string => {
+const withTitle = async (source: string, title: string): Promise<string> => {
+  // The language loads on demand: the dashboard otherwise only needs it for previews.
+  const { format, parse } = await import("@archer/lang");
   try {
     const { doc } = parse(source);
     return format({ ...doc, title });
@@ -512,7 +513,7 @@ function Dashboard() {
       id: doc._id,
       workspaceId,
       title,
-      source: withTitle(doc.source, title),
+      source: await withTitle(doc.source, title),
     });
   };
   const del = async (doc: DocRow) => {

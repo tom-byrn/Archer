@@ -2,6 +2,7 @@
 
 import { renderViewSvg } from "@/lib/viewSvg";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   EMPTY_PLANE_SIZE,
   addComponent,
@@ -94,7 +95,6 @@ import {
   type CanvasCallbacks,
   type ContextTarget,
 } from "./ArchCanvas";
-import { CodePane } from "./CodePane";
 import {
   CommandPalette,
   type PaletteCommand,
@@ -148,6 +148,9 @@ import {
   relativeTime,
   type MenuItem,
 } from "./ui";
+
+// The code pane starts closed; its CodeMirror bundle loads after the canvas.
+const CodePane = dynamic(() => import("./CodePane").then((m) => m.CodePane), { ssr: false });
 
 /**
  * What the editor has open, which decides what it offers beyond editing.
