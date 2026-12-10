@@ -17,6 +17,7 @@ import {
   type MachineNode,
   type ModelNode,
 } from "@archer/lang";
+import { DataModelLegend } from "./DataModelLegend";
 import { FitWidth } from "./FitWidth";
 import { FlowDiagram, ModelDiagram, StatesDiagram, nodeKey } from "./ViewDiagrams";
 import { Button, Icon, cx } from "./ui";
@@ -179,6 +180,7 @@ export function ViewCanvas({
         )}
       </div>
 
+      {view.kind === "entities" && !empty && <DataModelLegend className="absolute bottom-4 right-4 z-10" />}
       {overlay ?? simBar}
       {!overlay && !simBar && !empty && (!readOnly || view.kind === "states" || (view.kind === "flow" && onPlay)) && (
         <div

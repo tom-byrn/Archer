@@ -368,6 +368,13 @@ export function StatesDiagram({ doc, machine, selected, onSelect, className, pla
 
 /* ----------------------------------------------------------- Data model */
 
+type LineEnd = { x: number; y: number; dir: 1 | -1 };
+/** A reference's end at the entity holding it: crow's foot and bar (one or many). */
+export const crow = (p: LineEnd) =>
+  `M${p.x} ${p.y - 6} L${p.x + p.dir * 10} ${p.y} L${p.x} ${p.y + 6} M${p.x + p.dir * 12} ${p.y - 6} V${p.y + 6}`;
+/** Its end at the entity referred to: two bars (exactly one). */
+export const bar = (p: LineEnd) => `M${p.x + p.dir * 6} ${p.y - 6} V${p.y + 6} M${p.x + p.dir * 10} ${p.y - 6} V${p.y + 6}`;
+
 export function ModelDiagram({ doc, model, selected, onSelect, className, placed, onPlace, zoom }: DiagramProps & { model: ModelNode }) {
   const base = useMemo(() => layoutModel(model, placed), [model, placed]);
   const drag = useNodeDrag(base.boxes, onSelect, onPlace && ((id, b) => onPlace(id, toCells(b))), zoom);
@@ -378,9 +385,6 @@ export function ModelDiagram({ doc, model, selected, onSelect, className, placed
     return layoutModel(model, new Map([...(placed ?? new Map()), [drag.dragging, [at.x / VIEW_CELL, at.y / VIEW_CELL] as const]]));
   }, [base, drag.boxes, drag.dragging, model, placed]);
   const on = model.on ? findComponent(doc, model.on) : undefined;
-  const crow = (p: { x: number; y: number; dir: 1 | -1 }) =>
-    `M${p.x} ${p.y - 6} L${p.x + p.dir * 10} ${p.y} L${p.x} ${p.y + 6} M${p.x + p.dir * 12} ${p.y - 6} V${p.y + 6}`;
-  const bar = (p: { x: number; y: number; dir: 1 | -1 }) => `M${p.x + p.dir * 6} ${p.y - 6} V${p.y + 6} M${p.x + p.dir * 10} ${p.y - 6} V${p.y + 6}`;
   return (
     <div className={cx("relative select-none", className)} style={{ width: layout.width, height: layout.height }} onClick={clear(onSelect)}>
       <svg width={layout.width} height={layout.height} className="absolute inset-0" role="img" aria-label={`Data model: ${model.name ?? model.id}`} onClick={clear(onSelect)}>
