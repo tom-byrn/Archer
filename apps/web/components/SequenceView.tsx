@@ -147,16 +147,16 @@ export function SequenceView({
         <div
           role="toolbar"
           aria-label="Sequence steps"
-          className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-line bg-surface p-1 shadow-md"
+          className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-xl border border-line bg-surface p-1 shadow-md"
         >
           <ToolButton onClick={() => addMessage("->")} title="Add a call after the selected step">
-            <b className="mono">-&gt;</b> Call
+            <b className="text-accent">-&gt;</b> Call
           </ToolButton>
           <ToolButton onClick={() => addMessage("-->")} title="Add a reply after the selected step">
-            <b className="mono">--&gt;</b> Reply
+            <b className="text-accent">--&gt;</b> Reply
           </ToolButton>
           <ToolButton onClick={() => addMessage("~>")} title="Add an async call after the selected step">
-            <b className="mono">~&gt;</b> Async
+            <b className="text-accent">~&gt;</b> Async
           </ToolButton>
           <span className="mx-1 h-4 w-px bg-line" />
           <ToolButton
@@ -195,7 +195,7 @@ function ToolButton({ children, onClick, title }: { children: React.ReactNode; o
       title={title}
       onClick={onClick}
       className={cx(
-        "flex h-7 items-center gap-1.5 rounded-md px-2 text-sm text-ink transition-colors hover:bg-surface-2",
+        "flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-ink transition-colors hover:bg-surface-2",
       )}
     >
       {children}

@@ -1,0 +1,80 @@
+/* Sequence, flow, state and data-model views: tokens only, no monospace. */
+
+/* Step number badge on a message label. */
+.seq-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-2);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.seq-badge.is-on {
+  background: var(--accent);
+  color: #fff;
+}
+.seq-badge.is-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* Protocol tag pill (http, grpc…). */
+.seq-proto {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+/* Fragment label: kind in a hue pill, condition beside it. */
+.seq-frag {
+  height: 22px;
+}
+.seq-frag-kind {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fh) 16%, var(--surface));
+  color: color-mix(in srgb, var(--fh) 75%, var(--ink));
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.seq-frag.is-on .seq-frag-kind {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Small pills used by the view diagrams and inspectors. */
+.v-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-2);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+.v-pill.pk {
+  background: color-mix(in srgb, var(--hue-4) 20%, var(--surface));
+  color: color-mix(in srgb, var(--hue-4) 70%, var(--ink));
+}
+.v-pill.fk {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.v-pill.uq {
+  background: color-mix(in srgb, var(--hue-3) 18%, var(--surface));
+  color: color-mix(in srgb, var(--hue-3) 70%, var(--ink));
+}

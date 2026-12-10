@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { VIEW_KINDS, VIEW_LABELS, allViews, type ArchDoc, type ViewKind } from "@archer/lang";
 import { ComponentPicker } from "./ViewInspector";
+import "./views.css";
 import { Button, Dialog, Icon, Input, Menu, cx, type MenuItem } from "./ui";
 import { VIEW_ICONS, viewSize } from "./viewKinds";
 
@@ -159,7 +160,7 @@ export function NewViewDialog({
                 <span className="flex items-center gap-2 text-sm font-semibold text-ink">
                   <KindIcon className="h-4 w-4 text-accent" />
                   {VIEW_LABELS[k].one.replace(/^./, (c) => c.toUpperCase())}
-                  <code className="mono ml-auto text-xs font-normal text-ink-3">{k}</code>
+                  <span className="v-pill ml-auto">{k}</span>
                 </span>
                 <span className="text-sm text-ink-2">{KIND_BLURBS[k]}</span>
               </button>
