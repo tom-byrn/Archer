@@ -166,8 +166,8 @@ function EdgeLabels({ routes, selected, onSelect }: { routes: RoutedEdge[]; sele
             type="button"
             onClick={() => onSelect?.(edgeKey(r.index))}
             className={cx(
-              "absolute -translate-y-1/2 whitespace-nowrap rounded-sm bg-ground px-1 text-xs",
-              selected === edgeKey(r.index) ? "font-semibold text-accent" : "text-ink-2",
+              "absolute -translate-y-1/2 whitespace-nowrap rounded-full border bg-surface px-2 py-px text-xs shadow-sm",
+              selected === edgeKey(r.index) ? "border-accent font-semibold text-accent" : "border-line text-ink-2",
             )}
             style={{ left: r.label.x, top: r.label.y }}
           >
@@ -207,11 +207,20 @@ export function FlowDiagram({ doc, flow, selected, onSelect, className, placed, 
             y={l.y}
             width={layout.width - 64}
             height={l.h}
-            style={{ fill: i % 2 ? "transparent" : "color-mix(in srgb, var(--surface-2) 55%, transparent)", stroke: "var(--line)", strokeWidth: 1 }}
+            rx={14}
+            style={{ fill: "color-mix(in srgb, var(--surface) 55%, transparent)", stroke: "var(--line)", strokeWidth: 1 }}
           />
         ))}
         {layout.lanes.map((l, i) => (
-          <line key={`d${i}`} x1={32 + LANE_HEAD} x2={32 + LANE_HEAD} y1={l.y} y2={l.y + l.h} style={{ stroke: "var(--line)" }} />
+          <rect
+            key={`d${i}`}
+            x={32}
+            y={l.y}
+            width={LANE_HEAD}
+            height={l.h}
+            rx={14}
+            style={{ fill: "color-mix(in srgb, var(--accent) 5%, var(--surface-2))", stroke: "var(--line)", strokeWidth: 1 }}
+          />
         ))}
         <Edges routes={routes} selected={selected} onSelect={onSelect} marker={marker} />
       </svg>
@@ -225,8 +234,12 @@ export function FlowDiagram({ doc, flow, selected, onSelect, className, placed, 
               <span className="text-ink-3">No lane</span>
             ) : (
               <>
-                {c && <Glyph tag={c.type} color={c.color} icon={c.icon} size={18} className="shrink-0" />}
-                <span className={cx("min-w-0 truncate font-medium", c ? "text-ink" : "text-danger")}>{c?.name ?? key}</span>
+                {c && (
+                  <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-surface shadow-sm">
+                    <Glyph tag={c.type} color={c.color} icon={c.icon} size={16} />
+                  </span>
+                )}
+                <span className={cx("min-w-0 truncate font-semibold", c ? "text-ink" : "text-danger")}>{c?.name ?? key}</span>
               </>
             )}
           </div>
@@ -245,9 +258,13 @@ export function FlowDiagram({ doc, flow, selected, onSelect, className, placed, 
           return (
             <button key={n.id} type="button" {...bound} title={n.name ?? n.id} aria-label={`${n.node} ${n.name ?? n.id}`} className="absolute" style={{ ...bound.style, left: b.x, top: b.y, width: b.w, height: b.h }}>
               <span
-                className={cx("block h-full w-full rounded-full", ring, n.node === "start" ? "bg-ink" : "border-2 border-ink p-[4px]")}
+                className={cx(
+                  "block h-full w-full rounded-full",
+                  ring,
+                  n.node === "start" ? "bg-gradient-brand shadow-md" : "border-2 border-accent bg-surface p-[4px] shadow-sm",
+                )}
               >
-                {n.node === "end" && <span className="block h-full w-full rounded-full bg-ink" />}
+                {n.node === "end" && <span className="block h-full w-full rounded-full bg-accent" />}
               </span>
               {n.name && (
                 <span className="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap text-xs text-ink-2">{n.name}</span>
@@ -260,7 +277,8 @@ export function FlowDiagram({ doc, flow, selected, onSelect, className, placed, 
               <svg width={b.w} height={b.h} className="absolute inset-0" aria-hidden>
                 <path
                   d={`M${b.w / 2} 1 L${b.w - 1} ${b.h / 2} L${b.w / 2} ${b.h - 1} L1 ${b.h / 2} Z`}
-                  style={{ fill: "var(--surface)", stroke: on ? "var(--accent)" : "var(--line-2)", strokeWidth: on ? 2 : 1.25 }}
+                  strokeLinejoin="round"
+                  style={{ fill: "color-mix(in srgb, var(--accent) 7%, var(--surface))", stroke: on ? "var(--accent)" : "color-mix(in srgb, var(--accent) 35%, var(--line))", strokeWidth: on ? 2 : 1.25 }}
                 />
               </svg>
               <span className="relative max-w-[70%] text-center text-sm leading-tight text-ink">{label}</span>

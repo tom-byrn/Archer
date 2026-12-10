@@ -279,7 +279,7 @@ function PayloadCard({
   return (
     <div className="mt-2 overflow-hidden rounded-md border border-line first:mt-0">
       <div className="flex h-7 items-center gap-1.5 border-b border-line bg-surface-2 pl-2.5 pr-1">
-        <span className="mono min-w-0 flex-1 truncate text-sm font-semibold">{name}</span>
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{name}</span>
         <Segmented
           mono
           value={fmt}
@@ -399,8 +399,8 @@ function PayloadsSection({
 /** A read-only property, its label lined up with the form's (PropertyRow). */
 function ReadRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[88px_1fr] items-start gap-x-3 py-1">
-      <dt className="min-w-0 truncate text-sm leading-5 text-ink-2">{label}</dt>
+    <div className="grid grid-cols-[88px_1fr] items-start gap-x-3 py-1.5">
+      <dt className="min-w-0 truncate text-sm font-medium leading-5 text-ink-3">{label}</dt>
       <dd className="min-w-0 text-base text-ink">{children}</dd>
     </div>
   );
@@ -419,12 +419,12 @@ function PayloadReadout({ payload }: { payload: PayloadNode }) {
   );
   const extensions = useMemo(() => langFor(format), [format]);
   return (
-    <div className="mt-2 overflow-hidden rounded-md border border-line first:mt-0">
-      <div className="flex h-7 items-center gap-1.5 border-b border-line bg-surface-2 pl-2.5 pr-1.5">
-        <span className="mono min-w-0 flex-1 truncate text-sm font-semibold">{payload.name}</span>
+    <div className="mt-2 min-w-0 max-w-full overflow-hidden rounded-lg border border-line bg-surface first:mt-0">
+      <div className="flex h-8 items-center gap-1.5 border-b border-line bg-surface-2/60 pl-3 pr-2">
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{payload.name}</span>
         <Chip>{format}</Chip>
       </div>
-      <div className="bg-[var(--code-bg)]" style={{ maxHeight: 280, overflow: "auto" }}>
+      <div className="min-w-0 max-w-full bg-[var(--code-bg)]" style={{ maxHeight: 280, overflow: "auto" }}>
         {format === "markdown" ? (
           <Markdown source={content} />
         ) : table ? (
@@ -441,7 +441,7 @@ function PayloadReadout({ payload }: { payload: PayloadNode }) {
 function PayloadReadouts({ payloads }: { payloads: PayloadNode[] }) {
   if (payloads.length === 0) return null;
   return (
-    <Section title="Payloads">
+    <Section title="Payloads" action={<Chip>{payloads.length}</Chip>}>
       {payloads.map((p) => (
         <PayloadReadout key={p.name} payload={p} />
       ))}
@@ -489,109 +489,130 @@ export function ComponentDetails({
   return (
     <>
       {code.viewer}
-      <Section title="Component">
-        <dl>
-          <ReadRow label="Type">
-            {node.type === undefined ? (
-              <span className="text-ink-3">Untyped</span>
-            ) : (
-              <span className="flex min-w-0 items-center gap-1.5">
-                <Glyph tag={node.type} color={custom?.color} glyph={custom?.glyph} size={14} className="shrink-0" />
-                {typeName && <span className="truncate">{typeName}</span>}
-                <span className="mono truncate text-xs text-ink-3">@{node.type}</span>
-              </span>
-            )}
-          </ReadRow>
+      <section className="border-b border-line px-4 py-4">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {node.type === undefined ? (
+            <Chip>Untyped</Chip>
+          ) : (
+            <Chip tone="accent" className="h-6 gap-1.5 pl-1.5">
+              <Glyph tag={node.type} color={custom?.color} glyph={custom?.glyph} size={12} className="shrink-0" />
+              {typeName ?? node.type}
+            </Chip>
+          )}
           {node.shape !== undefined && (
-            <ReadRow label="Shape">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <ShapeIcon shape={shapeOf(node)} width={18} className="text-ink-2" />
-                {isShape(node.shape) ? (
-                  <span className="truncate">{SHAPE_INFO[node.shape].name}</span>
-                ) : (
-                  <span className="truncate text-ink-3">
-                    <span className="mono">{node.shape}</span> (unknown, drawn as a box)
-                  </span>
-                )}
-              </span>
-            </ReadRow>
+            <Chip className="h-6 gap-1.5 pl-1.5">
+              <ShapeIcon shape={shapeOf(node)} width={14} className="text-ink-2" />
+              {isShape(node.shape) ? SHAPE_INFO[node.shape].name : `${node.shape} (unknown, drawn as a box)`}
+            </Chip>
           )}
-          <ReadRow label="Description">
-            {node.desc ? (
-              <p className="whitespace-pre-wrap break-words">{node.desc}</p>
-            ) : (
-              <span className="text-ink-3">No description</span>
-            )}
-          </ReadRow>
-          {sources.length > 0 && (
-            <ReadRow label={sources.length > 1 ? "Sources" : "Source"}>
-              <ul className="flex flex-col gap-1">
-                {sources.map((src, i) => {
-                  const href = sourceHref(src, repo);
-                  return (
-                    <li key={`${i}:${src}`}>
-                      {code.canView(src) ? (
-                        <span className="flex items-start gap-1">
-                          <button
-                            type="button"
-                            onClick={() => code.view(src)}
-                            title="View code"
-                            className="mono min-w-0 break-all text-left text-sm text-accent hover:underline"
-                          >
-                            <Icon.Code className="mr-1 inline h-3 w-3 align-[-1px]" />
-                            {src}
-                          </button>
-                          {href && (
-                            <a
-                              href={href}
-                              target="_blank"
-                              rel="noreferrer"
-                              aria-label={`Open ${src} on GitHub`}
-                              title="Open on GitHub"
-                              className="mt-0.5 shrink-0 text-ink-3 hover:text-ink"
-                            >
-                              <Icon.External className="h-3 w-3" />
-                            </a>
-                          )}
-                        </span>
-                      ) : href ? (
-                        <a
-                          href={href}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mono break-all text-sm text-accent hover:underline"
-                        >
-                          {src}
-                          <Icon.External className="ml-1 inline h-3 w-3 align-middle" />
-                        </a>
-                      ) : (
-                        <span className="mono break-all text-sm">{src}</span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </ReadRow>
-          )}
-          {inside > 0 && (
-            <ReadRow label="Inside">
-              <span className="flex items-center gap-2">
-                {inside} component{inside === 1 ? "" : "s"}
-                {onOpen && (
-                  <button
-                    type="button"
-                    onClick={onOpen}
-                    className="inline-flex items-center gap-0.5 text-sm text-accent hover:underline"
-                  >
-                    Open
-                    <Icon.ChevronRight className="h-3 w-3" />
-                  </button>
-                )}
-              </span>
-            </ReadRow>
-          )}
-        </dl>
-      </Section>
+        </div>
+        {node.desc ? (
+          <p className="mt-3 whitespace-pre-wrap break-words text-base leading-relaxed text-ink-2">{node.desc}</p>
+        ) : (
+          <p className="mt-3 text-base text-ink-3">No description</p>
+        )}
+      </section>
+      {inside > 0 && (
+        <Section
+          title="Inside"
+          action={
+            <span className="flex items-center gap-2">
+              {onOpen && (
+                <button
+                  type="button"
+                  onClick={onOpen}
+                  className="inline-flex items-center gap-0.5 text-sm font-medium text-accent hover:underline"
+                >
+                  Open
+                  <Icon.ChevronRight className="h-3 w-3" />
+                </button>
+              )}
+              <Chip>{inside}</Chip>
+            </span>
+          }
+        >
+          <ul className="flex flex-col gap-1">
+            {node.children.map((child) => {
+              const childCustom = library?.items.find((t) => t.tag === child.type);
+              return (
+                <li
+                  key={child.id}
+                  className="flex min-w-0 items-center gap-2 rounded-lg border border-line bg-surface-2/50 px-2.5 py-1.5"
+                >
+                  <Glyph
+                    tag={child.type}
+                    color={resolveColor(child.color) ?? childCustom?.color}
+                    glyph={childCustom?.glyph}
+                    icon={child.icon}
+                    size={14}
+                    className="shrink-0"
+                  />
+                  <span className="min-w-0 flex-1 truncate text-base text-ink">{child.name ?? child.id}</span>
+                  {child.type && (
+                    <span className="shrink-0 truncate text-xs text-ink-3">
+                      {childCustom?.name ?? lookupType(child.type)?.name ?? child.type}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Section>
+      )}
+      {sources.length > 0 && (
+        <Section title={sources.length > 1 ? "Source files" : "Source file"} action={<Chip>{sources.length}</Chip>}>
+          <ul className="flex flex-col gap-1">
+            {sources.map((src, i) => {
+              const href = sourceHref(src, repo);
+              const card =
+                "flex min-w-0 items-center gap-2 rounded-lg border border-line bg-surface-2/50 px-2.5 py-1.5 text-left text-sm";
+              return (
+                <li key={`${i}:${src}`} className="flex min-w-0 items-center gap-1">
+                  {code.canView(src) ? (
+                    <button
+                      type="button"
+                      onClick={() => code.view(src)}
+                      title="View code"
+                      className={cx(card, "min-w-0 flex-1 text-ink hover:border-line-2 hover:bg-accent-soft")}
+                    >
+                      <Icon.Code className="h-3.5 w-3.5 shrink-0 text-accent" />
+                      <span className="min-w-0 break-all">{src}</span>
+                    </button>
+                  ) : href ? (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={cx(card, "min-w-0 flex-1 text-ink hover:border-line-2 hover:bg-accent-soft")}
+                    >
+                      <Icon.File className="h-3.5 w-3.5 shrink-0 text-accent" />
+                      <span className="min-w-0 flex-1 break-all">{src}</span>
+                      <Icon.External className="h-3 w-3 shrink-0 text-ink-3" />
+                    </a>
+                  ) : (
+                    <span className={cx(card, "min-w-0 flex-1 text-ink")}>
+                      <Icon.File className="h-3.5 w-3.5 shrink-0 text-ink-3" />
+                      <span className="min-w-0 break-all">{src}</span>
+                    </span>
+                  )}
+                  {code.canView(src) && href && (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`Open ${src} on GitHub`}
+                      title="Open on GitHub"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink"
+                    >
+                      <Icon.External className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Section>
+      )}
       {trace && <TraceSection {...trace} />}
       {connections && <ConnectionsReadout {...connections} library={library} />}
       {connections && <ComponentSequences doc={connections.doc} path={connections.path} />}
@@ -655,8 +676,14 @@ function ConnectionRow({
   ].filter(Boolean);
   const body = (
     <>
-      <span title={label} className="flex h-5 w-4 shrink-0 items-center justify-center text-ink-3">
-        <Arrow className="h-3.5 w-3.5" />
+      <span
+        title={label}
+        className={cx(
+          "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
+          active ? "bg-accent text-surface" : "bg-accent-soft text-accent",
+        )}
+      >
+        <Arrow className="h-3 w-3" />
         <span className="sr-only">{label}</span>
       </span>
       <span className="min-w-0 flex-1">
@@ -671,25 +698,31 @@ function ConnectionRow({
                 size={14}
                 className="shrink-0"
               />
-              <span className="truncate">{farNode.name ?? farNode.id}</span>
+              <span className="truncate font-medium">{farNode.name ?? farNode.id}</span>
             </>
           ) : (
-            <span className="mono truncate text-sm">{farKey}</span>
+            <span className="truncate text-sm">{farKey}</span>
           )}
-          {conn.type && <span className="mono ml-auto shrink-0 pl-2 text-xs text-ink-3">@{conn.type}</span>}
         </span>
         {detail.length > 0 && (
           <span className="block truncate text-xs leading-4 text-ink-3">{detail.join(" · ")}</span>
         )}
       </span>
-      {conn.payloads.length > 0 && (
-        <Chip>
-          {conn.payloads.length} payload{conn.payloads.length === 1 ? "" : "s"}
-        </Chip>
-      )}
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        {conn.type && <Chip tone="accent">{conn.type}</Chip>}
+        {conn.payloads.length > 0 && (
+          <Chip>
+            {conn.payloads.length} payload{conn.payloads.length === 1 ? "" : "s"}
+          </Chip>
+        )}
+      </span>
     </>
   );
-  const row = "flex w-full items-start gap-2 rounded-md px-1.5 py-1 text-left text-base text-ink";
+  const row = cx(
+    "relative flex w-full items-start gap-2.5 rounded-lg border px-2.5 py-2 text-left text-base text-ink",
+    active ? "border-accent/40 bg-accent-soft" : "border-line bg-surface-2/50",
+  );
+  const indicator = active && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-accent" />;
   const title = `${label}: ${pathToString(conn.source)} ${conn.arrow} ${pathToString(conn.target)}`;
   return onClick ? (
     <li>
@@ -707,8 +740,9 @@ function ConnectionRow({
           e.preventDefault();
           onOpen();
         }}
-        className={cx(row, active ? "bg-accent-soft" : "hover:bg-surface-2")}
+        className={cx(row, !active && "hover:border-line-2 hover:bg-surface-2")}
       >
+        {indicator}
         {body}
       </button>
     </li>
@@ -733,7 +767,7 @@ function ConnectionsReadout({
       {links.length === 0 ? (
         <p className="py-1 text-base text-ink-3">No connections</p>
       ) : (
-        <ul className="-mx-1.5 flex flex-col">
+        <ul className="flex flex-col gap-1.5">
           {links.map((link) => {
             const key = connectionKey(link.conn);
             const open = onSelectConnection && (() => onSelectConnection(key));
@@ -796,7 +830,7 @@ export function PlaneDetails({
             <span className="flex min-w-0 items-center gap-1.5">
               <Glyph tag={plane.type} color={custom?.color} glyph={custom?.glyph} size={14} className="shrink-0" />
               {typeName && <span className="truncate">{typeName}</span>}
-              <span className="mono truncate text-xs text-ink-3">@{plane.type}</span>
+              
             </span>
           )}
         </ReadRow>
@@ -861,7 +895,7 @@ function Endpoint({
 }) {
   const key = pathToString(path);
   const node = findComponent(doc, path);
-  if (!node) return <span className="mono break-all text-sm">{key}</span>;
+  if (!node) return <span className="break-all text-sm">{key}</span>;
   const custom = library.items.find((t) => t.tag === node.type);
   const name = node.name ?? node.id;
   return (
@@ -880,7 +914,7 @@ function Endpoint({
         className="shrink-0"
       />
       <span className="truncate">{name}</span>
-      {key !== name && <span className="mono truncate text-xs text-ink-3">{key}</span>}
+      {key !== name && <span className="truncate text-xs text-ink-3">{key}</span>}
     </button>
   );
 }
@@ -909,11 +943,11 @@ function ConnectionDetails({
           </ReadRow>
           <ReadRow label="Direction">
             {ARROW_NAMES[conn.arrow]}
-            <span className="mono pl-1.5 text-sm text-ink-3">{conn.arrow}</span>
+            <span className="pl-1.5 text-sm text-ink-3">{conn.arrow}</span>
           </ReadRow>
           <ReadRow label="Type">
             {conn.type ? (
-              <span className="mono text-sm">{conn.type}</span>
+              <Chip tone="accent">{conn.type}</Chip>
             ) : (
               <span className="text-ink-3">Untyped</span>
             )}
@@ -1048,22 +1082,22 @@ function ComponentInspector({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2.5 border-b border-line px-3">
+      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4">
         {(node.type !== undefined || isIcon(node.icon)) && (
           <GlyphSwatch
             tag={node.type}
             color={own ?? custom?.color}
             glyph={custom?.glyph}
             icon={node.icon}
-            box={24}
-            size={15}
+            box={32}
+            size={18}
             background={`${accent}1a`}
-            className="rounded-sm"
+            className="rounded-lg"
           />
         )}
         <div className="min-w-0 flex-1 leading-tight" title={node.name ?? node.id}>
-          <div className="truncate text-base font-semibold">{node.name ?? node.id}</div>
-          <div className="mono truncate text-xs text-ink-3">{path}</div>
+          <div className="truncate text-lg font-semibold">{node.name ?? node.id}</div>
+          <div className="truncate text-xs text-ink-3">{path}</div>
         </div>
         {actions.length > 0 && (
           <Menu
@@ -1083,9 +1117,9 @@ function ComponentInspector({
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {node.use !== undefined && files && (
-          <div className="m-3 mb-0 rounded-md border border-line bg-surface-2 p-2.5">
-            <div className="text-xs font-medium uppercase tracking-wide text-ink-3">Stored in</div>
-            <div className="mono mt-1 flex items-center gap-1.5 break-all text-sm text-ink">
+          <div className="m-4 mb-0 rounded-lg border border-line bg-surface-2/50 p-3">
+            <div className="text-sm font-semibold">Stored in</div>
+            <div className="mt-1 flex items-center gap-1.5 break-all text-sm text-ink">
               <Icon.File className="h-3.5 w-3.5 shrink-0 text-accent" />
               {files.fileOf(segments)}
             </div>
@@ -1319,9 +1353,9 @@ function PlaneInspector({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2.5 border-b border-line px-3">
+      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4">
         {plane.type === undefined ? (
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-surface-2 text-ink-2">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-ink-2">
             <Icon.Plane className="h-3.5 w-3.5" />
           </span>
         ) : (
@@ -1329,15 +1363,15 @@ function PlaneInspector({
             tag={plane.type}
             color={custom?.color}
             glyph={custom?.glyph}
-            box={24}
-            size={15}
+            box={32}
+            size={18}
             background={`${accent}1a`}
-            className="rounded-sm"
+            className="rounded-lg"
           />
         )}
         <div className="min-w-0 flex-1 leading-tight" title={plane.name ?? plane.id}>
-          <div className="truncate text-base font-semibold">{plane.name ?? plane.id}</div>
-          <div className="mono truncate text-xs text-ink-3">plane · {path}</div>
+          <div className="truncate text-lg font-semibold">{plane.name ?? plane.id}</div>
+          <div className="truncate text-xs text-ink-3">plane · {path}</div>
         </div>
         {actions.length > 0 && (
           <Menu
@@ -1467,8 +1501,8 @@ function ConnectionInspector({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3">
-        <span className="mono min-w-0 flex-1 truncate text-sm font-semibold">
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4">
+        <span className="min-w-0 flex-1 truncate text-base font-semibold">
           {pathToString(conn.source)}
           <span className="px-1.5 text-ink-3">{conn.arrow === "<->" ? "↔" : conn.arrow === "--" ? "—" : "→"}</span>
           {pathToString(conn.target)}
@@ -1608,7 +1642,7 @@ function MultiInspector({
   ].filter(Boolean);
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3">
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4">
         <span className="min-w-0 flex-1 truncate text-base font-semibold">
           {parts.join(", ")} selected
         </span>
@@ -1661,7 +1695,7 @@ function MultiInspector({
                     <Glyph tag={c.type} size={14} />
                   )}
                   <span className="min-w-0 flex-1 truncate text-sm text-ink">{c.name}</span>
-                  <span className="mono shrink-0 truncate text-xs text-ink-3">{c.path}</span>
+                  <span className="shrink-0 truncate text-xs text-ink-3">{c.path}</span>
                 </button>
               ))}
             </div>

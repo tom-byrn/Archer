@@ -283,7 +283,7 @@ export function PropertyRow({
 }) {
   return (
     <div className={cx("grid grid-cols-[88px_1fr] gap-x-3 py-1", align === "start" ? "items-start" : "items-center")}>
-      <div className={cx("min-w-0 truncate text-sm text-ink-2", align === "start" && "pt-1.5")} title={hint}>
+      <div className={cx("min-w-0 truncate text-sm font-medium text-ink-3", align === "start" && "pt-1.5")} title={hint}>
         {label}
       </div>
       <div className="min-w-0">{children}</div>
@@ -304,12 +304,12 @@ export function Section({
   className?: string;
 }) {
   return (
-    <section className={cx("border-b border-line px-3 py-2.5 last:border-b-0", className)}>
-      <div className="flex h-6 items-center">
-        <span className="eyebrow">{title}</span>
+    <section className={cx("border-b border-line px-4 py-4 last:border-b-0", className)}>
+      <div className="flex h-6 items-center gap-2">
+        <span className="text-sm font-semibold text-ink">{title}</span>
         {action && <span className="ml-auto">{action}</span>}
       </div>
-      <div className="pt-1">{children}</div>
+      <div className="pt-2">{children}</div>
     </section>
   );
 }
@@ -682,7 +682,7 @@ export function Chip({
   return (
     <span
       className={cx(
-        "inline-flex h-5 items-center gap-1 rounded-sm px-1.5 text-xs font-semibold",
+        "inline-flex h-5 items-center gap-1 rounded-full px-2 text-xs font-medium tabular-nums",
         tones[tone],
         className,
       )}
