@@ -186,6 +186,34 @@ const joinCls = (...parts: Array<string | undefined | false>) =>
 
 const EMPTY: readonly string[] = [];
 
+/** A function with a fixed identity that always calls the latest `fn`, so handlers don't redraw what they're passed to. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function useStable<F extends (...args: any[]) => unknown>(fn: F): F {
+  const ref = useRef(fn);
+  ref.current = fn;
+  return useCallback((...args: Parameters<F>) => ref.current(...args), []) as F;
+}
+
+/**
+ * `list` with each item swapped for the previous render's object when it's
+ * shallowly equal, so React Flow only revisits the nodes and edges that changed.
+ */
+function useStableItems<T extends { id: string }>(list: T[]): T[] {
+  const prev = useRef(new Map<string, T>());
+  return useMemo(() => {
+    const out = list.map((item) => {
+      const old = prev.current.get(item.id);
+      if (!old) return item;
+      const a = old as Record<string, unknown>;
+      const b = item as Record<string, unknown>;
+      const keys = Object.keys(b);
+      return keys.length === Object.keys(a).length && keys.every((k) => a[k] === b[k]) ? old : item;
+    });
+    prev.current = new Map(out.map((item) => [item.id, item]));
+    return out;
+  }, [list]);
+}
+
 /** The component a node stands for: its own path, or for a context node the outside one's. */
 const pathOf = (id: string) => (id.startsWith(CONTEXT_PREFIX) ? id.slice(CONTEXT_PREFIX.length) : id);
 
@@ -669,14 +697,17 @@ function CanvasInner({
     menu(target, { x: e.clientX, y: e.clientY });
   };
 
+  const stableNodes = useStableItems(styledNodes);
+  const stableEdges = useStableItems(styledEdges);
+
   return (
     <ResizeContext.Provider value={editable && callbacks.onResize ? onResizeEnd : null}>
       <OpenContext.Provider value={embedded ? null : callbacks.onDrillIn}>
         <ReactFlow
           ref={wrapper}
           className={playback ? "arch-playing" : undefined}
-          nodes={styledNodes}
-          edges={styledEdges}
+          nodes={stableNodes}
+          edges={stableEdges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
@@ -687,7 +718,7 @@ function CanvasInner({
           onPointerLeave={() => {
             pointer.current = null;
           }}
-          onNodeDragStart={(e, node) => {
+          onNodeDragStart={useStable((e, node) => {
             setBusy(true);
             // The embedded canvas can't pan, so keep drags inside the box it shows.
             if (embedded && wrapper.current) {
@@ -699,26 +730,26 @@ function CanvasInner({
             // Dragging an unselected node selects it (React Flow does the same internally).
             if (controlled && !selRef.current.nodes.has(node.id))
               callbacks.onSelectNode(node.id, isAdditive(e));
-          }}
-          onNodeDrag={onNodeDrag}
-          onNodeDragStop={(_e, node, dragged) => commitDrag(dragged.length > 0 ? dragged : [node])}
+          })}
+          onNodeDrag={useStable(onNodeDrag)}
+          onNodeDragStop={useStable((_e, node, dragged) => commitDrag(dragged.length > 0 ? dragged : [node]))}
           onConnectStart={() => setBusy(true)}
           onConnectEnd={() => setBusy(false)}
-          onConnect={onConnect}
-          onReconnect={onReconnect}
-          onReconnectStart={() => setBusy(true)}
-          onReconnectEnd={() => setBusy(false)}
+          onConnect={useStable(onConnect)}
+          onReconnect={useStable(onReconnect)}
+          onReconnectStart={useStable(() => setBusy(true))}
+          onReconnectEnd={useStable(() => setBusy(false))}
           edgesReconnectable={editable && callbacks.onReconnect !== undefined}
-          onDelete={onDelete}
-          onNodeMouseEnter={(_e, n) => setHover({ kind: "node", id: n.id })}
-          onNodeMouseLeave={() => setHover(null)}
-          onEdgeMouseEnter={(_e, edge) => setHover({ kind: "edge", id: edge.id })}
-          onEdgeMouseLeave={() => setHover(null)}
-          onNodeClick={(e, n) =>
+          onDelete={useStable(onDelete)}
+          onNodeMouseEnter={useStable((_e, n) => setHover({ kind: "node", id: n.id }))}
+          onNodeMouseLeave={useStable(() => setHover(null))}
+          onEdgeMouseEnter={useStable((_e, edge) => setHover({ kind: "edge", id: edge.id }))}
+          onEdgeMouseLeave={useStable(() => setHover(null))}
+          onNodeClick={useStable((e, n) =>
             n.type === "archContext"
               ? callbacks.onOpenContext?.(n.data.path)
               : callbacks.onSelectNode(n.id, isAdditive(e))
-          }
+          )}
           // Double-click opens a component. Caught on the way down: over a node
           // that can't be dragged (read-only), React Flow's double-click zoom
           // takes the event before onNodeDoubleClick would get it.
@@ -732,15 +763,15 @@ function CanvasInner({
             // Read-only, an empty component has nothing to show.
             if (editable || n.data.childCount > 0) callbacks.onDrillIn(n.id);
           }}
-          onEdgeClick={(e, edge) => {
+          onEdgeClick={useStable((e, edge) => {
             const i = (edge.data as { index?: number } | undefined)?.index;
             if (i !== undefined) callbacks.onSelectEdge(i, isAdditive(e));
-          }}
+          })}
           onPaneClick={() => callbacks.onClearSelection()}
           onSelectionEnd={() =>
             callbacks.onSelectMany?.(getNodes().filter((n) => n.selected).map((n) => n.id))
           }
-          onNodeContextMenu={(e, n) => {
+          onNodeContextMenu={useStable((e, n) => {
             if (n.type === "archContext") e.preventDefault();
             else
               openMenu(e, {
@@ -748,11 +779,11 @@ function CanvasInner({
                 path: n.id,
                 at: screenToFlowPosition({ x: e.clientX, y: e.clientY }),
               });
-          }}
-          onEdgeContextMenu={(e, edge) => {
+          })}
+          onEdgeContextMenu={useStable((e, edge) => {
             const i = (edge.data as { index?: number } | undefined)?.index;
             if (i !== undefined) openMenu(e, { kind: "edge", index: i });
-          }}
+          })}
           onPaneContextMenu={(e) =>
             openMenu(e, {
               kind: "pane",

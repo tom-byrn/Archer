@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { createContext, memo, useContext, useEffect, useMemo, useRef, type CSSProperties } from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -484,9 +484,9 @@ export function ArchContextNode({ data, width, height }: NodeProps<ArchNode>) {
 }
 
 export const nodeTypes = {
-  archComponent: ArchComponentNode,
-  archPlane: ArchPlaneNode,
-  archContext: ArchContextNode,
+  archComponent: memo(ArchComponentNode),
+  archPlane: memo(ArchPlaneNode),
+  archContext: memo(ArchContextNode),
 };
 
 /* ---------------------------------------------------------------- Edges */
@@ -653,5 +653,5 @@ export function ArchEdgeComponent({
 }
 
 export const edgeTypes = {
-  archEdge: ArchEdgeComponent,
+  archEdge: memo(ArchEdgeComponent),
 };
