@@ -5,6 +5,17 @@ import { findComponent, type ArchDoc, type SequenceNode } from "@archer/lang";
 import { HEAD_H, HEAD_W, layoutSequence, type SeqMessage } from "../lib/sequenceLayout";
 import { Glyph } from "./nodes";
 import { cx } from "./ui";
+import "./views.css";
+
+/** Each fragment kind gets its own hue so nested frames read apart. */
+const FRAG_HUE: Record<string, string> = {
+  loop: "var(--hue-2)",
+  opt: "var(--hue-4)",
+  alt: "var(--hue-6)",
+  par: "var(--hue-3)",
+};
+const fragHue = (k: string) => FRAG_HUE[k] ?? "var(--accent)";
+const fragLine = (k: string) => `color-mix(in srgb, ${fragHue(k)} 40%, var(--line))`;
 
 /**
  * A sequence drawn as a diagram: the participants' cards along the top (with
@@ -107,10 +118,10 @@ export function SequenceDiagram({
                 y={f.y}
                 width={f.w}
                 height={f.h}
-                rx={4}
+                rx={12}
                 style={{
-                  fill: "color-mix(in srgb, var(--surface-2) 45%, transparent)",
-                  stroke: on ? "var(--accent)" : "var(--edge)",
+                  fill: `color-mix(in srgb, ${fragHue(f.fragment)} 5%, transparent)`,
+                  stroke: on ? "var(--accent)" : fragLine(f.fragment),
                   strokeWidth: on ? 1.5 : 1,
                 }}
               />
@@ -121,7 +132,7 @@ export function SequenceDiagram({
                   x2={f.x + f.w}
                   y1={b.y + 4}
                   y2={b.y + 4}
-                  style={{ stroke: "var(--edge)", strokeDasharray: "5 4" }}
+                  style={{ stroke: fragLine(f.fragment), strokeDasharray: "4 4" }}
                 />
               ))}
             </g>
@@ -173,25 +184,24 @@ export function SequenceDiagram({
       </svg>
 
       {layout.frames.map((f) => (
-        <div key={f.key} className="pointer-events-none absolute" style={{ left: f.x, top: f.y, width: f.w }}>
+        <div
+          key={f.key}
+          className="pointer-events-none absolute"
+          style={{ left: f.x, top: f.y, width: f.w, "--fh": fragHue(f.fragment) } as React.CSSProperties}
+        >
           {f.branches.map((b) => (
             <button
               key={b.index}
               type="button"
               onClick={() => onSelect?.(f.key)}
               className={cx(
-                "pointer-events-auto absolute left-0 flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-br-md border-b border-r px-2 text-xs",
-                b.index === 0 ? "bg-surface-3" : "bg-transparent border-transparent",
-                f.key === selected ? "border-accent" : "border-[var(--edge)]",
+                "seq-frag pointer-events-auto absolute left-2.5 flex items-center gap-1.5 whitespace-nowrap text-xs",
+                f.key === selected && "is-on",
               )}
-              style={{ top: b.y - f.y + (b.index === 0 ? 0 : 6) }}
+              style={{ top: b.y - f.y + (b.index === 0 ? 5 : 9) }}
             >
-              {b.index === 0 ? (
-                <span className="mono font-semibold text-ink">{f.fragment}</span>
-              ) : (
-                <span className="mono font-semibold text-ink-2">else</span>
-              )}
-              {b.guard !== undefined && <span className="text-ink-2">[{b.guard}]</span>}
+              <span className="seq-frag-kind">{b.index === 0 ? f.fragment : "else"}</span>
+              {b.guard !== undefined && <span className="text-ink-2">{b.guard}</span>}
             </button>
           ))}
         </div>
@@ -204,22 +214,15 @@ export function SequenceDiagram({
             key={`label-${m.key}`}
             type="button"
             onClick={() => onSelect?.(m.key)}
-            className="absolute flex h-5 items-baseline gap-1.5 whitespace-nowrap pt-0.5 text-left text-xs"
-            style={{ left: m.labelX, top: m.labelY - 14 }}
+            className="absolute flex h-5 items-center gap-1.5 whitespace-nowrap text-left text-xs"
+            style={{ left: m.labelX, top: m.labelY - 13 }}
             title={warnedTitle(warned?.has(m.key))}
           >
-            <span
-              className={cx(
-                "mono tabular-nums",
-                on ? "font-semibold text-ink" : warned?.has(m.key) ? "text-warn" : "text-ink-3",
-              )}
-            >
-              {m.number}
-            </span>
+            <span className={cx("seq-badge", on && "is-on", !on && warned?.has(m.key) && "is-warn")}>{m.number}</span>
             <span className={cx(on ? "font-semibold text-ink" : "text-ink", m.label === undefined && "text-ink-3")}>
               {m.label ?? (m.arrow === "-->" ? "reply" : "call")}
             </span>
-            {m.type !== undefined && <span className="mono text-xs text-ink-3">@{m.type}</span>}
+            {m.type !== undefined && <span className="seq-proto">{m.type}</span>}
           </button>
         );
       })}
@@ -230,16 +233,10 @@ export function SequenceDiagram({
           type="button"
           onClick={() => onSelect?.(n.key)}
           className={cx(
-            "absolute rounded-sm border px-2.5 py-1.5 text-left text-xs leading-4 text-ink",
-            n.key === selected ? "border-accent" : "border-line-2",
+            "absolute rounded-lg border bg-warn-soft px-3 py-2 text-left text-xs leading-4 text-ink",
+            n.key === selected ? "border-accent" : "border-transparent",
           )}
-          style={{
-            left: n.x,
-            top: n.y,
-            width: n.w,
-            minHeight: n.h,
-            background: "color-mix(in srgb, var(--warn) 10%, var(--surface))",
-          }}
+          style={{ left: n.x, top: n.y, width: n.w, minHeight: n.h }}
         >
           {n.text}
         </button>
@@ -251,14 +248,18 @@ export function SequenceDiagram({
           <div
             key={l.key}
             className={cx(
-              "absolute flex items-center gap-2 rounded-lg border bg-surface px-2.5 shadow-sm",
-              c ? "border-line-2" : "border-dashed border-danger",
+              "absolute flex items-center gap-2 rounded-xl border bg-surface px-2 shadow-card",
+              c ? "border-line" : "border-dashed border-danger",
             )}
             style={{ left: l.x - HEAD_W / 2, top: 0, width: HEAD_W, height: HEAD_H }}
             title={l.key}
           >
-            {c && <Glyph tag={c.type} color={c.color} icon={c.icon} size={20} className="shrink-0" />}
-            <span className="min-w-0 truncate text-sm font-medium text-ink">{c?.name ?? l.key}</span>
+            {c && (
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2">
+                <Glyph tag={c.type} color={c.color} icon={c.icon} size={18} />
+              </span>
+            )}
+            <span className="min-w-0 truncate text-sm font-semibold text-ink">{c?.name ?? l.key}</span>
           </div>
         );
       })}

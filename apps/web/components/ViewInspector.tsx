@@ -1,5 +1,6 @@
 "use client";
 
+import "./views.css";
 import { useMemo } from "react";
 import {
   FLOW_NODE_KINDS,
@@ -181,10 +182,9 @@ export function ComponentPicker({
 }
 
 function IdInput({ value, taken, onCommit, readOnly }: { value: string; taken: string[]; onCommit: (v: string) => void; readOnly: boolean }) {
-  if (readOnly) return <span className="mono text-sm">{value}</span>;
+  if (readOnly) return <span className="v-pill">{value}</span>;
   return (
     <CommitInput
-      mono
       defaultValue={value}
       validate={(v) => (!ID_RE.test(v) ? "snake_case required" : v !== value && taken.includes(v) ? "Already taken" : null)}
       onCommit={onCommit}
@@ -496,14 +496,12 @@ function EntityForm({
             <div key={`${entity.id}-${i}-${f.name}`} className="rounded-md border border-line p-2">
               <div className="flex items-center gap-1.5">
                 <CommitInput
-                  mono
                   className="min-w-0 flex-1"
                   defaultValue={f.name}
                   validate={(v) => (!ID_RE.test(v) ? "snake_case" : v !== f.name && fields.some((x) => x.name === v) ? "taken" : null)}
                   onCommit={(v) => patch(i, { name: v })}
                 />
                 <CommitInput
-                  mono
                   className="w-28 shrink-0"
                   defaultValue={f.type}
                   validate={(v) => (v.trim() === "" || v.includes('"') ? "a type" : null)}

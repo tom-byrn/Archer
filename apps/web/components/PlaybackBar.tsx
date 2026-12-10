@@ -67,7 +67,7 @@ export function PlaybackBar({
   if (!m) return null;
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center p-3">
-      <div className="pointer-events-auto flex w-[640px] max-w-full flex-col gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 shadow-md">
+      <div className="pointer-events-auto flex w-[640px] max-w-full flex-col gap-2 rounded-2xl border border-line bg-surface px-4 py-3 shadow-md">
         <div className="flex items-center gap-2">
           <Icon.Sequence className="h-4 w-4 shrink-0 text-accent" />
           <span className="min-w-0 flex-1 truncate text-sm">
@@ -98,7 +98,7 @@ export function PlaybackBar({
               if (!playing && step >= last) onStep(0);
               onPlayingChange(!playing);
             }}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink transition-colors hover:bg-accent-hover"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink shadow-sm transition-colors hover:bg-accent-hover"
           >
             {playing ? <Icon.Pause className="h-3.5 w-3.5" /> : <Icon.Play className="h-3.5 w-3.5" />}
           </button>
@@ -118,7 +118,7 @@ export function PlaybackBar({
                 <span
                   className={cx(
                     "h-1.5 w-full rounded-full transition-colors",
-                    i < step ? "bg-ink-2" : i === step ? "bg-accent" : "bg-surface-3",
+                    i < step ? "bg-accent opacity-40" : i === step ? "bg-accent" : "bg-surface-3",
                   )}
                 />
               </button>
@@ -197,7 +197,7 @@ export function FlowPlaybackBar({
   const lane = node.lane ? nameOf(doc, node.lane) : null;
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center p-3">
-      <div className="pointer-events-auto flex w-[640px] max-w-full flex-col gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 shadow-md">
+      <div className="pointer-events-auto flex w-[640px] max-w-full flex-col gap-2 rounded-2xl border border-line bg-surface px-4 py-3 shadow-md">
         <div className="flex items-center gap-2">
           <Icon.Flow className="h-4 w-4 shrink-0 text-accent" />
           <span className="min-w-0 flex-1 truncate text-sm">
@@ -226,7 +226,7 @@ export function FlowPlaybackBar({
               type="button"
               aria-label={playing ? "Pause" : "Play"}
               onClick={() => onPlayingChange(!playing)}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink transition-colors hover:bg-accent-hover"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink shadow-sm transition-colors hover:bg-accent-hover"
             >
               {playing ? <Icon.Pause className="h-3.5 w-3.5" /> : <Icon.Play className="h-3.5 w-3.5" />}
             </button>
@@ -282,7 +282,7 @@ export function StateSimulatorBar({
   if (!state) return null;
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center p-3">
-      <div className="pointer-events-auto flex w-[640px] max-w-full flex-col gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 shadow-md">
+      <div className="pointer-events-auto flex w-[640px] max-w-full flex-col gap-2 rounded-2xl border border-line bg-surface px-4 py-3 shadow-md">
         <div className="flex items-center gap-2">
           <Icon.States className="h-4 w-4 shrink-0 text-accent" />
           <span className="min-w-0 flex-1 truncate text-sm">

@@ -33,6 +33,7 @@ import {
 } from "@archer/lang";
 import { CommitInput, connectionKey } from "./DetailPanel";
 import { Glyph } from "./nodes";
+import "./views.css";
 import { Button, Icon, IconButton, Menu, PropertyRow, Section, Segmented, SidePanel, TextArea, cx, inputCls } from "./ui";
 
 const KINDS: { value: MessageArrow; label: string; title: string }[] = [
@@ -320,10 +321,9 @@ function MessageForm({
         </PropertyRow>
         <PropertyRow label="Type">
           {readOnly ? (
-            <span className="mono text-sm">{step.type ?? "—"}</span>
+            <span className="text-sm">{step.type ?? "—"}</span>
           ) : (
             <CommitInput
-              mono
               defaultValue={step.type ?? ""}
               placeholder="http"
               validate={(v) => (v === "" || /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/.test(v) ? null : "A type tag, like http or aws.sqs")}
@@ -335,11 +335,13 @@ function MessageForm({
       <Section title="Connection">
         {conn ? (
           <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2">
-            <code className="mono truncate text-sm">
-              {pathToString(conn.source)} {conn.arrow} {pathToString(conn.target)}
-              {conn.type ? <span className="text-ink-3"> @{conn.type}</span> : null}
-              {conn.label ? <span className="text-ink-2"> : “{conn.label}”</span> : null}
-            </code>
+            <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-ink">
+              <span className="truncate">{nameOf(doc, conn.source)}</span>
+              <span className="text-ink-3">{conn.arrow === "<->" ? "↔" : conn.arrow === "--" ? "—" : "→"}</span>
+              <span className="truncate">{nameOf(doc, conn.target)}</span>
+              {conn.type ? <span className="seq-proto">{conn.type}</span> : null}
+              {conn.label ? <span className="font-normal text-ink-2">{conn.label}</span> : null}
+            </div>
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-sm text-accent">
                 <Icon.CheckCircle className="h-3.5 w-3.5" />
@@ -512,11 +514,10 @@ function SequenceDetails({
         </PropertyRow>
         <PropertyRow label="ID">
           {readOnly ? (
-            <span className="mono text-sm">{sequence.id}</span>
+            <span className="v-pill">{sequence.id}</span>
           ) : (
             <CommitInput
               key={`id-${sequence.id}`}
-              mono
               defaultValue={sequence.id}
               validate={(v) =>
                 !ID_RE.test(v)
@@ -545,14 +546,16 @@ function SequenceDetails({
                 <button
                   type="button"
                   onClick={() => onSelect(m.address.join("."))}
-                  className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-surface-2"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left text-sm transition-colors hover:bg-surface-2"
                   style={{ paddingLeft: 6 + m.depth * 14 }}
                 >
-                  <span className="mono w-4 shrink-0 text-right text-xs tabular-nums text-ink-3">{m.number}</span>
-                  <span className="min-w-0 flex-1 truncate">
-                    {nameOf(doc, m.step.from)} {m.step.arrow === "-->" ? "⇢" : m.step.arrow === "~>" ? "↝" : "→"}{" "}
-                    {nameOf(doc, m.step.to)}
-                    {m.step.label && <span className="text-ink-3"> · {m.step.label}</span>}
+                  <span className="seq-badge shrink-0">{m.number}</span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-medium text-ink">
+                      {nameOf(doc, m.step.from)} {m.step.arrow === "-->" ? "⇢" : m.step.arrow === "~>" ? "↝" : "→"}{" "}
+                      {nameOf(doc, m.step.to)}
+                    </span>
+                    {m.step.label && <span className="truncate text-xs text-ink-3">{m.step.label}</span>}
                   </span>
                 </button>
               </li>
@@ -565,10 +568,12 @@ function SequenceDetails({
           {participants.map((p) => {
             const c = findComponent(doc, p);
             return (
-              <li key={pathToString(p)} className="flex items-center gap-2 text-sm">
-                {c ? <Glyph tag={c.type} color={c.color} icon={c.icon} size={16} /> : <Icon.Warning className="h-4 w-4 text-danger" />}
-                <span className="min-w-0 flex-1 truncate">{c?.name ?? pathToString(p)}</span>
-                <span className="mono text-xs text-ink-3">{pathToString(p)}</span>
+              <li key={pathToString(p)} className="flex items-center gap-2.5 text-sm">
+                <span className="grid size-6 shrink-0 place-items-center rounded-md bg-surface-2">
+                  {c ? <Glyph tag={c.type} color={c.color} icon={c.icon} size={14} /> : <Icon.Warning className="h-3.5 w-3.5 text-danger" />}
+                </span>
+                <span className="min-w-0 flex-1 truncate font-medium">{c?.name ?? pathToString(p)}</span>
+                <span className="v-pill">{pathToString(p)}</span>
               </li>
             );
           })}

@@ -183,7 +183,7 @@ export function ViewCanvas({
         <div
           role="toolbar"
           aria-label="Add to the view"
-          className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-line bg-surface p-1 shadow-md"
+          className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-xl border border-line bg-surface p-1 shadow-md"
         >
           {!readOnly && (
             <>
@@ -251,7 +251,7 @@ function ToolButton({ children, onClick, title }: { children: React.ReactNode; o
       type="button"
       title={title}
       onClick={onClick}
-      className={cx("flex h-7 items-center gap-1.5 rounded-md px-2 text-sm text-ink transition-colors hover:bg-surface-2")}
+      className={cx("flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-ink transition-colors hover:bg-surface-2")}
     >
       {children}
     </button>
