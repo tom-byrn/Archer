@@ -50,6 +50,12 @@ export interface RequestContext {
   userId: string;
   agentName: string;
   serviceKey: string;
+  /**
+   * Pins the workspace the tools act in (the in-app assistant acts on the
+   * document open in the editor). Unset, tools use the agent's preferred
+   * workspace (use_workspace). Convex still checks the user's role in it.
+   */
+  workspaceId?: string;
 }
 export const requestContext = new AsyncLocalStorage<RequestContext>();
 
