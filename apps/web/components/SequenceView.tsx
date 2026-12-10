@@ -14,6 +14,7 @@ import {
   type StepNode,
   type StepSlot,
 } from "@archer/lang";
+import { FitWidth } from "./FitWidth";
 import { SequenceDiagram } from "./SequenceDiagram";
 import { nameOf } from "./SequenceInspector";
 import { Button, Icon, Kbd, cx } from "./ui";
@@ -131,14 +132,17 @@ export function SequenceView({
           <div className="inline-block min-w-full px-10 pb-28 pt-8" onClick={(e) => {
             if (e.target === e.currentTarget) onSelect(null);
           }}>
-            <SequenceDiagram
-              className="mx-auto"
-              doc={doc}
-              sequence={sequence}
-              selected={selected}
-              onSelect={onSelect}
-              warned={warned}
-            />
+            <FitWidth gutter={80}>
+              {() => (
+                <SequenceDiagram
+                  doc={doc}
+                  sequence={sequence}
+                  selected={selected}
+                  onSelect={onSelect}
+                  warned={warned}
+                />
+              )}
+            </FitWidth>
           </div>
         )}
       </div>

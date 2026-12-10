@@ -17,6 +17,7 @@ import {
   type MachineNode,
   type ModelNode,
 } from "@archer/lang";
+import { FitWidth } from "./FitWidth";
 import { FlowDiagram, ModelDiagram, StatesDiagram, nodeKey } from "./ViewDiagrams";
 import { Button, Icon, cx } from "./ui";
 
@@ -168,11 +169,11 @@ export function ViewCanvas({
             }}
           >
             {view.kind === "flow" ? (
-              <FlowDiagram className="mx-auto" doc={doc} flow={view.node} selected={selected} onSelect={onSelect} placed={placed} onPlace={readOnly ? undefined : place} current={lit} />
+              <FitWidth gutter={48}>{(zoom) => <FlowDiagram doc={doc} flow={view.node} selected={selected} onSelect={onSelect} placed={placed} onPlace={readOnly ? undefined : place} current={lit} zoom={zoom} />}</FitWidth>
             ) : view.kind === "states" ? (
-              <StatesDiagram className="mx-auto" doc={doc} machine={view.node} selected={selected} onSelect={onSelect} placed={placed} onPlace={readOnly ? undefined : place} current={lit} />
+              <FitWidth gutter={48}>{(zoom) => <StatesDiagram doc={doc} machine={view.node} selected={selected} onSelect={onSelect} placed={placed} onPlace={readOnly ? undefined : place} current={lit} zoom={zoom} />}</FitWidth>
             ) : (
-              <ModelDiagram className="mx-auto" doc={doc} model={view.node} selected={selected} onSelect={onSelect} placed={placed} onPlace={readOnly ? undefined : place} current={lit} />
+              <FitWidth gutter={48}>{(zoom) => <ModelDiagram doc={doc} model={view.node} selected={selected} onSelect={onSelect} placed={placed} onPlace={readOnly ? undefined : place} current={lit} zoom={zoom} />}</FitWidth>
             )}
           </div>
         )}
