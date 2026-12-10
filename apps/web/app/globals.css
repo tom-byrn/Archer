@@ -1,71 +1,92 @@
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------------------
-   Design tokens. One warm-neutral gray ramp, one accent, four text sizes,
-   three radii. Everything in the app maps to these — no raw Tailwind palette.
+   Design tokens. One cool-neutral gray ramp, one indigo accent plus a warm
+   brand gradient, eight hues for telling connections apart, four text sizes,
+   soft radii. Everything in the app maps to these — no raw Tailwind palette.
    --------------------------------------------------------------------------- */
 :root {
   color-scheme: light;
   --grid: 40px;
 
   /* Surfaces (page → panel → input → hover) */
-  --bg: #fbfaf8;
+  --bg: #f6f7f9;
   --surface: #ffffff;
-  --surface-2: #f4f2ee;
-  --surface-3: #eae7e1;
+  --surface-2: #f1f2f5;
+  --surface-3: #e6e8ee;
 
   /* Text */
-  --ink: #1a1916;
-  --ink-2: #5f5a52;
-  --ink-3: #9b958b;
+  --ink: #0d0f14;
+  --ink-2: #52576a;
+  --ink-3: #8a90a2;
 
   /* Lines */
-  --line: #e7e3dc;
-  --line-2: #d2ccc3;
+  --line: #e4e6ec;
+  --line-2: #cfd3dc;
 
-  /* Accent: the ink itself. Archer is monochrome, like its mark, so focus,
-     selection and a mode that's on are the strongest ink on the page. */
-  --accent: #1a1916;
-  --accent-hover: #3a3732;
-  --accent-ink: #fbfaf8;
-  --accent-soft: rgba(26, 25, 22, 0.1);
+  /* Accent: indigo, for focus, selection, links and a mode that's on.
+     Primary buttons stay ink; the accent marks state. */
+  --accent: #5b5bf6;
+  --accent-hover: #4a49e0;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(91, 91, 246, 0.1);
+  /* The brand flourish: playback trails, the selected connection, highlights. */
+  --brand-from: #ff8a4c;
+  --brand-via: #ef5da8;
+  --brand-to: #6d5efc;
+  --gradient-brand: linear-gradient(120deg, var(--brand-from), var(--brand-via) 50%, var(--brand-to));
 
-  --danger: #b42318;
-  --danger-soft: rgba(180, 35, 24, 0.1);
-  --warn: #b54708;
-  --warn-soft: rgba(181, 71, 8, 0.12);
+  --danger: #d92d20;
+  --danger-soft: rgba(217, 45, 32, 0.09);
+  --warn: #c4620a;
+  --warn-soft: rgba(196, 98, 10, 0.11);
+  --ok: #0f9d6e;
+  --ok-soft: rgba(15, 157, 110, 0.1);
 
-  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
-  --shadow-sm: 0 1px 2px rgba(26, 25, 22, 0.06);
-  --shadow-md: 0 4px 16px rgba(26, 25, 22, 0.1), 0 1px 2px rgba(26, 25, 22, 0.06);
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px color-mix(in srgb, var(--accent) 60%, transparent);
+  --shadow-sm: 0 1px 2px rgba(16, 18, 27, 0.05);
+  --shadow-md: 0 12px 32px -8px rgba(16, 18, 27, 0.16), 0 2px 6px rgba(16, 18, 27, 0.05);
+  /* Canvas cards: a hairline plus a soft drop, so nodes lift off the ground. */
+  --shadow-card: 0 1px 2px rgba(16, 18, 27, 0.04), 0 6px 16px -6px rgba(16, 18, 27, 0.1);
 
   /* Canvas */
-  --ground: #f7f5f1;
-  --dot: #d6d0c7;
-  --edge: #8a8479;
-  --edge-strong: #4f4a43;
+  --ground: #f8f9fb;
+  --dot: #d5d9e2;
+  --edge: #9aa0b0;
+  --edge-strong: #3f4456;
+
+  /* Connection hues: each connection of a focused component takes one, and
+     its label chip carries the same dot, so chip and line pair up. */
+  --hue-1: #6366f1;
+  --hue-2: #0ea5e9;
+  --hue-3: #10b981;
+  --hue-4: #f59e0b;
+  --hue-5: #f43f5e;
+  --hue-6: #a855f7;
+  --hue-7: #14b8a6;
+  --hue-8: #f97316;
 
   /* Code */
-  --code-bg: #faf9f7;
-  --code-fg: #3d3934;
-  --code-gutter: #b5afa5;
-  --code-line: rgba(26, 25, 22, 0.05);
-  --code-caret: #1a1916;
-  --code-selection: rgba(26, 25, 22, 0.1);
+  --code-bg: #f8f9fb;
+  --code-fg: #2f3342;
+  --code-gutter: #a8adbc;
+  --code-line: rgba(16, 18, 27, 0.04);
+  --code-caret: #0d0f14;
+  --code-selection: rgba(91, 91, 246, 0.14);
   --tok-kw: #6d3fd6;
   --tok-string: #0b7a52;
-  --tok-type: #a85a0a;
-  --tok-arrow: #1a1916;
-  --tok-num: #b42a6a;
-  --tok-comment: #9b958b;
-  --tok-fence: #9b958b;
-  --tok-payload: #6b665e;
-  --tok-version: #0c6d82;
+  --tok-type: #b45309;
+  --tok-arrow: #0d0f14;
+  --tok-num: #be185d;
+  --tok-comment: #8a90a2;
+  --tok-fence: #8a90a2;
+  --tok-payload: #5f6476;
+  --tok-version: #0e7490;
 
   /* Landing page only: its page color (black in dark mode, not --bg) and the
      tone its dithered backdrop fades down from (landing.css). */
-  --landing-bg: #fbfaf8;
-  --landing-fade: #edeae4;
+  --landing-bg: #f6f7f9;
+  --landing-fade: #e9ebf0;
 
   /* Chart series (the admin dashboard), in this order: a validated
      categorical set — blue, orange, aqua — stepped per theme. */
@@ -80,54 +101,69 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #0f1012;
-  --surface: #161719;
-  --surface-2: #1c1e21;
-  --surface-3: #25282c;
+  --bg: #0a0b0e;
+  --surface: #111318;
+  --surface-2: #171a21;
+  --surface-3: #20242d;
 
-  --ink: #ecebe7;
-  --ink-2: #a5a19a;
-  --ink-3: #6d6963;
+  --ink: #f2f3f6;
+  --ink-2: #a3a8b8;
+  --ink-3: #6b7184;
 
-  --line: #26292d;
-  --line-2: #383c42;
+  --line: #1f232c;
+  --line-2: #2e333f;
 
-  --accent: #ecebe7;
-  --accent-hover: #ffffff;
-  --accent-ink: #0f1012;
-  --accent-soft: rgba(236, 235, 231, 0.14);
+  --accent: #8b8cff;
+  --accent-hover: #a5a6ff;
+  --accent-ink: #0a0b0e;
+  --accent-soft: rgba(139, 140, 255, 0.16);
+  --brand-from: #ff9a62;
+  --brand-via: #f472b6;
+  --brand-to: #8b7dff;
 
-  --danger: #f0655a;
-  --danger-soft: rgba(240, 101, 90, 0.14);
-  --warn: #f2a33a;
-  --warn-soft: rgba(242, 163, 58, 0.14);
+  --danger: #f97066;
+  --danger-soft: rgba(249, 112, 102, 0.14);
+  --warn: #f5a524;
+  --warn-soft: rgba(245, 165, 36, 0.14);
+  --ok: #34d399;
+  --ok-soft: rgba(52, 211, 153, 0.14);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 16px 40px -8px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 8px 20px -8px rgba(0, 0, 0, 0.6);
 
-  --ground: #121315;
-  --dot: #2a2d32;
-  --edge: #7c8088;
-  --edge-strong: #c6c9ce;
+  --ground: #0c0d11;
+  --dot: #23262f;
+  --edge: #5e6476;
+  --edge-strong: #c9cdd8;
 
-  --code-bg: #121315;
-  --code-fg: #d3d1cc;
-  --code-gutter: #4d5057;
+  --hue-1: #818cf8;
+  --hue-2: #38bdf8;
+  --hue-3: #34d399;
+  --hue-4: #fbbf24;
+  --hue-5: #fb7185;
+  --hue-6: #c084fc;
+  --hue-7: #2dd4bf;
+  --hue-8: #fb923c;
+
+  --code-bg: #0e1015;
+  --code-fg: #d5d8e1;
+  --code-gutter: #4a4f5e;
   --code-line: rgba(255, 255, 255, 0.04);
-  --code-caret: #f5f4f1;
-  --code-selection: rgba(236, 235, 231, 0.16);
+  --code-caret: #f2f3f6;
+  --code-selection: rgba(139, 140, 255, 0.2);
   --tok-kw: #b69cff;
-  --tok-string: #a5d6ff;
+  --tok-string: #86efac;
   --tok-type: #7dd3fc;
-  --tok-arrow: #f5f4f1;
+  --tok-arrow: #f2f3f6;
   --tok-num: #fca5a5;
-  --tok-comment: #6d6963;
-  --tok-fence: #6d6963;
-  --tok-payload: #a5a19a;
+  --tok-comment: #6b7184;
+  --tok-fence: #6b7184;
+  --tok-payload: #a3a8b8;
   --tok-version: #5eead4;
 
   --landing-bg: #000000;
-  --landing-fade: #121212;
+  --landing-fade: #111216;
 
   --viz-1: #3987e5;
   --viz-2: #d95926;
@@ -154,16 +190,18 @@
   --color-danger-soft: var(--danger-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
   --color-ground: var(--ground);
   --color-viz-1: var(--viz-1);
   --color-viz-2: var(--viz-2);
   --color-viz-3: var(--viz-3);
 
-  --radius-xs: 3px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
 
   --text-xs: 11px;
   --text-xs--line-height: 16px;
@@ -193,6 +231,7 @@
 
   --shadow-sm: var(--shadow-sm);
   --shadow-md: var(--shadow-md);
+  --shadow-card: var(--shadow-card);
 }
 
 html,
@@ -245,8 +284,16 @@ select:focus-visible,
 /* Eyebrow label used for panel sections. */
 .eyebrow {
   @apply text-xs font-semibold text-ink-3;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+/* The brand gradient as text (a heading accent). */
+.text-gradient-brand {
+  background: var(--gradient-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 /* Content that takes over from a loading placeholder (the dashboard's header

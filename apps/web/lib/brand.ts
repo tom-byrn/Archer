@@ -90,7 +90,7 @@ export interface TokenGroup {
 export const COLOR_GROUPS: TokenGroup[] = [
   {
     title: "Surfaces",
-    note: "One warm-neutral ramp, stepping from the page to a panel to a hover.",
+    note: "One cool-neutral ramp, stepping from the page to a panel to a hover.",
     prefix: "bg",
     tokens: [
       { token: "bg", role: "Page background" },
@@ -120,24 +120,29 @@ export const COLOR_GROUPS: TokenGroup[] = [
   },
   {
     title: "Accent",
-    note: "The ink itself, so the brand stays monochrome: focus, selection and anything an agent touched.",
+    note: "Indigo, for state rather than emphasis: focus, selection, links and anything an agent touched. A warm-to-violet gradient is the brand flourish.",
     prefix: "bg",
     tokens: [
-      { token: "accent", role: "Focus ring, toggles, agent marks" },
+      { token: "accent", role: "Focus ring, toggles, selection, agent marks" },
       { token: "accent-hover", role: "Accent under the pointer" },
       { token: "accent-ink", role: "Text and icons on accent" },
       { token: "accent-soft", role: "Accent tint: chips, selection" },
+      { token: "brand-from", role: "Brand gradient start" },
+      { token: "brand-via", role: "Brand gradient middle" },
+      { token: "brand-to", role: "Brand gradient end" },
     ],
   },
   {
     title: "Status",
-    note: "Errors, destructive actions and drift between a diagram and its code.",
+    note: "Errors, destructive actions, success and drift between a diagram and its code.",
     prefix: "text",
     tokens: [
       { token: "danger", role: "Errors, destructive actions" },
       { token: "danger-soft", role: "Danger tint" },
       { token: "warn", role: "Warnings, drift" },
       { token: "warn-soft", role: "Warning tint" },
+      { token: "ok", role: "Success, in sync" },
+      { token: "ok-soft", role: "Success tint" },
     ],
   },
   {
@@ -149,6 +154,21 @@ export const COLOR_GROUPS: TokenGroup[] = [
       { token: "dot", role: "Grid dots" },
       { token: "edge", role: "Connectors" },
       { token: "edge-strong", role: "Hovered connectors" },
+    ],
+  },
+  {
+    title: "Connections",
+    note: "A focused component's connections each take a hue, matched by the dot on their label chip.",
+    prefix: "bg",
+    tokens: [
+      { token: "hue-1", role: "Connection hue 1" },
+      { token: "hue-2", role: "Connection hue 2" },
+      { token: "hue-3", role: "Connection hue 3" },
+      { token: "hue-4", role: "Connection hue 4" },
+      { token: "hue-5", role: "Connection hue 5" },
+      { token: "hue-6", role: "Connection hue 6" },
+      { token: "hue-7", role: "Connection hue 7" },
+      { token: "hue-8", role: "Connection hue 8" },
     ],
   },
   {

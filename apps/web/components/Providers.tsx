@@ -13,16 +13,16 @@ import { UsageBeacon } from "./UsageBeacon";
 /** Token values from globals.css — Clerk needs literal colors, not CSS vars. */
 const PALETTE = {
   light: {
-    primary: "#1a1916", primaryInk: "#fbfaf8",
-    surface: "#ffffff", surface2: "#f4f2ee",
-    ink: "#1a1916", ink2: "#5f5a52", line: "#e7e3dc", line2: "#d2ccc3", neutral: "#1a1916",
-    danger: "#b42318",
+    primary: "#0d0f14", primaryInk: "#ffffff",
+    surface: "#ffffff", surface2: "#f1f2f5",
+    ink: "#0d0f14", ink2: "#52576a", line: "#e4e6ec", line2: "#cfd3dc", neutral: "#0d0f14",
+    danger: "#d92d20",
   },
   dark: {
-    primary: "#ecebe7", primaryInk: "#0f1012",
-    surface: "#161719", surface2: "#1c1e21",
-    ink: "#ecebe7", ink2: "#a5a19a", line: "#26292d", line2: "#383c42", neutral: "#ecebe7",
-    danger: "#f0655a",
+    primary: "#f2f3f6", primaryInk: "#0a0b0e",
+    surface: "#111318", surface2: "#171a21",
+    ink: "#f2f3f6", ink2: "#a3a8b8", line: "#1f232c", line2: "#2e333f", neutral: "#f2f3f6",
+    danger: "#f97066",
   },
 } as const;
 
@@ -52,7 +52,7 @@ function clerkAppearance(isDark: boolean) {
       colorNeutral: c.neutral,
       colorBorder: c.line,
       colorDanger: c.danger,
-      borderRadius: "6px",
+      borderRadius: "8px",
       fontFamily: "var(--font-inter), ui-sans-serif, system-ui, sans-serif",
       fontSize: "13px",
     },
