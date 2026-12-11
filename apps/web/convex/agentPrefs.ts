@@ -33,7 +33,7 @@ export const set = mutation({
       .query("agentPrefs")
       .withIndex("by_user", (q) => q.eq("userId", who.userId))
       .first();
-    if (existing) await ctx.db.patch(existing._id, { workspaceId });
+    if (existing) await ctx.db.patch("agentPrefs", existing._id, { workspaceId });
     else await ctx.db.insert("agentPrefs", { userId: who.userId, workspaceId });
     return { workspaceId, role };
   },

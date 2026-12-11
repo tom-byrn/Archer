@@ -8,7 +8,7 @@ export const list = query({
   args: { documentId: v.id("documents"), workspaceId: v.string(), apiKey: v.optional(v.string()) },
   handler: async (ctx, { documentId, workspaceId, apiKey }) => {
     await requireWorkspace(ctx, workspaceId, apiKey);
-    const doc = await ctx.db.get(documentId);
+    const doc = await ctx.db.get("documents", documentId);
     if (!doc || doc.workspaceId !== workspaceId) return [];
     const rows = await ctx.db
       .query("revisions")
@@ -35,7 +35,7 @@ export const listFull = query({
   },
   handler: async (ctx, { documentId, workspaceId, limit, apiKey }) => {
     await requireWorkspace(ctx, workspaceId, apiKey);
-    const doc = await ctx.db.get(documentId);
+    const doc = await ctx.db.get("documents", documentId);
     if (!doc || doc.workspaceId !== workspaceId) return [];
     return ctx.db
       .query("revisions")
@@ -49,7 +49,7 @@ export const get = query({
   args: { id: v.id("revisions"), workspaceId: v.string(), apiKey: v.optional(v.string()) },
   handler: async (ctx, { id, workspaceId, apiKey }) => {
     await requireWorkspace(ctx, workspaceId, apiKey);
-    const rev = await ctx.db.get(id);
+    const rev = await ctx.db.get("revisions", id);
     if (!rev || rev.workspaceId !== workspaceId) return null;
     return rev;
   },
@@ -64,7 +64,7 @@ export const baseline = query({
   args: { documentId: v.id("documents"), workspaceId: v.string(), apiKey: v.optional(v.string()) },
   handler: async (ctx, { documentId, workspaceId, apiKey }) => {
     await requireWorkspace(ctx, workspaceId, apiKey);
-    const doc = await ctx.db.get(documentId);
+    const doc = await ctx.db.get("documents", documentId);
     if (!doc || doc.workspaceId !== workspaceId) return null;
     if (doc.seenRevisionAt !== undefined) {
       const seenAt = doc.seenRevisionAt;

@@ -72,6 +72,7 @@ function page({
     }),
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-implied-eval -- runs the inline theme script exactly as the page does
   new Function("window", "document", "localStorage", THEME_SCRIPT)(window, document, localStorage);
 
   return {
@@ -98,7 +99,7 @@ function page({
 }
 
 /** Points lib/theme.ts's window, document and localStorage at a fake page. */
-function useAsGlobals(p: ReturnType<typeof page>) {
+function installGlobals(p: ReturnType<typeof page>) {
   vi.stubGlobal("window", p.window);
   vi.stubGlobal("document", p.document);
   vi.stubGlobal("localStorage", p.localStorage);
@@ -154,7 +155,7 @@ describe("theme script", () => {
 describe("setThemeChoice", () => {
   it("stores the choice and applies it", () => {
     const p = page({ osDark: false });
-    useAsGlobals(p);
+    installGlobals(p);
 
     setThemeChoice("dark");
     expect(p.theme()).toBe("dark");
@@ -172,7 +173,7 @@ describe("setThemeChoice", () => {
 
   it("still applies the choice when storage is blocked", () => {
     const p = page({ storage: "blocked", osDark: true });
-    useAsGlobals(p);
+    installGlobals(p);
 
     setThemeChoice("light");
     expect(p.theme()).toBe("light");
@@ -190,7 +191,7 @@ const control = (left: number, top: number, size = 32) =>
 describe("switchTheme", () => {
   it("spreads a new theme from the control, in a view transition", async () => {
     const p = page({ viewTransitions: true });
-    useAsGlobals(p);
+    installGlobals(p);
 
     switchTheme("dark", control(100, 20));
     // A circle centered on the control, reaching the far corner (884, 764 away).
@@ -214,7 +215,7 @@ describe("switchTheme", () => {
 
   it("just switches without view transitions, or for reduced motion", () => {
     for (const p of [page(), page({ viewTransitions: true, reducedMotion: true })]) {
-      useAsGlobals(p);
+      installGlobals(p);
       switchTheme("dark", control(100, 20));
       expect(p.theme()).toBe("dark");
       expect(p.transitions).toHaveLength(0);
@@ -225,7 +226,7 @@ describe("switchTheme", () => {
 
   it("only animates a choice that changes the theme", () => {
     const p = page({ viewTransitions: true, stored: "dark", osDark: true });
-    useAsGlobals(p);
+    installGlobals(p);
 
     // Back to following the OS, which is dark too.
     switchTheme("system", control(100, 20));
@@ -238,7 +239,7 @@ describe("switchTheme", () => {
 
   it("leaves cleaning up to a newer switch that cut it short", async () => {
     const p = page({ viewTransitions: true });
-    useAsGlobals(p);
+    installGlobals(p);
 
     switchTheme("dark", control(100, 20));
     p.transitions[0]!.update();

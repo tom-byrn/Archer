@@ -63,7 +63,7 @@ function useSource(repo: RepoLink, path: string | null): Loaded | null {
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key identifies repo and path; refetch only when it changes
   }, [key]);
   return state && state.key === key ? state.result : null;
 }

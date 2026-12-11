@@ -51,6 +51,7 @@ const SERVICE_PREFIX = "svc_";
 
 /** Whether `given` is the deployment's service secret (constant time). */
 function isServiceSecret(given: string): boolean {
+  // eslint-disable-next-line @convex-dev/no-process-env -- moving to convex.config.ts env declarations is a deployment change
   const secret = process.env.ARCHER_SERVICE_SECRET;
   if (!secret || secret.length < 32 || given.length !== secret.length) return false;
   let diff = 0;

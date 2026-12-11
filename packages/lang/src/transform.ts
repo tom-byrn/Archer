@@ -1183,7 +1183,7 @@ export function relayoutComponents(doc: ArchDoc, paths: Paths): ArchDoc {
     groups.set(key, g);
   }
 
-  let next = clone(laid);
+  const next = clone(laid);
   for (const g of groups.values()) {
     const scope = scopeAt(laid, g.scope)!;
     const tree = planeTree(scope);

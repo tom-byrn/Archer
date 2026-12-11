@@ -210,7 +210,7 @@ export function toFlow(
   const style = (item: ComponentNode | PlaneNode, path: string) => ({
     ...(item.type !== undefined
       ? (() => {
-          const v = opts.resolveType?.(item.type!);
+          const v = opts.resolveType?.(item.type);
           return v ? { accent: v.color, glyphKey: v.glyph } : {};
         })()
       : {}),
@@ -484,10 +484,11 @@ export function shareStructure<T>(prev: unknown, next: T): T {
     v !== null &&
     (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
   if (Array.isArray(prev) && Array.isArray(next)) {
-    let same = prev.length === next.length;
-    const out = next.map((item, i) => {
-      const shared = shareStructure(prev[i], item);
-      if (shared !== prev[i]) same = false;
+    const before: readonly unknown[] = prev;
+    let same = before.length === next.length;
+    const out = (next as readonly unknown[]).map((item, i) => {
+      const shared = shareStructure(before[i], item);
+      if (shared !== before[i]) same = false;
       return shared;
     });
     return (same ? prev : out) as T;

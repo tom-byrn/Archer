@@ -76,7 +76,7 @@ export function ColorPicker({
       hexRef.current ??
       listRef.current?.querySelector<HTMLElement>("[data-color]")
     )?.focus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed and focus only when the popover opens
   }, [open]);
 
   useEffect(() => {
@@ -86,7 +86,7 @@ export function ColorPicker({
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [open]);
 
   const close = (refocus: boolean) => {

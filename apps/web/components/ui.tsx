@@ -543,8 +543,8 @@ function clampFloat(r: FloatRect): FloatRect {
 function initialFloat(): FloatRect {
   const fallback = { w: 400, h: 520, x: window.innerWidth - 400 - 16, y: 64 };
   try {
-    const v = JSON.parse(localStorage.getItem(FLOAT_KEY) ?? "null");
-    if (v && [v.x, v.y, v.w, v.h].every((n) => typeof n === "number")) return clampFloat(v);
+    const v = JSON.parse(localStorage.getItem(FLOAT_KEY) ?? "null") as Partial<Record<keyof FloatRect, unknown>> | null;
+    if (v && [v.x, v.y, v.w, v.h].every((n) => typeof n === "number")) return clampFloat(v as FloatRect);
   } catch {
     /* private mode or bad data: use the default spot */
   }

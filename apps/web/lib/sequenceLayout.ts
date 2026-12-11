@@ -5,7 +5,6 @@ import {
   sequenceRows,
   type MessageArrow,
   type SequenceNode,
-  type SequenceRow,
 } from "@archer/lang";
 
 /**
@@ -123,7 +122,7 @@ export function layoutSequence(seq: SequenceNode): SeqLayout {
   let right = MARGIN + HEAD_W + (participants.length - 1) * gap;
 
   let y = HEAD_H + 24;
-  for (const r of rows as SequenceRow[]) {
+  for (const r of rows) {
     if (r.kind === "message") {
       const from = pathToString(r.step.from);
       const to = pathToString(r.step.to);

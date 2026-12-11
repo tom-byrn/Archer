@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
-  type MutableRefObject,
+  type RefObject,
 } from "react";
 import {
   Background,
@@ -27,6 +27,8 @@ import {
   type Edge,
   type Node,
   type OnConnect,
+  type EdgeMouseHandler,
+  type NodeMouseHandler,
   type OnNodeDrag,
   type OnReconnect,
   type ResizeParams,
@@ -36,10 +38,11 @@ import { CELL, CONTEXT_PREFIX, type ArchEdge, type ArchNode } from "@/lib/toFlow
 import { DND_MIME, DND_PLANE_MIME, DND_SHAPE_MIME } from "./Palette";
 import { OpenContext, ResizeContext, edgeTypes, nodeTypes } from "./nodes";
 import { Icon } from "./ui";
+import type * as HtmlToImage from "html-to-image";
 import "./canvas.css";
 
 // PNG export is rare; html-to-image loads when it's first used.
-const toPng = (...args: Parameters<typeof import("html-to-image").toPng>) =>
+const toPng = (...args: Parameters<typeof HtmlToImage.toPng>) =>
   import("html-to-image").then((m) => m.toPng(...args));
 
 export interface DragEndInfo {
@@ -162,8 +165,8 @@ export interface ArchCanvasProps {
   /** The reveal happened; the caller clears it so a later remount doesn't repeat it. */
   onRevealed?: () => void;
   /** Receives a function that downloads the canvas as a PNG. */
-  exportRef?: MutableRefObject<(() => void) | null>;
-  apiRef?: MutableRefObject<CanvasApi | null>;
+  exportRef?: RefObject<(() => void) | null>;
+  apiRef?: RefObject<CanvasApi | null>;
   /** Diff / history view: no dragging, connecting, dropping or deleting. */
   readOnly?: boolean;
   /**
@@ -187,7 +190,7 @@ const joinCls = (...parts: Array<string | undefined | false>) =>
 const EMPTY: readonly string[] = [];
 
 /** A function with a fixed identity that always calls the latest `fn`, so handlers don't redraw what they're passed to. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- `unknown[]` would reject handlers with typed parameters
 function useStable<F extends (...args: any[]) => unknown>(fn: F): F {
   const ref = useRef(fn);
   ref.current = fn;
@@ -667,7 +670,6 @@ function CanvasInner({
       }
       const tag = e.dataTransfer.getData(DND_MIME);
       const shape = e.dataTransfer.getData(DND_SHAPE_MIME);
-      if (tag === null) return;
       e.preventDefault();
       callbacks.onDropType(tag === "" ? undefined : tag, pos, isShape(shape) ? shape : undefined);
     },
@@ -718,7 +720,7 @@ function CanvasInner({
           onPointerLeave={() => {
             pointer.current = null;
           }}
-          onNodeDragStart={useStable((e, node) => {
+          onNodeDragStart={useStable<OnNodeDrag<ArchNode>>((e, node) => {
             setBusy(true);
             // The embedded canvas can't pan, so keep drags inside the box it shows.
             if (embedded && wrapper.current) {
@@ -732,7 +734,7 @@ function CanvasInner({
               callbacks.onSelectNode(node.id, isAdditive(e));
           })}
           onNodeDrag={useStable(onNodeDrag)}
-          onNodeDragStop={useStable((_e, node, dragged) => commitDrag(dragged.length > 0 ? dragged : [node]))}
+          onNodeDragStop={useStable<OnNodeDrag<ArchNode>>((_e, node, dragged) => commitDrag(dragged.length > 0 ? dragged : [node]))}
           onConnectStart={() => setBusy(true)}
           onConnectEnd={() => setBusy(false)}
           onConnect={useStable(onConnect)}
@@ -741,11 +743,11 @@ function CanvasInner({
           onReconnectEnd={useStable(() => setBusy(false))}
           edgesReconnectable={editable && callbacks.onReconnect !== undefined}
           onDelete={useStable(onDelete)}
-          onNodeMouseEnter={useStable((_e, n) => setHover({ kind: "node", id: n.id }))}
+          onNodeMouseEnter={useStable<NodeMouseHandler<ArchNode>>((_e, n) => setHover({ kind: "node", id: n.id }))}
           onNodeMouseLeave={useStable(() => setHover(null))}
-          onEdgeMouseEnter={useStable((_e, edge) => setHover({ kind: "edge", id: edge.id }))}
+          onEdgeMouseEnter={useStable<EdgeMouseHandler<ArchEdge>>((_e, edge) => setHover({ kind: "edge", id: edge.id }))}
           onEdgeMouseLeave={useStable(() => setHover(null))}
-          onNodeClick={useStable((e, n) =>
+          onNodeClick={useStable<NodeMouseHandler<ArchNode>>((e, n) =>
             n.type === "archContext"
               ? callbacks.onOpenContext?.(n.data.path)
               : callbacks.onSelectNode(n.id, isAdditive(e))
@@ -763,7 +765,7 @@ function CanvasInner({
             // Read-only, an empty component has nothing to show.
             if (editable || n.data.childCount > 0) callbacks.onDrillIn(n.id);
           }}
-          onEdgeClick={useStable((e, edge) => {
+          onEdgeClick={useStable<EdgeMouseHandler<ArchEdge>>((e, edge) => {
             const i = (edge.data as { index?: number } | undefined)?.index;
             if (i !== undefined) callbacks.onSelectEdge(i, isAdditive(e));
           })}
@@ -771,7 +773,7 @@ function CanvasInner({
           onSelectionEnd={() =>
             callbacks.onSelectMany?.(getNodes().filter((n) => n.selected).map((n) => n.id))
           }
-          onNodeContextMenu={useStable((e, n) => {
+          onNodeContextMenu={useStable<NodeMouseHandler<ArchNode>>((e, n) => {
             if (n.type === "archContext") e.preventDefault();
             else
               openMenu(e, {
@@ -780,7 +782,7 @@ function CanvasInner({
                 at: screenToFlowPosition({ x: e.clientX, y: e.clientY }),
               });
           })}
-          onEdgeContextMenu={useStable((e, edge) => {
+          onEdgeContextMenu={useStable<EdgeMouseHandler<ArchEdge>>((e, edge) => {
             const i = (edge.data as { index?: number } | undefined)?.index;
             if (i !== undefined) openMenu(e, { kind: "edge", index: i });
           })}

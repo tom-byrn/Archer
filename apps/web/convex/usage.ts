@@ -50,7 +50,7 @@ export const heartbeat = mutation({
       return;
     }
     const moved = session.paths[session.paths.length - 1] !== path;
-    await ctx.db.patch(session._id, {
+    await ctx.db.patch("sessions", session._id, {
       lastSeenAt: now,
       activeMs: session.activeMs + activeMs,
       ...(moved

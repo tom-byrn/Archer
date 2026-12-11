@@ -9,6 +9,7 @@ import type { AuthConfig } from "convex/server";
 export default {
   providers: [
     {
+      // eslint-disable-next-line @convex-dev/no-process-env -- moving to convex.config.ts env declarations is a deployment change
       domain: process.env.CLERK_JWT_ISSUER_DOMAIN ?? "https://unconfigured.clerk.accounts.dev",
       applicationID: "convex",
     },

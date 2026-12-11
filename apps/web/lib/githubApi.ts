@@ -67,10 +67,12 @@ async function reason(res: Response): Promise<string | null> {
   }
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T names the JSON shape each endpoint returns
 async function github<T>(
   path: string,
   token: string | null,
-  init?: RequestInit,
+  // Plain-object headers only: spreading a Headers instance or tuple list would drop them.
+  init?: Omit<RequestInit, "headers"> & { headers?: Record<string, string> },
 ): Promise<{ data: T; link: string | null; scopes: string | null }> {
   const res = await fetch(`${apiBase()}${path}`, {
     ...init,
@@ -114,7 +116,7 @@ const mapRepo = (r: Record<string, unknown>): GitHubRepo => ({
   owner: (r.owner as { login: string }).login,
   name: r.name as string,
   private: !!r.private,
-  defaultBranch: (r.default_branch as string) ?? "main",
+  defaultBranch: (r.default_branch as string | undefined) ?? "main",
   description: (r.description as string | null) ?? null,
   pushedAt: (r.pushed_at as string | null) ?? null,
   htmlUrl: r.html_url as string,
@@ -187,7 +189,12 @@ export async function listCommits(
 }
 
 const mapCommit = (c: Record<string, unknown>): GitHubCommit => {
-  const commit = c.commit as { message: string; author: { name: string; date: string }; committer: { date: string } };
+  // GitHub sends null author/committer for some imported commits.
+  const commit = c.commit as {
+    message: string;
+    author: { name?: string; date: string } | null;
+    committer: { date: string } | null;
+  };
   const author = c.author as { login: string; avatar_url: string } | null;
   return {
     sha: c.sha as string,
@@ -195,7 +202,7 @@ const mapCommit = (c: Record<string, unknown>): GitHubCommit => {
     authorName: commit.author?.name ?? author?.login ?? "unknown",
     authorLogin: author?.login ?? null,
     authorAvatar: author?.avatar_url ?? null,
-    date: commit.committer?.date ?? commit.author?.date,
+    date: (commit.committer?.date ?? commit.author?.date)!,
     htmlUrl: c.html_url as string,
   };
 };
@@ -311,7 +318,7 @@ export async function getSource(
   if (Array.isArray(data)) {
     const entries = data
       .filter((e) => ENTRY_TYPES.has(e.type))
-      .map((e) => ({ name: e.name, path: e.path, type: e.type as GitHubDirEntry["type"], size: e.size ?? 0 }))
+      .map((e) => ({ name: e.name, path: e.path, type: e.type as GitHubDirEntry["type"], size: (e.size as number | undefined) ?? 0 }))
       .sort((a, b) => Number(b.type === "dir") - Number(a.type === "dir") || a.name.localeCompare(b.name));
     return { kind: "dir", path: clean, entries };
   }
@@ -339,7 +346,7 @@ export async function listArchFiles(
   name: string,
   ref: string,
 ): Promise<{ paths: string[]; truncated: boolean }> {
-  const { data } = await github<{ tree: { path: string; type: string }[]; truncated: boolean }>(
+  const { data } = await github<{ tree: { path: string; type: string }[]; truncated?: boolean }>(
     `/repos/${enc(owner)}/${enc(name)}/git/trees/${encPath(ref)}?recursive=1`,
     token,
   );

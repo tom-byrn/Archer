@@ -192,7 +192,7 @@ export function CodePane({
     if (!open || !split || selectedPath === null) return;
     const where = fileOf(doc, rootFile, selectedPath.split("."));
     if (where !== file) onFileChange(where);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- follow canvas selection only, not file switches made in the pane
   }, [selectedPath, open]);
   const lastEmittedPath = useRef<string | null>(null);
   const docRef = useRef(doc);
@@ -247,7 +247,7 @@ export function CodePane({
       ],
     });
     if (!fromEditor) lastEmittedPath.current = null;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-highlight only when the selection, tab text or visibility changes
   }, [selectedPath, tabDoc, open]);
 
   const diagnosticsRef = useRef(shownDiagnostics);

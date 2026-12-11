@@ -1517,7 +1517,7 @@ function ConnectionForm({
   const commit = (meta: Parameters<typeof setConnectionMeta>[2]) => {
     const updated = { ...conn, ...normalizeMeta(meta) };
     mutate((d) => setConnectionMeta(d, index, meta));
-    onSelect({ kind: "connection", key: connectionKey(updated as ConnectionNode) });
+    onSelect({ kind: "connection", key: connectionKey(updated) });
   };
 
   return (

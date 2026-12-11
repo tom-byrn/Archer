@@ -48,7 +48,7 @@ export const get = query({
   args: { id: v.id("documents"), workspaceId: v.string(), apiKey: v.optional(v.string()) },
   handler: async (ctx, { id, workspaceId, apiKey }) => {
     const role = await requireWorkspace(ctx, workspaceId, apiKey);
-    const doc = await ctx.db.get(id);
+    const doc = await ctx.db.get("documents", id);
     if (!doc || doc.workspaceId !== workspaceId) return null;
     return { ...doc, role };
   },
@@ -85,15 +85,15 @@ export const setPublic = mutation({
   args: { id: v.id("documents"), workspaceId: v.string(), enabled: v.boolean() },
   handler: async (ctx, { id, workspaceId, enabled }) => {
     await requireWorkspace(ctx, workspaceId, undefined, "editor");
-    const doc = await ctx.db.get(id);
+    const doc = await ctx.db.get("documents", id);
     if (!doc || doc.workspaceId !== workspaceId) throw new Error("Document not found");
     if (!enabled) {
-      await ctx.db.patch(id, { publicSlug: undefined });
+      await ctx.db.patch("documents", id, { publicSlug: undefined });
       return null;
     }
     if (doc.publicSlug) return doc.publicSlug;
     const slug = generateSlug();
-    await ctx.db.patch(id, { publicSlug: slug });
+    await ctx.db.patch("documents", id, { publicSlug: slug });
     return slug;
   },
 });
@@ -130,9 +130,9 @@ export async function recordRevision(
       createdAt: Math.min(doc.updatedAt, now - 1),
       author: USER_AUTHOR,
     });
-    latest = await ctx.db.get(id);
+    latest = await ctx.db.get("revisions", id);
     if (doc.seenRevisionAt === undefined)
-      await ctx.db.patch(doc._id, { seenRevisionAt: Math.min(doc.updatedAt, now - 1) });
+      await ctx.db.patch("documents", doc._id, { seenRevisionAt: Math.min(doc.updatedAt, now - 1) });
   }
   if (
     latest &&
@@ -140,7 +140,7 @@ export async function recordRevision(
     latest.author.kind === "user" &&
     now - latest.createdAt < COALESCE_MS
   ) {
-    await ctx.db.patch(latest._id, { source, title, createdAt: now });
+    await ctx.db.patch("revisions", latest._id, { source, title, createdAt: now });
     return latest._id;
   }
   return ctx.db.insert("revisions", {
@@ -202,12 +202,12 @@ export const updateSource = mutation({
   },
   handler: async (ctx, { id, workspaceId, source, title, author: who, summary, apiKey }) => {
     await requireWorkspace(ctx, workspaceId, apiKey, "editor");
-    const doc = await ctx.db.get(id);
+    const doc = await ctx.db.get("documents", id);
     if (!doc || doc.workspaceId !== workspaceId) return;
     if (doc.source === source && doc.title === title) return;
     const now = Date.now();
     const a = who ?? USER_AUTHOR;
-    await ctx.db.patch(id, {
+    await ctx.db.patch("documents", id, {
       source,
       title,
       updatedAt: now,
@@ -228,11 +228,11 @@ export const setRepo = mutation({
   },
   handler: async (ctx, { id, workspaceId, apiKey, repo }) => {
     await requireWorkspace(ctx, workspaceId, apiKey, "editor");
-    const doc = await ctx.db.get(id);
+    const doc = await ctx.db.get("documents", id);
     if (!doc || doc.workspaceId !== workspaceId) throw new Error("Document not found");
     if (repo === null) {
       // Unlinking a stored document also stops syncing it (repoSync.unlink keeps the link).
-      await ctx.db.patch(id, { repo: undefined, syncKey: undefined });
+      await ctx.db.patch("documents", id, { repo: undefined, syncKey: undefined });
       return null;
     }
     const owner = repo.owner.trim();
@@ -255,7 +255,7 @@ export const setRepo = mutation({
       return stored;
     }
     const link = { owner, name, branch, linkedAt: Date.now() };
-    await ctx.db.patch(id, { repo: link });
+    await ctx.db.patch("documents", id, { repo: link });
     return link;
   },
 });
@@ -265,9 +265,9 @@ export const markSeen = mutation({
   args: { id: v.id("documents"), workspaceId: v.string(), apiKey: v.optional(v.string()) },
   handler: async (ctx, { id, workspaceId, apiKey }) => {
     await requireWorkspace(ctx, workspaceId, apiKey, "editor");
-    const doc = await ctx.db.get(id);
+    const doc = await ctx.db.get("documents", id);
     if (!doc || doc.workspaceId !== workspaceId) return;
-    await ctx.db.patch(id, { seenRevisionAt: Date.now() });
+    await ctx.db.patch("documents", id, { seenRevisionAt: Date.now() });
   },
 });
 
@@ -275,15 +275,15 @@ export const remove = mutation({
   args: { id: v.id("documents"), workspaceId: v.string(), apiKey: v.optional(v.string()) },
   handler: async (ctx, { id, workspaceId, apiKey }) => {
     await requireWorkspace(ctx, workspaceId, apiKey, "editor");
-    const doc = await ctx.db.get(id);
+    const doc = await ctx.db.get("documents", id);
     if (!doc || doc.workspaceId !== workspaceId) return;
     for (const table of ["revisions", "drift"] as const) {
       const rows = await ctx.db
         .query(table)
         .withIndex("by_document", (q) => q.eq("documentId", id))
         .collect();
-      for (const r of rows) await ctx.db.delete(r._id);
+      for (const r of rows) await ctx.db.delete(table, r._id);
     }
-    await ctx.db.delete(id);
+    await ctx.db.delete("documents", id);
   },
 });

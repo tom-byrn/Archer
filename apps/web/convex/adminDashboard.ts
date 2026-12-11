@@ -103,7 +103,7 @@ export const document = query({
   handler: async (ctx, { apiKey, id }) => {
     requireServer(apiKey);
     const docId = ctx.db.normalizeId("documents", id);
-    const doc = docId ? await ctx.db.get(docId) : null;
+    const doc = docId ? await ctx.db.get("documents", docId) : null;
     if (!doc) return null;
     const revisions = (
       await ctx.db
@@ -123,7 +123,7 @@ export const document = query({
       .withIndex("by_document", (q) => q.eq("documentId", doc._id))
       .first();
     const teamId = ctx.db.normalizeId("workspaces", doc.workspaceId);
-    const team = teamId ? await ctx.db.get(teamId) : null;
+    const team = teamId ? await ctx.db.get("workspaces", teamId) : null;
     return {
       _id: doc._id,
       createdAt: doc._creationTime,
@@ -146,7 +146,7 @@ export const revision = query({
   handler: async (ctx, { apiKey, id }) => {
     requireServer(apiKey);
     const revId = ctx.db.normalizeId("revisions", id);
-    const r = revId ? await ctx.db.get(revId) : null;
+    const r = revId ? await ctx.db.get("revisions", revId) : null;
     if (!r) return null;
     return {
       _id: r._id,

@@ -275,7 +275,7 @@ export function splitFiles(doc: ArchDoc, root: string, opts: { layout?: boolean 
     const node = find(doc, m.path)!;
     const d = fileDoc(m);
     d.components = cut(node.children, m.path);
-    d.planes = clone(node.planes) as PlaneNode[];
+    d.planes = clone<PlaneNode[]>(node.planes);
   }
 
   for (const c of doc.connections) {
