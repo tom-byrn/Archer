@@ -74,6 +74,7 @@ const fail = (value: unknown) => ({ ...text(value), isError: true });
  * call — nothing about a user may be cached in module state.
  */
 const currentWorkspace = async (ctx: RequestContext): Promise<Workspace> => {
+  if (ctx.workspaceId) return { workspaceId: ctx.workspaceId, serviceKey: ctx.serviceKey };
   const pref = await db.getAgentWorkspace(ctx.serviceKey);
   return { workspaceId: pref?.workspaceId ?? ctx.userId, serviceKey: ctx.serviceKey };
 };
@@ -127,8 +128,9 @@ const wrap =
     const secret = process.env.ARCHER_SERVICE_SECRET;
     if (!secret) return fail("Server misconfigured: ARCHER_SERVICE_SECRET is not set");
     const name = typeof info?.agentName === "string" && info.agentName.trim() !== "" ? info.agentName.trim() : "agent";
+    const workspaceId = typeof info?.workspaceId === "string" && info.workspaceId !== "" ? info.workspaceId : undefined;
     return requestContext.run(
-      { userId, agentName: name, serviceKey: `svc_${secret}.${userId}` },
+      { userId, agentName: name, serviceKey: `svc_${secret}.${userId}`, ...(workspaceId ? { workspaceId } : {}) },
       () => run(args),
     );
   };

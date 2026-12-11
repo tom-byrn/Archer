@@ -81,6 +81,10 @@ authorization server). There are no API keys. Setup:
                             # if that isn't the domain the CLI was built for
    ```
 
+4. **In-app assistant** (optional): set `ANTHROPIC_API_KEY` (and optionally
+   `ANTHROPIC_MODEL`) in the Vercel environment. Its tools use the same
+   service secret. See `docs/assistant.md`.
+
 ## 5. Repo sync (documents stored in a repository)
 
 Documents can be stored in a `.arch` file in a GitHub repository

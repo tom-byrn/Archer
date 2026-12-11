@@ -132,6 +132,7 @@ import { reach, reachCount, withHolders } from "@/lib/reach";
 import { linkReveal, linkTo, useDeepLink } from "@/lib/useDeepLink";
 import { TRACE_WAYS, TraceBar, type Trace } from "./Trace";
 import { ViewInspector } from "./ViewInspector";
+import { AgentPanel } from "./agent/AgentPanel";
 import {
   Button,
   Chip,
@@ -482,6 +483,8 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
     stored?.seenRevisionAt,
   );
   const [panel, setPanel] = useState<ActivityTab | null>(null);
+  /** The assistant's chat (components/agent); it takes the right-hand panel while open. */
+  const [agentOpen, setAgentOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [repoOpen, setRepoOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
@@ -1917,10 +1920,19 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
           )}
           <EditModeButton on={editMode} onToggle={toggleEditMode} />
           {stored && (
+            <IconButton label="Assistant" onClick={() => setAgentOpen((o) => !o)} active={agentOpen}>
+              <Icon.Sparkle />
+            </IconButton>
+          )}
+          {stored && (
             <IconButton
               label={`Activity · ${activity.revisions.length} revisions`}
-              onClick={() => (panel ? setPanel(null) : openPanel("history"))}
-              active={panel !== null}
+              onClick={() => {
+                setAgentOpen(false);
+                if (panel) setPanel(null);
+                else openPanel("history");
+              }}
+              active={panel !== null && !agentOpen}
               className="relative"
             >
               <Icon.History />
@@ -2322,7 +2334,26 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
           </>
           )}
         </main>
-        {openSequence && !(panel && stored) ? (
+        {agentOpen && stored ? (
+          <AgentPanel
+            workspaceId={stored.workspaceId}
+            documentId={stored.id}
+            context={() => ({
+              ...(openRef ? { view: openRef.node.id } : {}),
+              ...(liveSelection && liveSelection.kind !== "connection" ? { selection: liveSelection.path } : {}),
+            })}
+            beforeSend={flush}
+            onSelectPath={(path) => {
+              goToView({ kind: "architecture" });
+              goTo(path);
+            }}
+            onOpenView={(id) => {
+              const ref = id === undefined ? undefined : findView(derived.doc, id);
+              goToView(ref ? { kind: ref.kind, id: ref.node.id } : { kind: "architecture" });
+            }}
+            onClose={() => setAgentOpen(false)}
+          />
+        ) : openSequence && !(panel && stored) ? (
           <SequenceInspector
             key={openSequence.id}
             doc={derived.doc}
