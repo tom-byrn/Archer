@@ -1,5 +1,5 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
 import { GUIDE } from "@archer/mcp/guide";
 import type { AgentEvent, AgentRequest } from "@/lib/agent/protocol";
 import { dispatchTool, labelFor, toolDefinitions, type AgentToolHost } from "@/lib/agent/tools";

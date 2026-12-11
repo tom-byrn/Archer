@@ -18,7 +18,7 @@ function DiagramCard({ embed, onOpenView }: { embed: DiagramEmbed; onOpenView: E
   const dark = useIsDark();
   return (
     <figure className="overflow-hidden rounded-md border border-line bg-surface">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- an SVG data URL; next/image adds nothing and an <img> keeps the SVG from scripting the page */}
       <img
         src={svgUrl(dark ? embed.svg.dark : embed.svg.light)}
         alt={`Diagram: ${embed.title}`}

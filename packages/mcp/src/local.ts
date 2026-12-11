@@ -62,7 +62,7 @@ export function createLocalTools(options: ArcherToolOptions = {}) {
     async call(name: string, args: Record<string, unknown>, auth: LocalAuth, signal?: AbortSignal): Promise<LocalResult> {
       const t = tools.get(name);
       if (!t) return { isError: true, text: `Unknown tool: ${name}` };
-      const parsed = t.schema.safeParse(args ?? {});
+      const parsed = t.schema.safeParse(args);
       if (!parsed.success)
         return {
           isError: true,
