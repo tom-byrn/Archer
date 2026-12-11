@@ -34,6 +34,7 @@ const convex = vi.hoisted(() => {
     if (!m) throw new Error("Only the Archer server can do this.");
     return m[1]!;
   };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- fake MCP tool args are untyped JSON
   const call = async (name: string, a: Record<string, any>): Promise<unknown> => {
     const doc = a.id ? state.docs.get(a.id) : undefined;
     switch (name) {
@@ -228,7 +229,7 @@ async function github(input: string | URL | Request, init?: RequestInit): Promis
   const m = /^\/repos\/acme\/shop(\/.*)?$/.exec(url.pathname);
   if (!m || (repo.isPrivate && !authed)) return json(404, { message: "Not Found" });
   const rest = m[1] ?? "";
-  const body = init?.body ? JSON.parse(String(init.body)) : {};
+  const body = init?.body ? JSON.parse(init.body as string) : {};
   let x: RegExpExecArray | null;
   if (rest === "") return json(200, { full_name: "acme/shop", name: "shop", owner: { login: "acme" }, private: repo.isPrivate, default_branch: "main", html_url: "" });
   if ((x = /^\/git\/ref\/heads\/(.+)$/.exec(rest))) {
@@ -507,7 +508,7 @@ describe("sync", () => {
     const realFetch = github;
     let raced = false;
     vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
-      if (!raced && String(input).includes("/commits?")) {
+      if (!raced && input.includes("/commits?")) {
         raced = true;
         userEdit(id, 'desc "Storefront"', 'desc "Storefront and cart"');
       }
@@ -758,7 +759,7 @@ describe("pull request walkthrough", () => {
     vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
       const res = await github(input, init);
       // The push arrives after this delivery read the pull request, just as it posts.
-      if (!pushed && init?.method === "POST" && String(input).endsWith(`/issues/${pr}/comments`)) {
+      if (!pushed && init?.method === "POST" && input.endsWith(`/issues/${pr}/comments`)) {
         pushed = true;
         repo.commit("feature", { "architecture.arch": edit(WITH_CACHE, "web -> api @http", "web -> api @http\nweb -> cache @tcp") }, "Read the cache", "claude");
       }
@@ -777,7 +778,7 @@ describe("pull request walkthrough", () => {
     const pr = openPr({ "architecture.arch": WITH_CACHE, "docs/system.arch": 'arch "System" v0.2\n\ncomponent web "Web"\n' });
     // The first document's reads fail on GitHub.
     vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
-      String(input).includes("/contents/architecture.arch") ? json(500, {}) : github(input, init),
+      input.includes("/contents/architecture.arch") ? json(500, {}) : github(input, init),
     );
     const r = await deliver(pr, "opened");
     expect(r.documents).toEqual([
@@ -817,7 +818,7 @@ describe("pull request walkthrough", () => {
     const id = await imported();
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
     process.env.GITHUB_APP_ID = "123";
-    process.env.GITHUB_APP_PRIVATE_KEY = privateKey.export({ type: "pkcs1", format: "pem" }).toString();
+    process.env.GITHUB_APP_PRIVATE_KEY = privateKey.export({ type: "pkcs1", format: "pem" });
     repo.app = true;
     try {
       const pr = openPr({ "architecture.arch": WITH_CACHE });

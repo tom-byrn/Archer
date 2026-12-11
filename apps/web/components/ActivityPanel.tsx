@@ -64,7 +64,7 @@ function CommitAvatar({ commit }: { commit: GitHubCommit }) {
   const label = commit.authorLogin ?? commit.authorName;
   if (commit.authorAvatar) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element
+      // eslint-disable-next-line @next/next/no-img-element -- GitHub avatar URL; the remote host is not configured for next/image
       <img
         src={commit.authorAvatar}
         alt=""
@@ -141,7 +141,7 @@ function ChangeChips({ summary }: { summary: DiffSummary | null }) {
   const planes = summary.planesAdded + summary.planesRemoved + summary.planesChanged;
   if (planes > 0) chips.push(<Chip key="p">{planes} plane{planes === 1 ? "" : "s"}</Chip>);
   if (conn > 0) chips.push(<Chip key="n">{conn} conn</Chip>);
-  const views = (summary.viewsAdded ?? 0) + (summary.viewsRemoved ?? 0) + (summary.viewsChanged ?? 0);
+  const views = summary.viewsAdded + summary.viewsRemoved + summary.viewsChanged;
   if (views > 0) chips.push(<Chip key="v">{views} view{views === 1 ? "" : "s"}</Chip>);
   if (chips.length === 0) chips.push(<Chip key="0">No component changes</Chip>);
   return <span className="flex flex-wrap gap-1">{chips}</span>;

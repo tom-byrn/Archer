@@ -31,7 +31,7 @@ import { Glyph } from "./nodes";
 import { edgeKey, nodeKey } from "./ViewDiagrams";
 import { Button, Icon, IconButton, PropertyRow, Section, Segmented, SidePanel, cx, inputCls } from "./ui";
 
-type Mutate = (fn: (d: ArchDoc) => ArchDoc) => boolean | void;
+type Mutate = (fn: (d: ArchDoc) => ArchDoc) => boolean | undefined;
 type GraphView =
   | { kind: "flow"; node: FlowNode }
   | { kind: "states"; node: MachineNode }
@@ -467,7 +467,8 @@ function EntityForm({
           if (v === undefined || v === null || v === false || v === "") delete out[key];
           else (out as unknown as Record<string, unknown>)[key] = v;
         }
-        if (out.type === undefined) out.type = f.type;
+        // The loop above may have deleted it.
+        if ((out as Partial<EntityField>).type === undefined) out.type = f.type;
         return out;
       }),
     );

@@ -340,7 +340,7 @@ export function parse(source: string): ParseResult {
         fmtTok.span,
       );
     }
-    const fenceTok = expect("fence", "a fenced payload body (\`\`\` ... \`\`\`)");
+    const fenceTok = expect("fence", "a fenced payload body (``` ... ```)");
     return {
       kind: "payload" as const,
       name: nameTok.value,

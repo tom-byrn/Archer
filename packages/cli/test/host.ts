@@ -12,6 +12,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import type * as RemoteModule from "@archer/mcp/remote";
 
 export const USER = "user_tester";
 export const TEAM = "team_acme";
@@ -320,7 +321,7 @@ export async function startHost(): Promise<Host> {
   as.origin = asOrigin;
   const [convexServer, convexUrl] = await listen(convex.handler);
 
-  let handleRemoteRequest: typeof import("@archer/mcp/remote").handleRemoteRequest;
+  let handleRemoteRequest: typeof RemoteModule.handleRemoteRequest;
   const host: Host = { appUrl: "", as, convex, unauthorized: 0, close: async () => {} };
 
   const [appServer, origin] = await listen(async (req, res) => {
@@ -368,7 +369,7 @@ export async function startHost(): Promise<Host> {
   process.env.CONVEX_URL = convexUrl;
   process.env.ARCHER_APP_URL = origin;
   process.env.ARCHER_SERVICE_SECRET = SECRET;
-  ({ handleRemoteRequest } = await import("@archer/mcp/remote"));
+  handleRemoteRequest = (await import("@archer/mcp/remote")).handleRemoteRequest;
 
   host.close = async () => {
     for (const s of [appServer, asServer, convexServer]) {

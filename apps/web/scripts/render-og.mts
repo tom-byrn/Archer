@@ -9,7 +9,7 @@ type Render = () => Promise<Response>;
 // The route module loads as CommonJS under tsx, which nests the default export.
 const render: Render =
   (mod as unknown as { default: Render | { default: Render } }).default instanceof Function
-    ? (mod.default as Render)
+    ? (mod.default)
     : (mod.default as unknown as { default: Render }).default;
 
 const out = process.argv[2] ?? "og.png";

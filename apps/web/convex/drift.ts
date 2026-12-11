@@ -16,7 +16,7 @@ export const get = query({
   args: { documentId: v.id("documents"), workspaceId: v.string(), apiKey: v.optional(v.string()) },
   handler: async (ctx, { documentId, workspaceId, apiKey }) => {
     await requireWorkspace(ctx, workspaceId, apiKey);
-    const doc = await ctx.db.get(documentId);
+    const doc = await ctx.db.get("documents", documentId);
     if (!doc || doc.workspaceId !== workspaceId) return null;
     return ctx.db
       .query("drift")
@@ -37,13 +37,13 @@ export const report = mutation({
   },
   handler: async (ctx, { documentId, workspaceId, findings, author: who, apiKey }) => {
     await requireWorkspace(ctx, workspaceId, apiKey, "editor");
-    const doc = await ctx.db.get(documentId);
+    const doc = await ctx.db.get("documents", documentId);
     if (!doc || doc.workspaceId !== workspaceId) throw new Error("Document not found");
     const old = await ctx.db
       .query("drift")
       .withIndex("by_document", (q) => q.eq("documentId", documentId))
       .collect();
-    for (const r of old) await ctx.db.delete(r._id);
+    for (const r of old) await ctx.db.delete("drift", r._id);
     return ctx.db.insert("drift", {
       workspaceId,
       documentId,
@@ -59,9 +59,9 @@ export const dismiss = mutation({
   args: { id: v.id("drift"), workspaceId: v.string(), apiKey: v.optional(v.string()), index: v.number() },
   handler: async (ctx, { id, workspaceId, index, apiKey }) => {
     await requireWorkspace(ctx, workspaceId, apiKey, "editor");
-    const r = await ctx.db.get(id);
+    const r = await ctx.db.get("drift", id);
     if (!r || r.workspaceId !== workspaceId) return;
-    await ctx.db.patch(id, { findings: r.findings.filter((_, i) => i !== index) });
+    await ctx.db.patch("drift", id, { findings: r.findings.filter((_, i) => i !== index) });
   },
 });
 
@@ -73,6 +73,6 @@ export const clear = mutation({
       .query("drift")
       .withIndex("by_document", (q) => q.eq("documentId", documentId))
       .collect();
-    for (const r of rows) if (r.workspaceId === workspaceId) await ctx.db.delete(r._id);
+    for (const r of rows) if (r.workspaceId === workspaceId) await ctx.db.delete("drift", r._id);
   },
 });

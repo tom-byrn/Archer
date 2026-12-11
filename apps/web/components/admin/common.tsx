@@ -282,7 +282,7 @@ export function DataTable<T>({
                   <th
                     key={c.key}
                     scope="col"
-                    aria-sort={active ? (sort!.dir === "asc" ? "ascending" : "descending") : undefined}
+                    aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
                     className={cx(
                       "whitespace-nowrap px-4 py-2 text-xs font-semibold text-ink-3",
                       c.align === "right" ? "text-right" : "text-left",
@@ -293,12 +293,12 @@ export function DataTable<T>({
                         type="button"
                         className={cx("inline-flex items-center gap-1 hover:text-ink", active && "text-ink")}
                         onClick={() =>
-                          setSort(active ? { key: c.key, dir: sort!.dir === "asc" ? "desc" : "asc" } : { key: c.key, dir: "desc" })
+                          setSort(active ? { key: c.key, dir: sort.dir === "asc" ? "desc" : "asc" } : { key: c.key, dir: "desc" })
                         }
                       >
                         {c.label}
                         {active && (
-                          <Icon.ChevronDown className={cx("h-3 w-3", sort!.dir === "asc" && "rotate-180")} />
+                          <Icon.ChevronDown className={cx("h-3 w-3", sort.dir === "asc" && "rotate-180")} />
                         )}
                       </button>
                     ) : (

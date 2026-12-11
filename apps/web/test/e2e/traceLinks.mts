@@ -20,12 +20,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { connectionKey, parse, type ArchDoc } from "@archer/lang";
 import { findExample } from "@archer/mcp/examples";
+import type * as Playwright from "playwright";
 import type { Browser, Page } from "playwright";
 import { reach, withHolders } from "../../lib/reach";
 import type { TraceDirection } from "../../lib/deepLink";
 
 const require = createRequire(import.meta.url);
-const { chromium } = require("playwright") as typeof import("playwright");
+const { chromium } = require("playwright") as typeof Playwright;
 
 const BASE = process.argv[2] ?? "http://localhost:3003";
 const SHOTS = process.argv[3] ?? join(tmpdir(), "archer-trace-links");
@@ -162,7 +163,7 @@ async function run(browser: Browser, theme: "light" | "dark") {
     "the nested canvas is open (breadcrumb)",
   );
   const ctx = await canvasNodes(nested);
-  check(ctx.has("ctx:courier") && ctx.get("ctx:courier") === false, "the context node for what reaches it is lit");
+  check(ctx.has("ctx:courier") && !ctx.get("ctx:courier"), "the context node for what reaches it is lit");
   await matchesReach(nested, NESTING, "orders.tracker", "up", "upstream of orders.tracker");
   await nested.waitForTimeout(400);
   await nested.screenshot({ path: join(SHOTS, `${theme}-2-nested-upstream.png`) });

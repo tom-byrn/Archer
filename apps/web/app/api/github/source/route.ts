@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { getSource } from "@/lib/server/github";
 import { syncErrorResponse } from "@/lib/server/repoSync";
 import { parseRepo, signedInActor } from "@/lib/server/routes";

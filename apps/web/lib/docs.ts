@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Marked, Renderer } from "marked";
+import { Marked, Renderer, type Tokens } from "marked";
 import { SITE_URL } from "./site";
 
 // The docs pages under /docs render the repository's own docs/*.md files, so
@@ -97,7 +97,7 @@ export function renderDocs(markdown: string, slug: Slugger = createSlugger()): {
       },
     },
     walkTokens(token) {
-      if (token.type === "link") token.href = siteHref(token.href);
+      if (token.type === "link") (token as Tokens.Link).href = siteHref((token as Tokens.Link).href);
     },
   });
   return { html: marked.parse(markdown, { async: false }), toc };
@@ -108,7 +108,7 @@ export function renderInline(markdown: string): string {
   const marked = new Marked({
     gfm: true,
     walkTokens(token) {
-      if (token.type === "link") token.href = siteHref(token.href);
+      if (token.type === "link") (token as Tokens.Link).href = siteHref((token as Tokens.Link).href);
     },
   });
   return marked.parseInline(markdown, { async: false });

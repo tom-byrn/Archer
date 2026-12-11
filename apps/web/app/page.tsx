@@ -370,7 +370,7 @@ function WorkspaceSwitcher({
         trigger={({ open, toggle }) => (
           <Button onClick={toggle} aria-expanded={open} className="max-w-[240px] pr-2">
             <span className="truncate">{current?.name ?? "Workspace"}</span>
-            {isTeam && current && <Chip className="ml-0.5">{ROLE_LABEL[current.role]}</Chip>}
+            {isTeam && <Chip className="ml-0.5">{ROLE_LABEL[current.role]}</Chip>}
             <Icon.ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-3" />
           </Button>
         )}
@@ -430,7 +430,7 @@ function WorkspaceSwitcher({
         />
       )}
       {dialog?.kind === "members" && teamId && (
-        <MembersDialog open onClose={() => setDialog(null)} workspaceId={teamId} canManage={!!isOwner} />
+        <MembersDialog open onClose={() => setDialog(null)} workspaceId={teamId} canManage={isOwner} />
       )}
     </>
   );
@@ -646,7 +646,7 @@ function Dashboard() {
           {loading ? (
             <Skeletons />
           ) : (
-            docs!.map((d) => (
+            docs.map((d) => (
               <DocCard
                 key={d._id}
                 doc={d}

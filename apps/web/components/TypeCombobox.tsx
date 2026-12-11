@@ -74,7 +74,7 @@ export function TypeCombobox({
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [open]);
 
   useEffect(() => {

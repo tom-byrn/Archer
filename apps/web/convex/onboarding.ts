@@ -47,7 +47,7 @@ async function save(
     .withIndex("by_user", (q) => q.eq("userId", userId))
     .first();
   const next = { ...fields, updatedAt: Date.now() };
-  if (row) await ctx.db.replace(row._id, { userId, ...next });
+  if (row) await ctx.db.replace("onboarding", row._id, { userId, ...next });
   else await ctx.db.insert("onboarding", { userId, ...next });
 }
 
@@ -56,7 +56,7 @@ export const startEditor = mutation({
   args: { documentId: v.id("documents") },
   handler: async (ctx, { documentId }) => {
     const userId = await requireUser(ctx);
-    const doc = await ctx.db.get(documentId);
+    const doc = await ctx.db.get("documents", documentId);
     if (!doc) throw new Error("Document not found.");
     await requireWorkspace(ctx, doc.workspaceId, undefined, "editor");
     await save(ctx, userId, { status: "editor", documentId });

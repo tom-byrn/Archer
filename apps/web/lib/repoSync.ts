@@ -165,9 +165,9 @@ export function describeChanges(s: DiffSummary): string {
 
 /** Total number of changed components, planes, connections and sequences. */
 export const changeCount = (s: DiffSummary): number =>
-  (s.viewsAdded ?? 0) +
-  (s.viewsRemoved ?? 0) +
-  (s.viewsChanged ?? 0) +
+  s.viewsAdded +
+  s.viewsRemoved +
+  s.viewsChanged +
   s.added +
   s.removed +
   s.changed +

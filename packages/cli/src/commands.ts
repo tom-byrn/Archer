@@ -46,7 +46,7 @@ const readSource = (file: string): string => {
   try {
     return readFileSync(file === STDIN ? 0 : file, "utf8");
   } catch (e) {
-    throw new UsageError(`Can't read ${file}: ${e instanceof Error ? e.message : e}`);
+    throw new UsageError(`Can't read ${file}: ${e instanceof Error ? e.message : String(e)}`);
   }
 };
 
@@ -327,7 +327,7 @@ async function withServer<T>(fn: (client: Client) => Promise<T>): Promise<T> {
     client = await account.connect();
   } catch (e) {
     if (e instanceof account.LoginRequired) throw new UsageError(e.message);
-    throw new UsageError(`Can't reach ${MCP_URL}: ${e instanceof Error ? e.message : e}`);
+    throw new UsageError(`Can't reach ${MCP_URL}: ${e instanceof Error ? e.message : String(e)}`);
   }
   try {
     return await fn(client);
@@ -391,7 +391,7 @@ function writeMcpConfig(): "created" | "updated" | "kept" {
   let config: { mcpServers?: Record<string, unknown> } = {};
   if (exists) {
     try {
-      config = JSON.parse(readFileSync(MCP_CONFIG, "utf8"));
+      config = JSON.parse(readFileSync(MCP_CONFIG, "utf8")) as typeof config;
     } catch {
       throw new UsageError(`${MCP_CONFIG} is not valid JSON — fix it or pass --no-mcp.`);
     }

@@ -185,7 +185,7 @@ function tokenize(source: string): Token[] {
       let value = "";
       for (; j < n && source[j] !== c && source[j] !== "\n"; j++) {
         if (source[j] === "\\") j++;
-        else value += source[j];
+        else value += source[j]!;
       }
       if (source[j] === c) tokens.push({ kind: "string", value });
       i = j + 1;
@@ -413,7 +413,7 @@ function parseJson(text: string | undefined, commented = false): Record<string, 
 function stripComments(text: string): string {
   let out = "";
   for (let i = 0; i < text.length; i++) {
-    const c = text[i];
+    const c = text[i]!;
     if (c === '"') {
       let j = i + 1;
       for (; j < text.length && text[j] !== '"'; j++) if (text[j] === "\\") j++;

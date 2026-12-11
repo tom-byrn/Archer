@@ -237,7 +237,7 @@ export function layeredLayout(
 
   // ------------------------------------------------------ 2. corridors
   const segs: Seg[] = [];
-  const gapSegs = new Map<Scope, Seg[][]>();
+  const gapSegs = new Map<Scope, (Seg[] | undefined)[]>();
   const dummy = (scope: Scope, layer: number): Node => {
     const d: Node = {
       path: "",

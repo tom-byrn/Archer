@@ -68,7 +68,7 @@ export function AccountMenu({ className }: { className?: string }) {
             )}
           >
             {user.imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
+              // eslint-disable-next-line @next/next/no-img-element -- Clerk avatar URL; the remote host is not configured for next/image
               <img src={user.imageUrl} alt="" className="h-full w-full object-cover" />
             ) : (
               initials(name, email)

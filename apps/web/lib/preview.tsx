@@ -66,7 +66,7 @@ export function DocPreview({
 
   if (!src) return <div className={className} aria-hidden style={{ width: "100%", height: "100%" }} />;
   return (
-    // eslint-disable-next-line @next/next/no-img-element
+    // eslint-disable-next-line @next/next/no-img-element -- inline SVG data URI; next/image has nothing to optimise
     <img
       src={src}
       alt=""

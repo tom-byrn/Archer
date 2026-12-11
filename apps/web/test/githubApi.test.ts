@@ -28,7 +28,7 @@ describe("GitHub client", () => {
 
   it("writes base64 content with the blob it replaces", async () => {
     const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body));
+      const body = JSON.parse(init?.body as string);
       expect(Buffer.from(body.content, "base64").toString("utf8")).toBe("héllo\n");
       expect(body).toMatchObject({ branch: "main", sha: "old", message: "m" });
       return respond(200, { content: { sha: "new" }, commit: { sha: "c2", html_url: "u" } });

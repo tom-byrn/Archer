@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { getRepo, githubErrorResponse, githubTokenForCurrentUser, listRepos } from "@/lib/server/github";
 
 export const dynamic = "force-dynamic";

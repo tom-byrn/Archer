@@ -239,14 +239,15 @@ const isTyping = (target: EventTarget | null): boolean => {
     el.tagName === "TEXTAREA" ||
     el.tagName === "INPUT" ||
     el.isContentEditable ||
-    !!el.closest?.(".cm-editor")
+    // Key events can target the document, which has no `closest`.
+    !!(el as Partial<HTMLElement>).closest?.(".cm-editor")
   );
 };
 
 /** Focus on the canvas or on nothing in particular (not a panel control that uses arrows itself). */
 const onCanvas = (target: EventTarget | null): boolean => {
   const el = target as HTMLElement | null;
-  return !el || el === document.body || !!el.closest?.(".react-flow");
+  return !el || el === document.body || !!(el as Partial<HTMLElement>).closest?.(".react-flow");
 };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -292,6 +293,7 @@ interface EditorActions {
 
 /** ⌘ on Mac, Ctrl elsewhere, for shortcut hints. */
 const MOD =
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- userAgentData is Chromium-only; platform is the portable Mac check
   typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
 
 /** Click-to-edit document title. Commits on blur / Enter, reverts on Escape. */
@@ -692,7 +694,8 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
             }),
           );
           const renamed = new Map<string, string>();
-          let into: string[] | null = null;
+          // Assigned inside the transform callback, which narrowing can't see.
+          let into = null as string[] | null;
           let next = d;
           dragged.forEach((segs, i) => {
             const target = targets[i]!;
@@ -715,7 +718,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
             renamed.set(segs.join("."), [...target.scope, newId].join("."));
             into = target.scope;
           });
-          return { doc: next, value: { renamed, into: into as string[] | null } };
+          return { doc: next, value: { renamed, into } };
         });
         if (!moved) return;
         if (moved.into) {
@@ -810,7 +813,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       },
     }),
     // goTo, notify and selectNew are recreated each render but only read state setters.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see the comment above
     [mutate, mutateWith, derived, liveFocus, nameOf],
   );
 
@@ -918,7 +921,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       });
     }, 600);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- autosave only when the source or save target changes
   }, [source, persist]);
 
   // Save a pending edit now (before publishing or syncing, so the server sees the screen).
@@ -1630,17 +1633,18 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
           label: "Download SVG",
           hint: `${openRef.node.name ?? openRef.node.id}, theme colors`,
           icon: <Icon.Download />,
-          onSelect: async () => {
-            // The logos chunk loads after first paint (components/logos.tsx); reuse it.
-            const { LOGOS } = await import("@archer/catalog/logos");
-            const svg = renderViewSvg(source, openRef.node.id, { theme: isDark ? "dark" : "light", logos: LOGOS });
-            const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `${openRef.node.id}.svg`;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-          },
+          onSelect: () =>
+            void (async () => {
+              // The logos chunk loads after first paint (components/logos.tsx); reuse it.
+              const { LOGOS } = await import("@archer/catalog/logos");
+              const svg = renderViewSvg(source, openRef.node.id, { theme: isDark ? "dark" : "light", logos: LOGOS });
+              const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `${openRef.node.id}.svg`;
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+            })(),
         }
       : {
           label: "Download PNG",

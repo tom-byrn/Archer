@@ -19,7 +19,7 @@ export const transferWorkspace = internalMutation({
         .withIndex("by_workspace", (q) => q.eq("workspaceId", from))
         .collect();
       for (const r of rows) {
-        await ctx.db.patch(r._id, { workspaceId: to });
+        await ctx.db.patch(table, r._id, { workspaceId: to });
         moved++;
       }
     }

@@ -52,7 +52,7 @@ function Figure({ base, size, alt }: { base: string; size: { width: number; heig
   return (
     <figure className="overflow-x-auto border border-line bg-ground">
       {DIAGRAM_THEMES.map(({ theme, only }) => (
-        // eslint-disable-next-line @next/next/no-img-element
+        // eslint-disable-next-line @next/next/no-img-element -- SVG rendered by our own route; next/image does not optimise SVG
         <img
           key={theme}
           src={`${base}/${theme}.svg`}

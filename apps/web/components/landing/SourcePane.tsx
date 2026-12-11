@@ -12,9 +12,10 @@ export function highlight(line: string): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
   for (const m of line.matchAll(TOKEN)) {
-    const at = m.index ?? 0;
+    const at = m.index;
     if (at > last) out.push(line.slice(last, at));
-    const group = m.slice(1).findIndex((g) => g !== undefined);
+    // Unmatched groups are undefined at runtime, whatever the lib types say.
+    const group = m.slice(1).findIndex((g: string | undefined) => g !== undefined);
     out.push(
       <span key={at} className={CLASSES[group]}>
         {m[0]}
