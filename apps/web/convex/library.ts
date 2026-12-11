@@ -31,7 +31,7 @@ export const save = mutation({
         q.eq("workspaceId", workspaceId).eq("tag", tag),
       )
       .unique();
-    if (existing) await ctx.db.patch(existing._id, { name, color, glyph });
+    if (existing) await ctx.db.patch("libraryTypes", existing._id, { name, color, glyph });
     else await ctx.db.insert("libraryTypes", { workspaceId, tag, name, color, glyph });
   },
 });
@@ -46,6 +46,6 @@ export const remove = mutation({
         q.eq("workspaceId", workspaceId).eq("tag", tag),
       )
       .unique();
-    if (existing) await ctx.db.delete(existing._id);
+    if (existing) await ctx.db.delete("libraryTypes", existing._id);
   },
 });

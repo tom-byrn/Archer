@@ -81,10 +81,10 @@ export function GitHubFileDialog({
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key identifies repo and branch; the link object changes every render
   }, [key]);
 
-  const existing = files?.key === key ? files.paths : [];
+  const existing = useMemo(() => (files?.key === key ? files.paths : []), [files, key]);
   const cleanNew = newPath.trim().replace(/^\/+/, "");
   const newValid = /^[^\s].*\.arch$/.test(cleanNew) && !cleanNew.split("/").some((s) => s === "" || s === "..");
   // Typing the path of a file that's there picks that file.

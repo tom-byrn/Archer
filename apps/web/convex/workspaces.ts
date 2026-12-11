@@ -1,4 +1,4 @@
-import { mutation, query } from "./_generated/server";
+import { mutation, query, type DatabaseReader } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { effectiveUser, requireIdentity, requireUser, requireWorkspace } from "./access";
@@ -55,7 +55,7 @@ export const list = query({
     for (const m of rows) {
       if (seen.has(m.workspaceId)) continue;
       seen.add(m.workspaceId);
-      const ws = await ctx.db.get(m.workspaceId as Doc<"workspaces">["_id"]);
+      const ws = await ctx.db.get("workspaces", m.workspaceId as Doc<"workspaces">["_id"]);
       if (!ws) continue;
       out.push({
         id: ws._id,
@@ -83,7 +83,7 @@ export const acceptInvites = mutation({
     let accepted = 0;
     for (const inv of invites) {
       if (inv.userId) continue;
-      await ctx.db.patch(inv._id, { userId: identity.subject });
+      await ctx.db.patch("members", inv._id, { userId: identity.subject });
       accepted++;
     }
     return { accepted };
@@ -119,7 +119,7 @@ export const rename = mutation({
     await requireWorkspace(ctx, workspaceId, undefined, "owner");
     const trimmed = name.trim();
     if (trimmed === "") throw new Error("Workspace name is required.");
-    await ctx.db.patch(workspaceId, { name: trimmed });
+    await ctx.db.patch("workspaces", workspaceId, { name: trimmed });
   },
 });
 
@@ -135,14 +135,14 @@ export const remove = mutation({
         .query(table)
         .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
         .collect();
-      for (const r of rows) await ctx.db.delete(r._id);
+      for (const r of rows) await ctx.db.delete(table, r._id);
     }
     const members = await ctx.db
       .query("members")
       .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
       .collect();
-    for (const m of members) await ctx.db.delete(m._id);
-    await ctx.db.delete(workspaceId);
+    for (const m of members) await ctx.db.delete("members", m._id);
+    await ctx.db.delete("workspaces", workspaceId);
   },
 });
 
@@ -179,7 +179,7 @@ export const invite = mutation({
       .withIndex("by_workspace_email", (q) => q.eq("workspaceId", workspaceId).eq("email", addr))
       .first();
     if (existing) {
-      await ctx.db.patch(existing._id, { role: r });
+      await ctx.db.patch("members", existing._id, { role: r });
       return existing._id;
     }
     return ctx.db.insert("members", {
@@ -195,22 +195,22 @@ export const invite = mutation({
 export const setRole = mutation({
   args: { memberId: v.id("members"), role },
   handler: async (ctx, { memberId, role: r }) => {
-    const m = await ctx.db.get(memberId);
+    const m = await ctx.db.get("members", memberId);
     if (!m) throw new Error("Member not found.");
     await requireWorkspace(ctx, m.workspaceId, undefined, "owner");
     if (m.role === "owner" && r !== "owner") await ensureAnotherOwner(ctx, m);
-    await ctx.db.patch(memberId, { role: r });
+    await ctx.db.patch("members", memberId, { role: r });
   },
 });
 
 export const removeMember = mutation({
   args: { memberId: v.id("members") },
   handler: async (ctx, { memberId }) => {
-    const m = await ctx.db.get(memberId);
+    const m = await ctx.db.get("members", memberId);
     if (!m) return;
     await requireWorkspace(ctx, m.workspaceId, undefined, "owner");
     if (m.role === "owner") await ensureAnotherOwner(ctx, m);
-    await ctx.db.delete(memberId);
+    await ctx.db.delete("members", memberId);
   },
 });
 
@@ -225,18 +225,18 @@ export const leave = mutation({
       .first();
     if (!m) return;
     if (m.role === "owner") await ensureAnotherOwner(ctx, m);
-    await ctx.db.delete(m._id);
+    await ctx.db.delete("members", m._id);
   },
 });
 
 async function ensureAnotherOwner(
-  ctx: { db: { query: (t: "members") => any } },
+  ctx: { db: DatabaseReader },
   m: Doc<"members">,
 ): Promise<void> {
-  const owners = (await ctx.db
+  const owners = await ctx.db
     .query("members")
-    .withIndex("by_workspace", (q: any) => q.eq("workspaceId", m.workspaceId))
-    .collect()) as Doc<"members">[];
+    .withIndex("by_workspace", (q) => q.eq("workspaceId", m.workspaceId))
+    .collect();
   if (!owners.some((o) => o.role === "owner" && o.userId && o._id !== m._id))
     throw new Error("A workspace needs at least one other signed-in owner first.");
 }
@@ -258,7 +258,7 @@ export const claimLegacy = mutation({
         .withIndex("by_workspace", (q) => q.eq("workspaceId", legacyId))
         .collect();
       for (const r of rows) {
-        await ctx.db.patch(r._id, { workspaceId });
+        await ctx.db.patch(table, r._id, { workspaceId });
         moved++;
       }
     }

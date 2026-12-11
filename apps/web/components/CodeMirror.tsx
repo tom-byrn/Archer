@@ -223,7 +223,7 @@ export function CodeEditor({
       view.destroy();
       viewRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the view is created once per mount; prop changes are applied by other effects
   }, []);
 
   useEffect(() => {

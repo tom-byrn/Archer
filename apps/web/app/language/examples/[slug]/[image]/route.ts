@@ -22,7 +22,7 @@ export async function GET(
 ) {
   const { slug, image } = await params;
   const example = findExample(slug);
-  const theme = THEMES[image as keyof typeof THEMES];
+  const theme = THEMES[image as keyof typeof THEMES] as (typeof THEMES)[keyof typeof THEMES] | undefined;
   if (!example || !theme) return new Response("Not found", { status: 404 });
   return new Response(renderArchSvg(example.source, { theme, showTitle: false, logos: LOGOS }), {
     headers: { "Content-Type": "image/svg+xml; charset=utf-8" },

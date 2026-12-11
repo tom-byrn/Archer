@@ -4,7 +4,7 @@ import { ConvexError, v, type Infer } from "convex/values";
 import { requireServer, requireServiceUser, requireWorkspace } from "./access";
 import { recordRevision } from "./documents";
 import { projectQuota } from "./limits";
-import { fileVersion, repoLink } from "./schema";
+import { fileVersion, type repoLink } from "./schema";
 
 /**
  * Documents stored in a repository file (docs/repo-sync.md). The server-side
@@ -72,7 +72,7 @@ async function editableDoc(
   apiKey: string | undefined,
 ): Promise<Doc<"documents">> {
   await requireWorkspace(ctx, workspaceId, apiKey, "editor");
-  const doc = await ctx.db.get(id);
+  const doc = await ctx.db.get("documents", id);
   if (!doc || doc.workspaceId !== workspaceId) throw new Error("Document not found");
   return doc;
 }
@@ -161,7 +161,7 @@ export const link = mutation({
       checkedAt: now,
       ...(a.base ? { base: a.base } : {}),
     };
-    await ctx.db.patch(a.id, { repo, syncKey: syncKeyOf(file) });
+    await ctx.db.patch("documents", a.id, { repo, syncKey: syncKeyOf(file) });
     return repo;
   },
 });
@@ -176,7 +176,7 @@ export const unlink = mutation({
     const doc = await editableDoc(ctx, a.id, a.workspaceId, a.apiKey);
     if (!doc.repo) return;
     const { owner, name, branch, linkedAt } = doc.repo;
-    await ctx.db.patch(a.id, { repo: { owner, name, branch, linkedAt }, syncKey: undefined });
+    await ctx.db.patch("documents", a.id, { repo: { owner, name, branch, linkedAt }, syncKey: undefined });
   },
 });
 
@@ -213,10 +213,10 @@ export const applyImport = mutation({
       ...(pr && !a.clearPr ? { pr } : {}),
     };
     if (doc.source === a.source && doc.title === a.title) {
-      await ctx.db.patch(a.id, { repo });
+      await ctx.db.patch("documents", a.id, { repo });
       return { applied: true as const, changed: false };
     }
-    await ctx.db.patch(a.id, { source: a.source, title: a.title, updatedAt: now, repo });
+    await ctx.db.patch("documents", a.id, { source: a.source, title: a.title, updatedAt: now, repo });
     await recordRevision(
       ctx,
       doc,
@@ -256,7 +256,7 @@ export const setState = mutation({
       else if (value !== undefined) repo[key] = value;
     }
     if (a.checked) repo.checkedAt = Date.now();
-    await ctx.db.patch(a.id, { repo: repo as RepoLink });
+    await ctx.db.patch("documents", a.id, { repo: repo as RepoLink });
   },
 });
 
@@ -270,7 +270,7 @@ export const storedDocument = query({
   handler: async (ctx, a) => {
     requireServer(a.serviceKey);
     const id = ctx.db.normalizeId("documents", a.id);
-    const d = id ? await ctx.db.get(id) : null;
+    const d = id ? await ctx.db.get("documents", id) : null;
     return d?.repo?.path && d.repo.linkedBy ? { workspaceId: d.workspaceId, linkedBy: d.repo.linkedBy } : null;
   },
 });

@@ -11,7 +11,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 /** Exit 2 with the usage line unless every variable is set. */
 export function requireEnv(names: string[], usage: string): void {
-  const missing = names.filter((k) => !process.env[k] || process.env[k]!.trim() === "");
+  const missing = names.filter((k) => !process.env[k] || process.env[k].trim() === "");
   if (missing.length > 0) {
     console.error(`needs: ${missing.join(", ")}\nusage: ${usage}`);
     process.exit(2);
@@ -51,6 +51,7 @@ export async function connectInProcess(opts: {
   const call = async (name: string, args: Record<string, unknown> = {}) => {
     const res = await client.callTool({ name, arguments: args });
     const content = (res.content as { text?: string }[])[0]?.text ?? "";
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- smoke checks probe arbitrary tool JSON shapes
     let json: any = null;
     try {
       json = JSON.parse(content);

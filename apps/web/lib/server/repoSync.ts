@@ -227,9 +227,9 @@ const fingerprint = (root: string, shas: Map<string, string>): string =>
 /** Each file's blob sha in a fingerprint made by `fingerprint`. */
 const shasIn = (root: string, sha: string | undefined): Map<string, string> =>
   sha === undefined
-    ? new Map()
+    ? new Map<string, string>()
     : sha.includes("=")
-      ? new Map(sha.split(";").map((e) => [e.slice(0, e.indexOf("=")), e.slice(e.indexOf("=") + 1)]))
+      ? new Map(sha.split(";").map((e): [string, string] => [e.slice(0, e.indexOf("=")), e.slice(e.indexOf("=") + 1)]))
       : new Map([[root, sha]]);
 
 async function readDocFiles(
@@ -521,7 +521,7 @@ export async function publishDocument(
   const writeFiles = async (token: string | null, branch: string, parent: string, on: DocFiles | null) => {
     const changes = [...split!]
       .filter(([p, text]) => on?.files.get(p)?.content !== text)
-      .map(([path, text]) => ({ path, content: text as string | null }));
+      .map(([path, text]): { path: string; content: string | null } => ({ path, content: text }));
     for (const p of on?.files.keys() ?? []) if (!split!.has(p)) changes.push({ path: p, content: null });
     const res = await commitFiles(token, f.owner, f.name, { branch, parent, message: title, files: changes });
     const shas = new Map([...split!.keys()].map((p) => [p, res.blobs[p] ?? on!.files.get(p)!.sha]));

@@ -108,7 +108,7 @@ export function RepoPicker({
         });
     }, 250);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- debounced search runs only when the query changes
   }, [query]);
 
   // Branches for the selected repo.

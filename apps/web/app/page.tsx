@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
-import { format, parse } from "@archer/lang";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useWorkspace, type WorkspaceSummary } from "@/lib/workspace";
@@ -53,7 +52,9 @@ type Pending =
   | null;
 
 /** Rewrite the document header title, keeping the rest of the source intact. */
-const withTitle = (source: string, title: string): string => {
+const withTitle = async (source: string, title: string): Promise<string> => {
+  // The language loads on demand: the dashboard otherwise only needs it for previews.
+  const { format, parse } = await import("@archer/lang");
   try {
     const { doc } = parse(source);
     return format({ ...doc, title });
@@ -369,7 +370,7 @@ function WorkspaceSwitcher({
         trigger={({ open, toggle }) => (
           <Button onClick={toggle} aria-expanded={open} className="max-w-[240px] pr-2">
             <span className="truncate">{current?.name ?? "Workspace"}</span>
-            {isTeam && current && <Chip className="ml-0.5">{ROLE_LABEL[current.role]}</Chip>}
+            {isTeam && <Chip className="ml-0.5">{ROLE_LABEL[current.role]}</Chip>}
             <Icon.ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-3" />
           </Button>
         )}
@@ -429,7 +430,7 @@ function WorkspaceSwitcher({
         />
       )}
       {dialog?.kind === "members" && teamId && (
-        <MembersDialog open onClose={() => setDialog(null)} workspaceId={teamId} canManage={!!isOwner} />
+        <MembersDialog open onClose={() => setDialog(null)} workspaceId={teamId} canManage={isOwner} />
       )}
     </>
   );
@@ -512,7 +513,7 @@ function Dashboard() {
       id: doc._id,
       workspaceId,
       title,
-      source: withTitle(doc.source, title),
+      source: await withTitle(doc.source, title),
     });
   };
   const del = async (doc: DocRow) => {
@@ -645,7 +646,7 @@ function Dashboard() {
           {loading ? (
             <Skeletons />
           ) : (
-            docs!.map((d) => (
+            docs.map((d) => (
               <DocCard
                 key={d._id}
                 doc={d}

@@ -54,7 +54,7 @@ const themeVars = (tokens: BrandTokens, theme: Theme): CSSProperties =>
   ({
     ...Object.fromEntries(Object.entries(tokens[theme]).map(([k, v]) => [`--${k}`, v])),
     colorScheme: theme,
-  }) as CSSProperties;
+  });
 
 /** A color swatch as it looks on its theme's page background (so tints read true). */
 const onBackground = (value: string, bg: string): string =>
@@ -240,7 +240,7 @@ function LogoSection({ tokens }: { tokens: BrandTokens }) {
           {THEMES.map((theme) => (
             <Panel key={theme} tokens={tokens} theme={theme} className="flex h-48 items-center justify-center gap-6 px-6">
               {ICON_SIZES.map((size) => (
-                // eslint-disable-next-line @next/next/no-img-element
+                // eslint-disable-next-line @next/next/no-img-element -- the icon file shown at exact pixel sizes, unoptimised
                 <img key={size} src="/icon.svg" alt="" width={size} height={size} />
               ))}
             </Panel>
@@ -637,7 +637,7 @@ function ComponentSection({ tokens }: { tokens: BrandTokens }) {
               className="p-4 pt-10"
               style={{ background: "var(--ground)" }}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- inline SVG data URI; next/image has nothing to optimise */}
               <img
                 src={svgDataUri(renderArchSvg(LANDING_SAMPLE, { theme, showTitle: false, background: false }))}
                 alt={`An example diagram, ${theme} theme`}

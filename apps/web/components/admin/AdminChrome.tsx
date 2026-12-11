@@ -155,7 +155,7 @@ export function Avatar({ src, name, size = 28 }: { src: string | null; name: str
     .map((p) => p[0]!.toUpperCase())
     .join("");
   return src ? (
-    // eslint-disable-next-line @next/next/no-img-element
+    // eslint-disable-next-line @next/next/no-img-element -- Clerk avatar URL; the remote host is not configured for next/image
     <img
       src={src}
       alt=""

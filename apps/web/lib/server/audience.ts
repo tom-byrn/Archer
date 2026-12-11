@@ -9,7 +9,7 @@
  */
 export function audienceIncludes(token: string, resource: string): boolean {
   try {
-    const payload = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8"));
+    const payload = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as { aud?: unknown } | null;
     const aud: unknown = payload?.aud;
     const auds = Array.isArray(aud) ? aud : [aud];
     return auds.some((a) => typeof a === "string" && a.replace(/\/+$/, "") === resource);

@@ -177,7 +177,7 @@ export function useCommits(link: RepoLink | null, refresh?: string): CommitsStat
   // Only the repository and branch matter: the link object itself changes on every save.
   const repo = useMemo(
     () => (link ? { owner: link.owner, name: link.name, branch: link.branch } : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see the comment above
     [key],
   );
   const [state, setState] = useState<{

@@ -210,7 +210,7 @@ export function toFlow(
   const style = (item: ComponentNode | PlaneNode, path: string) => ({
     ...(item.type !== undefined
       ? (() => {
-          const v = opts.resolveType?.(item.type!);
+          const v = opts.resolveType?.(item.type);
           return v ? { accent: v.color, glyphKey: v.glyph } : {};
         })()
       : {}),
@@ -469,4 +469,39 @@ export function toFlow(
   }
 
   return { nodes: [...planes, ...boxes, ...context], edges };
+}
+
+/**
+ * `next`, with every part that is deeply equal to the same part of `prev`
+ * replaced by `prev`'s own object, so unchanged nodes and edges keep their
+ * identity across recomputes (React Flow and memoized nodes skip them).
+ */
+export function shareStructure<T>(prev: unknown, next: T): T {
+  if (prev === next) return next;
+  // Plain objects only: a Map or class instance has no own keys to compare.
+  const isObj = (v: unknown): v is Record<string, unknown> =>
+    typeof v === "object" &&
+    v !== null &&
+    (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
+  if (Array.isArray(prev) && Array.isArray(next)) {
+    const before: readonly unknown[] = prev;
+    let same = before.length === next.length;
+    const out = (next as readonly unknown[]).map((item, i) => {
+      const shared = shareStructure(before[i], item);
+      if (shared !== before[i]) same = false;
+      return shared;
+    });
+    return (same ? prev : out) as T;
+  }
+  if (isObj(prev) && isObj(next)) {
+    const keys = Object.keys(next);
+    let same = Object.keys(prev).length === keys.length;
+    const out: Record<string, unknown> = {};
+    for (const k of keys) {
+      out[k] = shareStructure(prev[k], next[k]);
+      if (out[k] !== prev[k]) same = false;
+    }
+    return (same ? prev : out) as T;
+  }
+  return next;
 }

@@ -28,7 +28,7 @@ export async function GET(
 ) {
   const { slug, view, image } = await params;
   const example = findExample(slug);
-  const theme = THEMES[image as keyof typeof THEMES];
+  const theme = THEMES[image as keyof typeof THEMES] as (typeof THEMES)[keyof typeof THEMES] | undefined;
   if (!example || !theme || !allViews(parse(example.source).doc).some((v) => v.node.id === view)) {
     return new Response("Not found", { status: 404 });
   }

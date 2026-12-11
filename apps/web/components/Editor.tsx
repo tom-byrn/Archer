@@ -2,6 +2,7 @@
 
 import { renderViewSvg } from "@/lib/viewSvg";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   EMPTY_PLANE_SIZE,
   addComponent,
@@ -62,7 +63,7 @@ import { FileDialog, fileProblem, suggestFile } from "./FileDialog";
 import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
 import { lookupType } from "@archer/catalog";
-import { toFlow } from "@/lib/toFlow";
+import { shareStructure, toFlow } from "@/lib/toFlow";
 import { fragmentSize, parseFragment } from "@/lib/clipboard";
 import { resolveDropTarget } from "@/lib/dropTarget";
 import { deriveDoc, useArchDoc, validateOptions } from "@/lib/useArchDoc";
@@ -94,7 +95,6 @@ import {
   type CanvasCallbacks,
   type ContextTarget,
 } from "./ArchCanvas";
-import { CodePane } from "./CodePane";
 import {
   CommandPalette,
   type PaletteCommand,
@@ -149,6 +149,9 @@ import {
   relativeTime,
   type MenuItem,
 } from "./ui";
+
+// The code pane starts closed; its CodeMirror bundle loads after the canvas.
+const CodePane = dynamic(() => import("./CodePane").then((m) => m.CodePane), { ssr: false });
 
 /**
  * What the editor has open, which decides what it offers beyond editing.
@@ -237,14 +240,15 @@ const isTyping = (target: EventTarget | null): boolean => {
     el.tagName === "TEXTAREA" ||
     el.tagName === "INPUT" ||
     el.isContentEditable ||
-    !!el.closest?.(".cm-editor")
+    // Key events can target the document, which has no `closest`.
+    !!(el as Partial<HTMLElement>).closest?.(".cm-editor")
   );
 };
 
 /** Focus on the canvas or on nothing in particular (not a panel control that uses arrows itself). */
 const onCanvas = (target: EventTarget | null): boolean => {
   const el = target as HTMLElement | null;
-  return !el || el === document.body || !!el.closest?.(".react-flow");
+  return !el || el === document.body || !!(el as Partial<HTMLElement>).closest?.(".react-flow");
 };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -290,6 +294,7 @@ interface EditorActions {
 
 /** ⌘ on Mac, Ctrl elsewhere, for shortcut hints. */
 const MOD =
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- userAgentData is Chromium-only; platform is the portable Mac check
   typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
 
 /** Click-to-edit document title. Commits on blur / Enter, reverts on Escape. */
@@ -653,17 +658,18 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   );
 
   const displayDoc = diff ? diff.doc : derived.laidOut;
-  const flow = useMemo(
-    () =>
-      toFlow(displayDoc, {
-        focus: liveFocus,
-        resolveType,
-        isDark,
-        marks,
-        edgeDiff: diff ? diff.connections : undefined,
-      }),
-    [displayDoc, liveFocus, resolveType, isDark, marks, diff],
-  );
+  const lastFlow = useRef<ReturnType<typeof toFlow> | null>(null);
+  const flow = useMemo(() => {
+    const next = toFlow(displayDoc, {
+      focus: liveFocus,
+      resolveType,
+      isDark,
+      marks,
+      edgeDiff: diff ? diff.connections : undefined,
+    });
+    // Unchanged nodes and edges keep their identity, so an edit redraws only what it touched.
+    return (lastFlow.current = shareStructure(lastFlow.current, next));
+  }, [displayDoc, liveFocus, resolveType, isDark, marks, diff]);
 
   /** A component's display name, for toasts. */
   const nameOf = useCallback(
@@ -691,7 +697,8 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
             }),
           );
           const renamed = new Map<string, string>();
-          let into: string[] | null = null;
+          // Assigned inside the transform callback, which narrowing can't see.
+          let into = null as string[] | null;
           let next = d;
           dragged.forEach((segs, i) => {
             const target = targets[i]!;
@@ -714,7 +721,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
             renamed.set(segs.join("."), [...target.scope, newId].join("."));
             into = target.scope;
           });
-          return { doc: next, value: { renamed, into: into as string[] | null } };
+          return { doc: next, value: { renamed, into } };
         });
         if (!moved) return;
         if (moved.into) {
@@ -809,7 +816,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       },
     }),
     // goTo, notify and selectNew are recreated each render but only read state setters.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see the comment above
     [mutate, mutateWith, derived, liveFocus, nameOf],
   );
 
@@ -890,6 +897,11 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
     [mutateWith, liveFocus, selectNew],
   );
 
+  // Stable, so the memoized palette doesn't redraw on every edit.
+  const addPlaneAnywhere = useCallback(() => addPlaneHere(), [addPlaneHere]);
+  const openFeedback = useCallback(() => setFeedbackOpen(true), []);
+  const closeComponents = useCallback(() => setComponentsOpen(false), []);
+
   // The last text known to be stored. Remote saves (an agent over MCP) arrive
   // as a new `initialSource`; adopt them so the canvas and banners stay live.
   const persisted = useRef(initialSource);
@@ -912,7 +924,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       });
     }, 600);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- autosave only when the source or save target changes
   }, [source, persist]);
 
   // Save a pending edit now (before publishing or syncing, so the server sees the screen).
@@ -1624,17 +1636,18 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
           label: "Download SVG",
           hint: `${openRef.node.name ?? openRef.node.id}, theme colors`,
           icon: <Icon.Download />,
-          onSelect: async () => {
-            // The logos chunk loads after first paint (components/logos.tsx); reuse it.
-            const { LOGOS } = await import("@archer/catalog/logos");
-            const svg = renderViewSvg(source, openRef.node.id, { theme: isDark ? "dark" : "light", logos: LOGOS });
-            const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `${openRef.node.id}.svg`;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-          },
+          onSelect: () =>
+            void (async () => {
+              // The logos chunk loads after first paint (components/logos.tsx); reuse it.
+              const { LOGOS } = await import("@archer/catalog/logos");
+              const svg = renderViewSvg(source, openRef.node.id, { theme: isDark ? "dark" : "light", logos: LOGOS });
+              const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `${openRef.node.id}.svg`;
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+            })(),
         }
       : {
           label: "Download PNG",
@@ -2012,10 +2025,10 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
         <Palette
           open={editable && componentsOpen && liveView.kind === "architecture"}
           onAdd={addFromPalette}
-          onAddPlane={() => addPlaneHere()}
+          onAddPlane={addPlaneAnywhere}
           library={library}
-          onFeedback={stored ? () => setFeedbackOpen(true) : undefined}
-          onClose={() => setComponentsOpen(false)}
+          onFeedback={stored ? openFeedback : undefined}
+          onClose={closeComponents}
         />
         {fileFor !== null && findComponent(derived.doc, fileFor.split(".")) && (
           <FileDialog

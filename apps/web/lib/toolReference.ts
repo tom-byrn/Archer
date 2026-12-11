@@ -164,7 +164,7 @@ export function buildReference(server: ServerDescription, slug: Slugger): Refere
         title: tool.title ?? name,
         access: ACCESS_LABELS[doc.access],
         description: (tool.description ?? "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean),
-        params: paramsOf(tool.inputSchema as JsonSchema),
+        params: paramsOf(tool.inputSchema),
         call: callBlocks(doc.args),
         result:
           typeof doc.result === "string"

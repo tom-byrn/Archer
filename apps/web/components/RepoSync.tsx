@@ -110,7 +110,7 @@ export function useRepoSync({
   const status = useMemo(
     () => (file ? syncStatus(file, source) : null),
     // The file object changes on every save; these are what the status depends on.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see the comment above
     [!!file, file?.base?.source, file?.incoming?.blob, source],
   );
 

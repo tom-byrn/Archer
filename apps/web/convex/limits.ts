@@ -34,7 +34,7 @@ export async function projectQuota(
   callerId: string,
 ): Promise<ProjectQuota> {
   const teamId = ctx.db.normalizeId("workspaces", workspaceId);
-  const team = teamId ? await ctx.db.get(teamId) : null;
+  const team = teamId ? await ctx.db.get("workspaces", teamId) : null;
   const account = team?.ownerId ?? workspaceId;
   if (UNLIMITED.has(account)) return null;
   const teams = await ctx.db

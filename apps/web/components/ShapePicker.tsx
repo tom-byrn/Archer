@@ -107,7 +107,7 @@ export function ShapePicker({
   // Opening starts on the current shape; filtering, on the best match.
   useEffect(() => {
     if (open) setActive(q === "" ? current : (matches[0] ?? null));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset the highlight on open or query change, not when matches recompute
   }, [open, q]);
 
   useEffect(() => {
@@ -117,7 +117,7 @@ export function ShapePicker({
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [open]);
 
   useEffect(() => {

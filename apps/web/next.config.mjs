@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   transpilePackages: ["@archer/lang", "@archer/catalog", "@archer/mcp"],
+  // `pnpm lint` (CI) lints the whole monorepo with the root eslint.config.mjs.
+  eslint: { ignoreDuringBuilds: true },
   experimental: {
     // Phosphor's index re-exports every icon; compile only the ones ui.tsx imports.
     optimizePackageImports: ["@phosphor-icons/react"],

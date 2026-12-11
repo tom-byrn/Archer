@@ -114,6 +114,7 @@ export default defineSchema({
     invitedBy: v.string(),
     createdAt: v.number(),
   })
+    // eslint-disable-next-line @convex-dev/no-duplicate-indexes -- dropping a live index is a schema migration, not a lint fix
     .index("by_workspace", ["workspaceId"])
     .index("by_workspace_user", ["workspaceId", "userId"])
     .index("by_workspace_email", ["workspaceId", "email"])
@@ -236,6 +237,7 @@ export default defineSchema({
     color: v.string(),
     glyph: v.string(),
   })
+    // eslint-disable-next-line @convex-dev/no-duplicate-indexes -- dropping a live index is a schema migration, not a lint fix
     .index("by_workspace", ["workspaceId"])
     .index("by_workspace_tag", ["workspaceId", "tag"]),
 });

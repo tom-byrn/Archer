@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { createContext, memo, useContext, useEffect, useMemo, useRef, type CSSProperties } from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -298,7 +298,7 @@ function ArchShapeNode({ id, data, width, height, shape }: NodeProps<ArchNode> &
   );
   return (
     <div
-      style={{ width: w, height: h, ...(accent ? { "--shape-accent": accent } : {}) } as CSSProperties}
+      style={{ width: w, height: h, ...(accent ? { "--shape-accent": accent } : {}) }}
       className={cx(
         "arch-node arch-node-shape relative",
         accent && "arch-shape-typed",
@@ -372,7 +372,7 @@ function ArchCardNode({ id, data, width, height }: NodeProps<ArchNode>) {
   const colored = data.color !== undefined && accent !== undefined;
   return (
     <div
-      style={{ width, height, ...(colored ? { "--card-accent": accent } : {}) } as CSSProperties}
+      style={{ width, height, ...(colored ? { "--card-accent": accent } : {}) }}
       className={cx(
         "arch-node arch-node-component relative flex items-center gap-2.5 rounded-md border bg-surface px-2.5",
         colored && "arch-card-colored",
@@ -484,9 +484,9 @@ export function ArchContextNode({ data, width, height }: NodeProps<ArchNode>) {
 }
 
 export const nodeTypes = {
-  archComponent: ArchComponentNode,
-  archPlane: ArchPlaneNode,
-  archContext: ArchContextNode,
+  archComponent: memo(ArchComponentNode),
+  archPlane: memo(ArchPlaneNode),
+  archContext: memo(ArchContextNode),
 };
 
 /* ---------------------------------------------------------------- Edges */
@@ -633,7 +633,7 @@ export function ArchEdgeComponent({
             {data?.protocol !== undefined && (
               <span className="mono text-ink-2">{data.protocol}</span>
             )}
-            {data?.protocol !== undefined && data?.label !== undefined && (
+            {data?.protocol !== undefined && data.label !== undefined && (
               <span className="text-ink-3">·</span>
             )}
             {data?.label !== undefined && <span className="text-ink">{data.label}</span>}
@@ -653,5 +653,5 @@ export function ArchEdgeComponent({
 }
 
 export const edgeTypes = {
-  archEdge: ArchEdgeComponent,
+  archEdge: memo(ArchEdgeComponent),
 };

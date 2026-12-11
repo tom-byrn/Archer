@@ -54,7 +54,8 @@ export function resolveDropTarget(
   const excluded = new Set((opts.exclude ?? []).map((p) => p.join(".")));
   const scope = scopeAt(doc, base);
   let plane: { node: PlaneNode; path: string; originPx: [number, number]; depth: number } | null = null;
-  let into: string | null = null;
+  // Assigned in a callback, which narrowing can't see.
+  let into = null as string | null;
 
   if (scope) {
     const tree = planeTree(scope);
@@ -79,7 +80,7 @@ export function resolveDropTarget(
     walk(undefined, [0, 0], 0);
   }
 
-  if (into !== null) return { scope: (into as string).split("."), highlight: into };
+  if (into !== null) return { scope: into.split("."), highlight: into };
 
   const onPlane = plane as { node: PlaneNode; path: string; originPx: [number, number] } | null;
   const size = opts.sizeGrid ?? [4, 3];

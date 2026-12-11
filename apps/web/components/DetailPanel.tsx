@@ -36,18 +36,12 @@ import {
 } from "@archer/lang";
 import { lookupType } from "@archer/catalog";
 import { isIcon } from "@archer/catalog/icons";
-import { EditorView } from "@codemirror/view";
-import type { Extension } from "@codemirror/state";
-import { json } from "@codemirror/lang-json";
-import { yaml } from "@codemirror/lang-yaml";
-import { markdown } from "@codemirror/lang-markdown";
 import type { UserLibrary } from "@/lib/userLibrary";
 import { githubTreeUrl } from "@/lib/githubApi";
 import type { RepoLink } from "@/lib/github";
 import { repoSourcePath } from "@/lib/sourceView";
 import { displayColor, useIsDark } from "@/lib/useIsDark";
 import { connectionsOf, type ComponentLink, type LinkDirection } from "@/lib/connectionsOf";
-import { CodeEditor } from "./CodeMirror";
 import { Markdown, MarkdownTable, parseTable } from "./Markdown";
 import { Glyph, GlyphSwatch } from "./nodes";
 import { ShapeIcon, ShapePicker } from "./ShapePicker";
@@ -93,9 +87,6 @@ const ID_RE = /^[a-z][a-z0-9_]*$/;
 
 const FORMATS: PayloadFormat[] = ["json", "yaml", "table", "markdown"];
 
-const langFor = (f: PayloadFormat): Extension =>
-  f === "json" ? json() : f === "yaml" ? yaml() : f === "markdown" ? markdown() : [];
-
 const ARROW_NAMES: Record<Arrow, string> = {
   "->": "One way",
   "<->": "Both ways",
@@ -106,6 +97,8 @@ const isHttpUrl = (v: string): boolean => /^https?:\/\//i.test(v.trim());
 
 // The code viewer loads when someone first opens a source.
 const SourceViewer = lazy(() => import("./SourceViewer").then((m) => ({ default: m.SourceViewer })));
+// Payload editors bring CodeMirror and its grammars; they load with the first payload.
+const PayloadCode = lazy(() => import("./PayloadCode").then((m) => ({ default: m.PayloadCode })));
 
 /**
  * The code viewer for a component's sources: `view(src)` opens one (a repo
@@ -262,19 +255,6 @@ function PayloadCard({
     onChange(f, c);
   };
 
-  const extensions = useMemo<Extension>(
-    () => [
-      langFor(fmt),
-      EditorView.domEventHandlers({
-        blur: () => {
-          commit(fmtRef.current, draftRef.current);
-          return false;
-        },
-      }),
-    ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fmt],
-  );
 
   return (
     <div className="mt-2 overflow-hidden rounded-md border border-line first:mt-0">
@@ -297,13 +277,15 @@ function PayloadCard({
         </IconButton>
       </div>
       <div style={{ minHeight: 96, maxHeight: 280, overflow: "auto" }}>
-        <CodeEditor
-          value={draft}
-          onChange={setDraft}
-          extensions={extensions}
-          lineNumbers={false}
-          style={{ minHeight: 96 }}
-        />
+        <Suspense fallback={<div style={{ minHeight: 96 }} />}>
+          <PayloadCode
+            format={fmt}
+            value={draft}
+            onChange={setDraft}
+            onBlur={() => commit(fmtRef.current, draftRef.current)}
+            style={{ minHeight: 96 }}
+          />
+        </Suspense>
       </div>
       {problem !== null && (
         <p className="border-t border-line bg-danger-soft px-2.5 py-1 text-xs text-danger">
@@ -417,7 +399,6 @@ function PayloadReadout({ payload }: { payload: PayloadNode }) {
       format === "table" && checkPayload(format, content) === null ? parseTable(content) : null,
     [format, content],
   );
-  const extensions = useMemo(() => langFor(format), [format]);
   return (
     <div className="mt-2 overflow-hidden rounded-md border border-line first:mt-0">
       <div className="flex h-7 items-center gap-1.5 border-b border-line bg-surface-2 pl-2.5 pr-1.5">
@@ -430,7 +411,9 @@ function PayloadReadout({ payload }: { payload: PayloadNode }) {
         ) : table ? (
           <MarkdownTable token={table} />
         ) : (
-          <CodeEditor value={content} readOnly lineNumbers={false} extensions={extensions} />
+          <Suspense fallback={null}>
+            <PayloadCode format={format} value={content} readOnly />
+          </Suspense>
         )}
       </div>
     </div>
@@ -1534,7 +1517,7 @@ function ConnectionForm({
   const commit = (meta: Parameters<typeof setConnectionMeta>[2]) => {
     const updated = { ...conn, ...normalizeMeta(meta) };
     mutate((d) => setConnectionMeta(d, index, meta));
-    onSelect({ kind: "connection", key: connectionKey(updated as ConnectionNode) });
+    onSelect({ kind: "connection", key: connectionKey(updated) });
   };
 
   return (

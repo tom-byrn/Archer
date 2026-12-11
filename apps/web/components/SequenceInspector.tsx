@@ -50,7 +50,7 @@ const FRAGMENT_NAMES: Record<FragmentKind, string> = {
 
 const ID_RE = /^[a-z][a-z0-9_]*$/;
 
-type Mutate = (fn: (d: ArchDoc) => ArchDoc) => boolean | void;
+type Mutate = (fn: (d: ArchDoc) => ArchDoc) => boolean | undefined;
 
 /**
  * The right-hand panel of a sequence: the selected step's form (a message,

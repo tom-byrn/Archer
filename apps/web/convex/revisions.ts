@@ -1,3 +1,4 @@
+import type { Doc } from "./_generated/dataModel";
 import { query } from "./_generated/server";
 import { requireWorkspace } from "./access";
 import { v } from "convex/values";
@@ -7,7 +8,7 @@ export const list = query({
   args: { documentId: v.id("documents"), workspaceId: v.string(), apiKey: v.optional(v.string()) },
   handler: async (ctx, { documentId, workspaceId, apiKey }) => {
     await requireWorkspace(ctx, workspaceId, apiKey);
-    const doc = await ctx.db.get(documentId);
+    const doc = await ctx.db.get("documents", documentId);
     if (!doc || doc.workspaceId !== workspaceId) return [];
     const rows = await ctx.db
       .query("revisions")
@@ -34,7 +35,7 @@ export const listFull = query({
   },
   handler: async (ctx, { documentId, workspaceId, limit, apiKey }) => {
     await requireWorkspace(ctx, workspaceId, apiKey);
-    const doc = await ctx.db.get(documentId);
+    const doc = await ctx.db.get("documents", documentId);
     if (!doc || doc.workspaceId !== workspaceId) return [];
     return ctx.db
       .query("revisions")
@@ -48,7 +49,7 @@ export const get = query({
   args: { id: v.id("revisions"), workspaceId: v.string(), apiKey: v.optional(v.string()) },
   handler: async (ctx, { id, workspaceId, apiKey }) => {
     await requireWorkspace(ctx, workspaceId, apiKey);
-    const rev = await ctx.db.get(id);
+    const rev = await ctx.db.get("revisions", id);
     if (!rev || rev.workspaceId !== workspaceId) return null;
     return rev;
   },
@@ -63,7 +64,7 @@ export const baseline = query({
   args: { documentId: v.id("documents"), workspaceId: v.string(), apiKey: v.optional(v.string()) },
   handler: async (ctx, { documentId, workspaceId, apiKey }) => {
     await requireWorkspace(ctx, workspaceId, apiKey);
-    const doc = await ctx.db.get(documentId);
+    const doc = await ctx.db.get("documents", documentId);
     if (!doc || doc.workspaceId !== workspaceId) return null;
     if (doc.seenRevisionAt !== undefined) {
       const seenAt = doc.seenRevisionAt;
@@ -77,11 +78,16 @@ export const baseline = query({
       if (rev) return rev;
     }
     // Never reviewed: the newest user revision, else the oldest revision.
-    const all = await ctx.db
+    // Stream newest-first and stop at the first user revision rather than
+    // reading the whole history (every revision carries a full source).
+    let oldest: Doc<"revisions"> | null = null;
+    for await (const r of ctx.db
       .query("revisions")
       .withIndex("by_document", (q) => q.eq("documentId", documentId))
-      .order("desc")
-      .collect();
-    return all.find((r) => r.author.kind === "user") ?? all[all.length - 1] ?? null;
+      .order("desc")) {
+      if (r.author.kind === "user") return r;
+      oldest = r;
+    }
+    return oldest;
   },
 });

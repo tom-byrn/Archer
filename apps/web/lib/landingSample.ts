@@ -1,3 +1,5 @@
+import type { SandboxTab } from "./sandboxTabs";
+
 /**
  * The document the landing-page sandbox starts from: small enough to read at
  * a glance, with one view of each kind (spec §6) over the same components,
@@ -102,3 +104,16 @@ const NARROW = `layout {
 
 export const LANDING_SAMPLE = `${BODY}\n${WIDE}`;
 export const LANDING_SAMPLE_NARROW = `${BODY}\n${NARROW}`;
+
+/**
+ * `sandboxTabs` of the sample, written out so the sandbox's placeholder
+ * doesn't load the parser into the landing page's first load. A test keeps
+ * it in step with the sample.
+ */
+export const LANDING_TABS: SandboxTab[] = [
+  { id: null, kind: "architecture", label: "Architecture", title: "The components and their connections" },
+  { id: "checkout", kind: "sequence", label: "Sequence", title: "Sequence: Check out" },
+  { id: "plan", kind: "flow", label: "Flow", title: "Flow: Choose a plan" },
+  { id: "payment", kind: "states", label: "State machine", title: "State machine: Payment" },
+  { id: "schema", kind: "entities", label: "Data model", title: "Data model: Orders" },
+];
