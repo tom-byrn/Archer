@@ -1,3 +1,4 @@
+import type { Doc } from "./_generated/dataModel";
 import { query } from "./_generated/server";
 import { requireWorkspace } from "./access";
 import { v } from "convex/values";
@@ -77,11 +78,16 @@ export const baseline = query({
       if (rev) return rev;
     }
     // Never reviewed: the newest user revision, else the oldest revision.
-    const all = await ctx.db
+    // Stream newest-first and stop at the first user revision rather than
+    // reading the whole history (every revision carries a full source).
+    let oldest: Doc<"revisions"> | null = null;
+    for await (const r of ctx.db
       .query("revisions")
       .withIndex("by_document", (q) => q.eq("documentId", documentId))
-      .order("desc")
-      .collect();
-    return all.find((r) => r.author.kind === "user") ?? all[all.length - 1] ?? null;
+      .order("desc")) {
+      if (r.author.kind === "user") return r;
+      oldest = r;
+    }
+    return oldest;
   },
 });

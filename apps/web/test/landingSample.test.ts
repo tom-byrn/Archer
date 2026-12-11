@@ -14,7 +14,8 @@ import { knownConnectionTypes, knownTypes } from "@archer/catalog";
 import { ICON_NAMES } from "@archer/catalog/icons";
 import { fitScale } from "../lib/fitScale";
 import { layoutFlow, layoutMachine, layoutModel } from "../lib/graphLayout";
-import { LANDING_SAMPLE, LANDING_SAMPLE_NARROW } from "../lib/landingSample";
+import { LANDING_SAMPLE, LANDING_SAMPLE_NARROW, LANDING_TABS } from "../lib/landingSample";
+import { sandboxTabs } from "../lib/sandboxTabs";
 import { flowStart, playbackMotion, playbackSpotlight } from "../lib/playback";
 import { layoutSequence } from "../lib/sequenceLayout";
 import { spanLines, viewItemLines, viewLines } from "../lib/sourceLines";
@@ -76,6 +77,10 @@ describe("landing sample", () => {
     for (const m of doc.models) sizes[m.id] = layoutModel(m);
     for (const [id, l] of Object.entries(sizes))
       expect(fitScale({ w: l.width, h: l.height }, box), id).toBeGreaterThanOrEqual(0.75);
+  });
+
+  it("has the tabs its placeholder shows while the sandbox loads", () => {
+    expect(LANDING_TABS).toEqual(sandboxTabs(doc));
   });
 });
 

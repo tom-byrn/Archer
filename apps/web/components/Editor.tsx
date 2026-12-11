@@ -2,6 +2,7 @@
 
 import { renderViewSvg } from "@/lib/viewSvg";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   EMPTY_PLANE_SIZE,
   addComponent,
@@ -62,7 +63,7 @@ import { FileDialog, fileProblem, suggestFile } from "./FileDialog";
 import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
 import { lookupType } from "@archer/catalog";
-import { toFlow } from "@/lib/toFlow";
+import { shareStructure, toFlow } from "@/lib/toFlow";
 import { fragmentSize, parseFragment } from "@/lib/clipboard";
 import { resolveDropTarget } from "@/lib/dropTarget";
 import { deriveDoc, useArchDoc, validateOptions } from "@/lib/useArchDoc";
@@ -94,7 +95,6 @@ import {
   type CanvasCallbacks,
   type ContextTarget,
 } from "./ArchCanvas";
-import { CodePane } from "./CodePane";
 import {
   CommandPalette,
   type PaletteCommand,
@@ -148,6 +148,9 @@ import {
   relativeTime,
   type MenuItem,
 } from "./ui";
+
+// The code pane starts closed; its CodeMirror bundle loads after the canvas.
+const CodePane = dynamic(() => import("./CodePane").then((m) => m.CodePane), { ssr: false });
 
 /**
  * What the editor has open, which decides what it offers beyond editing.
@@ -650,17 +653,18 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   );
 
   const displayDoc = diff ? diff.doc : derived.laidOut;
-  const flow = useMemo(
-    () =>
-      toFlow(displayDoc, {
-        focus: liveFocus,
-        resolveType,
-        isDark,
-        marks,
-        edgeDiff: diff ? diff.connections : undefined,
-      }),
-    [displayDoc, liveFocus, resolveType, isDark, marks, diff],
-  );
+  const lastFlow = useRef<ReturnType<typeof toFlow> | null>(null);
+  const flow = useMemo(() => {
+    const next = toFlow(displayDoc, {
+      focus: liveFocus,
+      resolveType,
+      isDark,
+      marks,
+      edgeDiff: diff ? diff.connections : undefined,
+    });
+    // Unchanged nodes and edges keep their identity, so an edit redraws only what it touched.
+    return (lastFlow.current = shareStructure(lastFlow.current, next));
+  }, [displayDoc, liveFocus, resolveType, isDark, marks, diff]);
 
   /** A component's display name, for toasts. */
   const nameOf = useCallback(
@@ -886,6 +890,11 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
     },
     [mutateWith, liveFocus, selectNew],
   );
+
+  // Stable, so the memoized palette doesn't redraw on every edit.
+  const addPlaneAnywhere = useCallback(() => addPlaneHere(), [addPlaneHere]);
+  const openFeedback = useCallback(() => setFeedbackOpen(true), []);
+  const closeComponents = useCallback(() => setComponentsOpen(false), []);
 
   // The last text known to be stored. Remote saves (an agent over MCP) arrive
   // as a new `initialSource`; adopt them so the canvas and banners stay live.
@@ -2000,10 +2009,10 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
         <Palette
           open={editable && componentsOpen && liveView.kind === "architecture"}
           onAdd={addFromPalette}
-          onAddPlane={() => addPlaneHere()}
+          onAddPlane={addPlaneAnywhere}
           library={library}
-          onFeedback={stored ? () => setFeedbackOpen(true) : undefined}
-          onClose={() => setComponentsOpen(false)}
+          onFeedback={stored ? openFeedback : undefined}
+          onClose={closeComponents}
         />
         {fileFor !== null && findComponent(derived.doc, fileFor.split(".")) && (
           <FileDialog
