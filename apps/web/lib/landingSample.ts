@@ -1,5 +1,3 @@
-import type { SandboxTab } from "./sandboxTabs";
-
 /**
  * The document the landing-page sandbox starts from: small enough to read at
  * a glance, with one view of each kind (spec §6) over the same components,
@@ -7,30 +5,37 @@ import type { SandboxTab } from "./sandboxTabs";
  * the sequence and every lane change in the flow travels along a connection
  * (in its direction), so both light their path when played on the canvas.
  */
-const BODY = `arch "Acme" v0.2
+const BODY = `arch "Acme Store" v0.2
 
 component web "Web app" @vercel.nextjs {
   shape browser
+  desc "Shows plans, starts checkout and displays a receipt."
 }
 component auth "Auth" @clerk {
   shape shield
   color amber
+  desc "Signs customers in and issues a session for the web app."
 }
 
 plane backend "Backend" {
+  desc "The API and its order database."
   component api "API" @vercel.functions {
     shape server
     color blue
+    desc "Checks the cart, creates a payment and saves the order when payment succeeds."
+    src "services/checkout"
   }
   component db "Postgres" @supabase.postgres {
     shape cylinder
     color cyan
+    desc "Stores customer accounts, orders and payment timestamps."
   }
 }
 
 component billing "Billing" @stripe {
   shape cloud
   color rose
+  desc "Processes card payments and sends the result back to the API."
 }
 
 web -> api @http
@@ -114,16 +119,3 @@ const NARROW = `layout {
 
 export const LANDING_SAMPLE = `${BODY}\n${WIDE}`;
 export const LANDING_SAMPLE_NARROW = `${BODY}\n${NARROW}`;
-
-/**
- * `sandboxTabs` of the sample, written out so the sandbox's placeholder
- * doesn't load the parser into the landing page's first load. A test keeps
- * it in step with the sample.
- */
-export const LANDING_TABS: SandboxTab[] = [
-  { id: null, kind: "architecture", label: "Architecture", title: "The components and their connections" },
-  { id: "checkout", kind: "sequence", label: "Sequence", title: "Sequence: Check out" },
-  { id: "plan", kind: "flow", label: "Flow", title: "Flow: Choose a plan" },
-  { id: "payment", kind: "states", label: "State machine", title: "State machine: Payment" },
-  { id: "schema", kind: "entities", label: "Data model", title: "Data model: Orders" },
-];

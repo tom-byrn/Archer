@@ -1,5 +1,9 @@
 "use client";
 
+import { SandboxView } from "./landing/SandboxView";
+import { SandboxTabs } from "./landing/SandboxTabs";
+import { sandboxTabs } from "@/lib/sandboxTabs";
+import { ArcherLogo } from "@/components/ArcherLogo";
 import { renderViewSvg } from "@/lib/viewSvg";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -178,6 +182,8 @@ export type EditorSession =
        * discards every edit.
        */
       kind: "sandbox";
+      /** A read-only instance embedded in the landing page. */
+      previewHref?: string;
       /** The header's way out, e.g. back to the example on the docs page. */
       back: { href: string; label: string };
     };
@@ -376,6 +382,7 @@ interface EditorProps {
 
 /** The editor draws catalog types with their product logos (components/logos.tsx). */
 export function Editor(props: EditorProps) {
+  if (props.session.kind === "sandbox" && props.session.previewHref) return <EditorView {...props} />;
   return (
     <LogoProvider>
       <EditorView {...props} />
@@ -402,6 +409,7 @@ function suggestedShape(tag?: string): Shape | undefined {
 
 function EditorView({ initialSource, library, session, tour }: EditorProps) {
   // Everything that saves, shares or exports checks `stored`; a sandbox has none of it.
+  const preview = session.kind === "sandbox" ? session.previewHref : undefined;
   const stored = session.kind === "document" ? session : null;
   const persist = stored?.persist;
   const repo = stored?.repo ?? null;
@@ -572,11 +580,12 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   }, [openSequence, derived.doc]);
 
   const goToView = useCallback((next: EditorView) => {
+    if (preview) setSel(NONE);
     setView(next);
     setStepSel(null);
     setPlayback(null);
     setFlowPlay(null);
-  }, []);
+  }, [preview]);
   /** Play a flow on the architecture, from its start (or what nothing leads to). */
   const playFlow = useCallback(
     (id: string) => {
@@ -984,6 +993,10 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const a = actions.current;
+      if (preview) {
+        if (e.key === "Escape") a?.escape();
+        return;
+      }
       if (!a) return;
       const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
@@ -1054,6 +1067,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       a.paste(fragment);
     };
     window.addEventListener("keydown", onKey, true);
+    if (preview) return () => window.removeEventListener("keydown", onKey, true);
     document.addEventListener("copy", onCopy);
     document.addEventListener("cut", onCopy);
     document.addEventListener("paste", onPaste);
@@ -1063,7 +1077,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       document.removeEventListener("cut", onCopy);
       document.removeEventListener("paste", onPaste);
     };
-  }, []);
+  }, [preview]);
 
   const errors = derived.diagnostics.filter((d) => d.severity === "error");
   const warnings = derived.diagnostics.length - errors.length;
@@ -1103,10 +1117,11 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
 
   // Out of edit mode nothing changes the document; diff mode shows a past or
   // merged doc read-only, so nothing edits it either.
-  const editable = editMode && diff === null;
+  const editable = !preview && editMode && diff === null;
   // In edit mode the inspector opens straight on the selection's form.
   const editing = editable && selectedId !== null;
   const toggleEditMode = () => {
+    if (preview) return;
     const on = !editMode;
     setEditMode(on);
     setDiffView(null);
@@ -1846,7 +1861,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
 
   return (
     <SequenceNavContext.Provider value={sequenceNav}>
-    <div className="arch-editor flex h-dvh flex-col overscroll-none bg-bg">
+    <div className={cx("arch-editor flex h-dvh flex-col bg-bg", !preview && "overscroll-none")}>
       <header className="flex h-11 md:h-14 shrink-0 items-center gap-1 border-b border-line bg-surface px-2 md:px-4">
         {!codeOpen && !panel && (
           <span className="hidden lg:contents">
@@ -1859,14 +1874,18 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
             </IconButton>
           </span>
         )}
-        <Link
-          href={back.href}
-          className="flex h-7 shrink-0 items-center gap-2 rounded-md px-1.5 transition-colors hover:bg-surface-2"
-          title={back.label}
-        >
-          <Icon.ChevronLeft className="h-4 w-4 text-ink-2 md:hidden" />
-          <span className="hidden font-display text-[17px] leading-none md:inline">Archer</span>
-        </Link>
+        {preview ? (
+          <span className="hidden md:flex"><ArcherLogo className="text-[17px]" /></span>
+        ) : (
+          <Link
+            href={back.href}
+            className="flex h-7 shrink-0 items-center gap-2 rounded-md px-1.5 transition-colors hover:bg-surface-2"
+            title={back.label}
+          >
+            <Icon.ChevronLeft className="h-4 w-4 text-ink-2 md:hidden" />
+            <span className="hidden md:flex"><ArcherLogo className="text-[17px]" /></span>
+          </Link>
+        )}
         <span className="mx-1 hidden h-4 w-px bg-line md:block" />
         {editable ? (
           <TitleField
@@ -1885,7 +1904,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
           onChange={goToView}
           onNew={editable ? () => setNewView("sequence") : undefined}
         />
-        {!stored && <span className="hidden md:contents"><Chip className="ml-1 shrink-0">Sandbox</Chip></span>}
+        {!stored && <span className="hidden md:contents"><Chip className="ml-1 shrink-0">{preview ? "View only" : "Sandbox"}</Chip></span>}
         <IconButton
           label={
             derived.valid
@@ -1950,7 +1969,12 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               </IconButton>
             </>
           )}
-          <EditModeButton on={editMode} onToggle={toggleEditMode} />
+          {preview ? (
+            <a href={`${preview}${hash}`}
+              target="_top" className={buttonCls("secondary", "sm")} aria-label="Open in editor">
+              <span className="hidden sm:inline">Open in editor</span><Icon.External className="size-4" />
+            </a>
+          ) : <EditModeButton on={editMode} onToggle={toggleEditMode} />}
           {stored && (
             <IconButton
               label={`Activity · ${activity.revisions.length} revisions`}
@@ -1998,7 +2022,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               <AccountMenu />
             </div>
           ) : (
-            isSignedIn === false && (
+            !preview && isSignedIn === false && (
               <div className="hidden items-center gap-1.5 md:flex">
                 <span className="mx-1.5 h-4 w-px bg-line" />
                 <Link href="/sign-in" className={cx(buttonCls("secondary", "sm"), "ml-1")}>
@@ -2010,7 +2034,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               </div>
             )
           )}
-          <div className="md:hidden">
+          {!preview && <div className="md:hidden">
             <Menu
               width={240}
               items={[
@@ -2040,13 +2064,22 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
                 </IconButton>
               )}
             />
-          </div>
+          </div>}
         </div>
       </header>
+      {preview && (
+        <div className="flex shrink-0 border-b border-line bg-surface py-1.5 lg:hidden">
+          <SandboxTabs tabs={sandboxTabs(derived.doc)} active={openRef?.node.id ?? null}
+            onChange={(id) => {
+              const ref = id && findView(derived.doc, id);
+              goToView(ref ? { kind: ref.kind, id: ref.node.id } : { kind: "architecture" });
+            }} />
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1">
         {exploring && !codeOpen && !panel && !(editable && componentsOpen && liveView.kind === "architecture") && (
-          <Explorer doc={derived.doc} view={liveView} library={library} selected={selectedPath}
+          <Explorer showKinds={!!preview} doc={derived.doc} view={liveView} library={library} selected={selectedPath}
             onGo={goTo} onView={goToView} onSearch={() => openPalette("find")}
             onLibrary={editable && liveView.kind === "architecture" ? toggleComponents : undefined} />
         )}
@@ -2095,7 +2128,16 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
           validateOptions={checkOptions}
         />
         <main className="relative flex min-w-0 flex-1 flex-col">
-          {openSequence ? (
+          {preview && openRef ? (
+            <SandboxView
+              key={openRef.node.id}
+              doc={derived.doc}
+              view={openRef}
+              selected={stepSel}
+              onSelect={setStepSel}
+              onPlay={() => openRef.kind === "sequence" ? sequenceNav.play(openRef.node.id) : playFlow(openRef.node.id)}
+            />
+          ) : openSequence ? (
             <SequenceView
               doc={derived.doc}
               sequence={openSequence}
@@ -2320,6 +2362,8 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               highlightedEdges={litEdges}
               spotlightNodes={litNodes}
               playback={playMotion}
+              embedded={!!preview}
+              fitBottom={preview && playStep ? 104 : 0}
             />
             {liveTrace && (
               <TraceBar
@@ -2362,7 +2406,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
           </>
           )}
         </main>
-        {openSequence && !(panel && stored) ? (
+        {preview && openRef ? null : openSequence && !(panel && stored) ? (
           <SequenceInspector
             key={openSequence.id}
             doc={derived.doc}

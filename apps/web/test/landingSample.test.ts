@@ -14,7 +14,7 @@ import { knownConnectionTypes, knownTypes } from "@archer/catalog";
 import { ICON_NAMES } from "@archer/catalog/icons";
 import { fitScale } from "../lib/fitScale";
 import { layoutFlow, layoutMachine, layoutModel } from "../lib/graphLayout";
-import { LANDING_SAMPLE, LANDING_SAMPLE_NARROW, LANDING_TABS } from "../lib/landingSample";
+import { LANDING_SAMPLE, LANDING_SAMPLE_NARROW } from "../lib/landingSample";
 import { sandboxTabs } from "../lib/sandboxTabs";
 import { flowStart, playbackMotion, playbackSpotlight } from "../lib/playback";
 import { layoutSequence } from "../lib/sequenceLayout";
@@ -64,12 +64,10 @@ describe("landing sample", () => {
     }
   });
 
-  // On a 1440px-wide screen the sandbox's canvas is about 690 × 528 with Source open. Its view
-  // stage keeps 16px around a diagram and 60px under it for the toolbar
-  // (components/landing/SandboxView.tsx). The code pane beside it takes 380px,
-  // enough for the sample's longest line plus a scrollbar.
+  // The 1070 × 646 preview includes the Explorer (228px) and header (56px).
+  // Keep the 16px diagram padding and the bottom toolbar clear.
   it("draws each view at 75% or more on a desktop", () => {
-    const box = { w: 690 - 32, h: 528 - 16 - 60 };
+    const box = { w: 1070 - 228 - 32, h: 646 - 56 - 16 - 60 };
     const sizes: Record<string, { width: number; height: number }> = {};
     for (const s of doc.sequences) sizes[s.id] = layoutSequence(s);
     for (const f of doc.flows) sizes[f.id] = layoutFlow(f);
@@ -79,8 +77,14 @@ describe("landing sample", () => {
       expect(fitScale({ w: l.width, h: l.height }, box), id).toBeGreaterThanOrEqual(0.75);
   });
 
-  it("has the tabs its placeholder shows while the sandbox loads", () => {
-    expect(LANDING_TABS).toEqual(sandboxTabs(doc));
+  it("lists all five diagram types in the mobile preview", () => {
+    expect(sandboxTabs(doc)).toEqual([
+      { id: null, kind: "architecture", label: "Architecture", title: "The components and their connections" },
+      { id: "checkout", kind: "sequence", label: "Sequence", title: "Sequence: Check out" },
+      { id: "plan", kind: "flow", label: "Flow", title: "Flow: Choose a plan" },
+      { id: "payment", kind: "states", label: "State machine", title: "State machine: Payment" },
+      { id: "schema", kind: "entities", label: "Data model", title: "Data model: Orders" },
+    ]);
   });
 });
 
@@ -149,6 +153,6 @@ describe("source lines", () => {
 
   it("spans a component declared over several lines", () => {
     const web = canonical.components.find((c) => c.id === "web")!;
-    expect(text(spanLines(web.span))).toEqual(['component web "Web app" @vercel.nextjs {', "shape browser", "}"]);
+    expect(text(spanLines(web.span))).toEqual(['component web "Web app" @vercel.nextjs {', "shape browser", 'desc "Shows plans, starts checkout and displays a receipt."', "}"]);
   });
 });

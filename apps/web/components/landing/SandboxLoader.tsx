@@ -1,28 +1,19 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { DocPreview } from "@/lib/preview";
-import { LANDING_SAMPLE, LANDING_TABS } from "@/lib/landingSample";
-import { SandboxHeader } from "./SandboxTabs";
+import { useEffect, useState } from "react";
 
-// Same outer dimensions and header as the loaded sandbox, so nothing shifts when it arrives.
-function Placeholder() {
+/** Keep editor shortcuts, panels and document URLs local to the embedded page. */
+export function SandboxLoader() {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    const narrow = window.matchMedia("(max-width: 639px)").matches;
+    setSrc(`/sandbox/acme?preview=1${narrow ? "&narrow=1" : ""}`);
+  }, []);
   return (
-    <div className="landing-sandbox">
-      <SandboxHeader tabs={LANDING_TABS} active={null} />
-      <div className="landing-stage">
-        <div className="hidden border-r border-line lg:block" />
-        <div className="h-[420px] bg-ground p-12 sm:h-[528px]">
-          <DocPreview source={LANDING_SAMPLE} />
-        </div>
-      </div>
+    <div className="landing-sandbox h-[536px] sm:h-[648px]">
+      {src && (
+        <iframe title="Acme architecture in Archer" className="block h-full w-full border-0" src={src} />
+      )}
     </div>
   );
-}
-
-// React Flow stays out of the landing page's first load.
-const Sandbox = dynamic(() => import("./Sandbox"), { ssr: false, loading: Placeholder });
-
-export function SandboxLoader() {
-  return <Sandbox />;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { ArcherLogo } from "@/components/ArcherLogo";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition, type ReactNode } from "react";
@@ -44,7 +45,7 @@ export function AdminChrome({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur">
         <div className="mx-auto flex h-12 max-w-7xl items-center gap-3 px-4 sm:px-6">
           <Link href={ADMIN_BASE} className="flex items-center gap-2 rounded-sm">
-            <span className="font-display text-[18px] leading-none">Archer</span>
+            <ArcherLogo className="text-[18px]" />
             <Chip tone="accent">Admin</Chip>
           </Link>
           <nav className="ml-2 hidden items-center gap-0.5 md:flex" aria-label="Admin sections">

@@ -1,5 +1,6 @@
 "use client";
 
+import { ArcherLogo } from "@/components/ArcherLogo";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ThemeToggle } from "../ThemeToggle";
@@ -13,7 +14,7 @@ const navLink =
  * The site shell: one ruled column with diamond joints, header and footer, in
  * the viewer's theme. `backdrop` sits behind the column (the landing's
  * dither); `footerNav` goes above the footer links (the landing's link
- * columns) and `footerExtra` under them (the landing's wordmark). `header`
+ * columns) and `footerExtra` under them. `header`
  * replaces the default header row (wordmark, public nav, theme toggle) and
  * `footerLinks` the default footer links, for pages that have their own; with
  * `footerNav` there are no default footer links.
@@ -49,9 +50,7 @@ export function SiteFrame({
           {header ?? (
             <>
               <Link href="/" className="flex items-center gap-2.5 rounded-sm">
-                <span className="font-display text-[19px] leading-none text-ink">
-                  Archer
-                </span>
+                <ArcherLogo className="text-[19px]" />
               </Link>
               <nav className="ml-auto flex items-center gap-5">
                 <Link href="/language" className={navLink}>

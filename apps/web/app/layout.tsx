@@ -12,7 +12,7 @@ const inter = Inter({
   display: "swap",
   variable: "--font-inter",
 });
-// One serif for the whole product: the wordmark, document titles.
+// Serif for document titles and display text.
 const playfair = Playfair_Display({
   subsets: ["latin"],
   weight: ["700", "900"],

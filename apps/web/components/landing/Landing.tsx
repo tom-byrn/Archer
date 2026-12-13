@@ -1,5 +1,6 @@
 "use client";
 
+import { ArcherLogo } from "@/components/ArcherLogo";
 import Link from "next/link";
 import { HEADLINE } from "@/lib/landingCopy";
 import { ThemeToggle } from "../ThemeToggle";
@@ -17,7 +18,7 @@ const FOOTER_COLUMNS: { title: string; links: [label: string, href: string][] }[
   {
     title: "Product",
     links: [
-      ["Try the sandbox", "#sandbox"],
+      ["Explore the canvas", "#sandbox"],
       ["Product", "#product"],
       ["How it works", "#how"],
       ["FAQ", "#faq"],
@@ -41,7 +42,7 @@ const FOOTER_COLUMNS: { title: string; links: [label: string, href: string][] }[
 ];
 
 const NAV: [label: string, href: string][] = [
-  ["Live demo", "#sandbox"],
+  ["Canvas", "#sandbox"],
   ["Product", "#product"],
   ["How it works", "#how"],
   ["Agents", "#agents"],
@@ -52,9 +53,9 @@ const NAV: [label: string, href: string][] = [
 const header = (
   <>
     <Link href="/" className="flex items-center gap-2.5 rounded-sm">
-      <span className="font-display text-[22px] leading-none text-ink">Archer</span>
+      <ArcherLogo className="text-[22px]" />
     </Link>
-    <nav className="hidden items-center gap-7 pl-5 md:flex">
+    <nav className="hidden items-center gap-5 pl-3 md:flex lg:gap-7 lg:pl-5">
       {NAV.map(([label, href]) => (
         <Link key={href} href={href} className={siteNavLinkCls}>
           {label}
@@ -76,7 +77,7 @@ const header = (
 const footerNav = (
   <div className="grid grid-cols-2 gap-x-10 gap-y-8 px-5 py-10 sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))] sm:px-10 sm:py-12">
     <div className="col-span-2 sm:col-span-1">
-      <span className="font-display text-[22px] leading-none text-ink">Archer</span>
+      <ArcherLogo className="text-[22px]" />
       <p className="max-w-[30ch] pt-3 text-base text-ink-3">{HEADLINE}</p>
     </div>
     {FOOTER_COLUMNS.map((column) => (

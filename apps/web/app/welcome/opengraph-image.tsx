@@ -1,3 +1,4 @@
+import { ArcherMark } from "@/components/ArcherLogo";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { CSSProperties } from "react";
@@ -11,7 +12,7 @@ import { displayColor, mix } from "@/lib/svg";
 
 /**
  * The link preview: the landing page's first screen. Same words, same faces
- * (Playfair wordmark, Inter headline and body) and the sandbox's
+ * (Inter wordmark, headline and body) and the sandbox's
  * starting diagram drawn the way the canvas draws it (components/nodes.tsx).
  */
 
@@ -30,19 +31,16 @@ const LINE_2 = "#40444c";
 // An untyped plane: --surface-2 at half strength over the canvas ground.
 const PLANE = "#17181b";
 
-const PLAYFAIR = "Playfair Display";
 const INTER = "Inter";
 
 // Static instances of the site's fonts for Satori.
 const font = (file: string) => readFile(join(process.cwd(), "app/welcome/fonts", file));
 const loadFonts = async () => {
-  const [playfair, inter, interSemibold] = await Promise.all([
-    font("PlayfairDisplay-700.ttf"),
+  const [inter, interSemibold] = await Promise.all([
     font("Inter-400.ttf"),
     font("Inter-600.ttf"),
   ]);
   return [
-    { name: PLAYFAIR, data: playfair, weight: 700 as const, style: "normal" as const },
     { name: INTER, data: inter, weight: 400 as const, style: "normal" as const },
     { name: INTER, data: interSemibold, weight: 600 as const, style: "normal" as const },
   ];
@@ -509,7 +507,8 @@ export default async function OpengraphImage() {
             alignItems: "center",
           }}
         >
-          <div style={{ fontFamily: PLAYFAIR, fontWeight: 700, fontSize: 28, letterSpacing: -0.3 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, fontSize: 28, letterSpacing: "-0.065em" }}>
+            <ArcherMark size={32} color={INK} />
             Archer
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 28, marginLeft: "auto", fontSize: 18, color: INK_2 }}>

@@ -1,32 +1,14 @@
+import { ArcherMark } from "@/components/ArcherLogo";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { GLYPHS, GLYPH_VIEWBOX, lookupType } from "@archer/catalog";
 import { displayColor } from "@/lib/useIsDark";
-import { formatLink } from "@/lib/deepLink";
 import { SITE_URL } from "@/lib/site";
-import { Chip, GitHubMark, Icon, cx } from "../ui";
+import { Chip, Icon, cx } from "../ui";
 import { ClientMark, type ClientName } from "./ClientLogos";
 
 // The landing page's product illustrations: small, static drawings of what the
 // app shows, built from the same tokens. Decorative only; the words beside
 // them carry the meaning.
-
-const PALETTE = [
-  "aws.lambda",
-  "aws.sqs",
-  "aws.s3",
-  "kubernetes",
-  "postgres",
-  "redis",
-  "kafka",
-  "vercel.nextjs",
-  "convex",
-  "stripe",
-  "clerk",
-  "openai",
-  "anthropic",
-  "agent",
-  "mcp",
-];
 
 // No "x" between digits: Inter would draw it as a multiplication sign.
 const SHARE_SLUG = "k3v9q2";
@@ -45,7 +27,7 @@ const TILE_SIZES = {
   md: { tile: "size-[30px]", glyph: 17 },
 };
 
-function TypeTile({ tag, size = "md" }: { tag: string; size?: keyof typeof TILE_SIZES }) {
+export function TypeTile({ tag, size = "md" }: { tag: string; size?: keyof typeof TILE_SIZES }) {
   const entry = lookupType(tag);
   const colors = {
     "--type-light": entry?.color ?? "var(--ink-3)",
@@ -67,34 +49,12 @@ function TypeTile({ tag, size = "md" }: { tag: string; size?: keyof typeof TILE_
   );
 }
 
-/** Archer's own tile: its initial, in the wordmark's face, on ink. */
+/** Archer's symbol on ink. */
 function ArcherTile() {
   return (
-    <span className="font-display flex size-[26px] shrink-0 items-center justify-center rounded-sm bg-ink text-lg leading-none text-bg">
-      A
+    <span className="flex size-[26px] shrink-0 items-center justify-center rounded-sm bg-ink text-lg leading-none text-bg">
+      <ArcherMark size={18} />
     </span>
-  );
-}
-
-export function Palette() {
-  return (
-    <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-      {PALETTE.map((tag) => (
-        <div
-          key={tag}
-          className="flex h-[70px] flex-col items-center justify-center gap-1.5 rounded-md border border-line bg-surface text-xs text-ink-2"
-        >
-          <TypeTile tag={tag} />
-          {lookupType(tag)?.name}
-        </div>
-      ))}
-      <div className="flex h-[70px] flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-line-2 text-xs text-ink-2">
-        <span className="flex size-[30px] items-center justify-center">
-          <Icon.Plus className="size-4" />
-        </span>
-        Your own
-      </div>
-    </div>
   );
 }
 
@@ -339,145 +299,6 @@ export function Share() {
           </div>
           <span className="text-xs text-ink-3">The image updates when the diagram changes.</span>
         </div>
-      </div>
-    </div>
-  );
-}
-
-const COMMITS = [
-  ["4f1c2a9", "Add Redis cache layer"],
-  ["b83e011", "Move checkout into Billing"],
-];
-
-export function Repo() {
-  return (
-    <div className={CARD}>
-      <div className="flex h-10 items-center gap-2 border-b border-line bg-surface-2 px-3">
-        <GitHubMark className="size-4 shrink-0 text-ink" />
-        <span className="truncate font-semibold text-ink">acme/platform</span>
-        <Chip className="ml-auto shrink-0">
-          <Icon.Branch className="size-3" />
-          main
-        </Chip>
-      </div>
-      {COMMITS.map(([sha, message]) => (
-        <div key={sha} className="flex h-10 items-center gap-2.5 border-b border-line px-3 last:border-b-0">
-          <Icon.Commit className="size-4 shrink-0 text-ink-3" />
-          <span className="truncate text-ink">{message}</span>
-          <span className="ml-auto shrink-0 tabular-nums text-ink-3">{sha}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/**
- * Upstream of db on web -> api -> db and api -> cache: `reach` lights web
- * and api and leaves cache out, so the bar counts `UPSTREAM`.
- */
-const UPSTREAM = ["web", "api"];
-const TRACE_HASH = formatLink({ focus: [], selected: { kind: "component", path: "db" }, trace: "up" });
-
-export function Reach() {
-  const host = new URL(SITE_URL).host;
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col items-center gap-4 rounded-lg border border-line bg-ground px-3 pb-3 pt-4">
-        {/* A column from web down to db where the card is narrow, a row from `lg` up; the
-            arrows turn with it. */}
-        <div className="grid w-full max-w-[300px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 lg:max-w-[400px] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)]">
-          <MiniNode tag="vercel.nextjs" label="Web" className="col-start-1 row-start-1" />
-          <Arrow
-            accent
-            className="col-start-1 row-start-2 rotate-90 justify-self-center lg:col-start-2 lg:row-start-1 lg:rotate-0"
-          />
-          <MiniNode tag="kubernetes" label="API" className="col-start-1 row-start-3 lg:col-start-3 lg:row-start-1" />
-          <Arrow className="col-start-2 row-start-3 lg:col-start-3 lg:row-start-2 lg:rotate-90 lg:justify-self-center" />
-          <MiniNode
-            tag="redis"
-            label="Cache"
-            mark="faded"
-            className="col-start-3 row-start-3 lg:col-start-3 lg:row-start-3"
-          />
-          <Arrow
-            accent
-            className="col-start-1 row-start-4 rotate-90 justify-self-center lg:col-start-4 lg:row-start-1 lg:rotate-0"
-          />
-          <MiniNode
-            tag="aws.rds"
-            label="DB"
-            mark="selected"
-            className="col-start-1 row-start-5 lg:col-start-5 lg:row-start-1"
-          />
-        </div>
-        {/* TraceBar, as it sits over the bottom of the canvas. */}
-        <div className="flex h-10 max-w-full items-center gap-2 rounded-xl border border-line bg-surface pl-3 pr-1.5 shadow-md">
-          <Icon.Trace className="size-4 shrink-0 text-accent" />
-          <span className="min-w-0 truncate text-sm">
-            <b>Upstream of DB</b>
-            <span className="text-ink-2"> · {UPSTREAM.length} components</span>
-          </span>
-          <span className="flex size-8 shrink-0 items-center justify-center text-ink-2">
-            <Icon.Link className="size-[18px]" />
-          </span>
-        </div>
-      </div>
-      {/* The copied link, as the browser's address bar shows it. */}
-      <div className="flex h-9 items-center gap-2 rounded-md border border-line-2 bg-surface px-2.5 text-sm shadow-sm">
-        <Icon.Link className="size-3.5 shrink-0 text-ink-3" />
-        <span className="min-w-0 truncate">
-          <span className="text-ink-3">
-            {host}/share/{SHARE_SLUG}
-          </span>
-          <span className="text-ink">{TRACE_HASH}</span>
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/** The walkthrough comment as `walkthroughComment` writes it, for a pull request that adds a cache. */
-export function Walkthrough() {
-  return (
-    <div className={CARD}>
-      <div className="flex h-10 items-center gap-2 border-b border-line bg-surface-2 px-3">
-        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface-3 text-xs font-semibold text-ink-2">
-          A
-        </span>
-        <span className="font-semibold text-ink">archer</span>
-        <Chip>bot</Chip>
-        <span className="text-ink-3">commented</span>
-      </div>
-      <div className="flex flex-col gap-3 px-4 py-3">
-        <div>
-          <div className="font-semibold text-ink">Acme platform</div>
-          <div className="text-ink-2">
-            1 component added, 1 component changed, as of <span className="font-medium text-ink">4f1c2a9</span>.
-          </div>
-        </div>
-        <div className="flex justify-center rounded-md border border-line bg-ground px-3 py-4">
-          {/* Web joins on wider screens: three nodes squeeze their names out on a phone. */}
-          <div className="grid w-full max-w-[420px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)]">
-            <div className="hidden min-w-0 sm:block">
-              <MiniNode tag="vercel.nextjs" label="Web" />
-            </div>
-            <span className="hidden sm:flex">
-              <Arrow />
-            </span>
-            <MiniNode tag="kubernetes" label="API" mark="changed" />
-            <Arrow accent />
-            <MiniNode tag="redis" label="Cache" mark="added" />
-          </div>
-        </div>
-        <ul className="list-disc pl-5 text-ink-2">
-          <li>
-            Added <span className="font-medium text-ink">cache</span>
-          </li>
-          <li>
-            Changed <span className="font-medium text-ink underline">api</span>: description and sources
-          </li>
-        </ul>
-        <span className="text-ink underline">Open in Archer</span>
       </div>
     </div>
   );

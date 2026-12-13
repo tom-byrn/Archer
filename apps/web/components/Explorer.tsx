@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { allViews, planeTree, resolveColor, type ArchDoc, type ComponentNode, type PlaneNode } from "@archer/lang";
+import { VIEW_LABELS, allViews, planeTree, resolveColor, type ArchDoc, type ComponentNode, type PlaneNode } from "@archer/lang";
 import type { UserLibrary } from "@/lib/userLibrary";
 import { Glyph } from "./nodes";
 import { Icon, cx } from "./ui";
@@ -64,9 +64,10 @@ export function ComponentTree({ doc, selected, library, onGo }: {
   return <>{branch(doc, "", 0)}</>;
 }
 
-export function Explorer({ doc, view, selected, library, onView, onGo, onSearch, onLibrary }: {
+export function Explorer({ doc, view, showKinds = false, selected, library, onView, onGo, onSearch, onLibrary }: {
   doc: ArchDoc;
   view: EditorView;
+  showKinds?: boolean;
   selected: string | null;
   library: UserLibrary;
   onView: (view: EditorView) => void;
@@ -88,7 +89,7 @@ export function Explorer({ doc, view, selected, library, onView, onGo, onSearch,
           const Symbol = VIEW_ICONS[kind];
           return <button type="button" key={node.id} className={row(view.kind !== "architecture" && view.id === node.id)}
             onClick={() => onView({ kind, id: node.id })}>
-            <Symbol className="size-4 shrink-0" /><span className="truncate">{node.name ?? node.id}</span>
+            <Symbol className="size-4 shrink-0" /><span className="truncate">{showKinds ? VIEW_LABELS[kind].one.replace(/^./, c => c.toUpperCase()) : node.name ?? node.id}</span>
           </button>;
         })}
         <h2 className="eyebrow mt-4 mb-2 border-t border-line px-2 pt-5">Explorer</h2>
