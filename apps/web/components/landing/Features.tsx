@@ -3,17 +3,14 @@ import { CATALOG } from "@archer/catalog";
 import { cx } from "../ui";
 import {
   CodeCheck,
-  History,
   Nesting,
-  Palette,
   Payload,
-  Reach,
-  Repo,
   Share,
   Skill,
   Team,
-  Walkthrough,
 } from "./illustrations";
+import { CatalogPreview } from "./CatalogPreview";
+import { ChangePreview, TracePreview } from "./ChangePreview";
 import { Card, Section, SectionHeader } from "./Section";
 
 // Rounded down, so the claim stays true as the catalog grows ("80+").
@@ -32,6 +29,7 @@ interface FeatureSection {
   eyebrow: string;
   title: string;
   lede: string;
+  preview: ReactNode;
   columns: 2 | 3;
   cards: Feature[];
 }
@@ -44,24 +42,14 @@ const SECTIONS: FeatureSection[] = [
   {
     id: "product",
     eyebrow: "Canvas",
-    title: "Every part of your stack, on one canvas.",
-    lede: "Drag components onto a canvas, group them on planes and open any component to see its parts. Everything you draw is also a text file your agent reads and writes.",
+    title: "Explore your stack.",
+    lede: `Search ${TYPE_COUNT}+ component types, from agents and databases to cloud services. Add a custom type to share it with your team.`,
+    preview: <CatalogPreview />,
     columns: 3,
     cards: [
       {
-        title: `${TYPE_COUNT}+ component types`,
-        body: (
-          <>
-            Agents, LLMs, RAG and MCP servers, AWS, GCP, Azure, Vercel, databases, queues and SaaS, each
-            with its own glyph. Missing one? Add a custom type and it shows up in everyone&apos;s palette.
-          </>
-        ),
-        visual: <Palette />,
-        span: 3,
-      },
-      {
         title: "Planes and nesting",
-        body: "Lay components out on planes, like a frontend and a backend or a VPC. Any component can hold its own parts: double-click to open it, and breadcrumbs lead back out.",
+        body: "Group services inside a network or environment. Double-click a component to open its internal diagram.",
         visual: <Nesting />,
         span: 1,
       },
@@ -76,22 +64,11 @@ const SECTIONS: FeatureSection[] = [
   {
     id: "code",
     eyebrow: "Code",
-    title: "A diagram that stays true to the code.",
-    lede: "Link the repository and the diagram follows it. Pull requests show what changed in the architecture, and one command tells you when the code and the diagram disagree.",
+    title: "Keep diagrams in sync with code.",
+    lede: "Link a GitHub repository and branch. When a pull request changes the .arch file, Archer adds a comment showing which components and connections changed.",
+    preview: <ChangePreview />,
     columns: 3,
     cards: [
-      {
-        title: "Linked to your repo",
-        body: "Link a GitHub repo and branch. Source paths open the code, and commits sit next to architecture revisions.",
-        visual: <Repo />,
-        span: 1,
-      },
-      {
-        title: "Architecture in every pull request",
-        body: "When a pull request changes the diagram's file, Archer comments with the diagram, the changes marked, and a link to each component. Later pushes update the same comment.",
-        visual: <Walkthrough />,
-        span: 2,
-      },
       {
         title: "Checked against your code",
         body: "The CLI's code check reads your JavaScript and TypeScript imports. It warns when code depends on something the diagram doesn't connect, or when a source path is gone, and it can fail CI.",
@@ -109,22 +86,11 @@ const SECTIONS: FeatureSection[] = [
   {
     id: "share",
     eyebrow: "Understand and share",
-    title: "Answer questions, then send the link.",
-    lede: "Trace what a change would touch, read what changed between revisions, and share a link that always shows the current diagram.",
+    title: "Trace a change and share it.",
+    lede: "Follow a dependency in either direction. Share a link that opens the same trace so your team can review the impact of a change.",
+    preview: <TracePreview />,
     columns: 2,
     cards: [
-      {
-        title: "Trace what depends on what",
-        body: "Pick a component and light everything it depends on, everything that depends on it, or both. Copy the link and anyone opens the same trace.",
-        visual: <Reach />,
-        span: 1,
-      },
-      {
-        title: "History with real diffs",
-        body: "Every revision is kept, human or agent. Diffs list what was added, removed or changed. Moving boxes around never counts.",
-        visual: <History />,
-        span: 1,
-      },
       {
         title: "Share a live link",
         body: "A read-only link for anyone, and an SVG that stays current, for READMEs and docs.",
@@ -147,7 +113,8 @@ function FeatureSectionView({ section }: { section: FeatureSection }) {
       <SectionHeader eyebrow={section.eyebrow} title={section.title}>
         {section.lede}
       </SectionHeader>
-      <div className={cx("grid gap-x-6 gap-y-12 pt-12 sm:pt-16", GRID[section.columns])}>
+      {section.preview}
+      <div className={cx("grid gap-x-6 gap-y-12 pt-8", GRID[section.columns])}>
         {section.cards.map((card) => (
           <Card
             key={card.title}

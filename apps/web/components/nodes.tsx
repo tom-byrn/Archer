@@ -281,8 +281,7 @@ function ArchShapeNode({ id, data, width, height, shape }: NodeProps<ArchNode> &
   const w = width ?? CELL * 4;
   const h = height ?? CELL * 3;
   const geo = useMemo(() => shapeGeometry(shape, w, h), [shape, w, h]);
-  const typed = data.typeTag !== undefined;
-  const sub = data.typeTag ?? "";
+  const sub = entry?.name ?? data.typeTag ?? "";
   const layout = labelLayout(geo.content, hasIcon(data), sub !== "");
   const marks = data.marks;
   const c = geo.content;
@@ -337,7 +336,7 @@ function ArchShapeNode({ id, data, width, height, shape }: NodeProps<ArchNode> &
         </div>
         {layout.sub && (
           <div className="mt-0.5 max-w-full truncate text-xs leading-tight text-ink-3" title={srcTitle(marks?.src)}>
-            <span className={typed ? "mono" : undefined}>{sub}</span>
+            <span>{sub}</span>
             <SrcHint src={marks?.src} />
           </div>
         )}
@@ -368,13 +367,13 @@ function ArchCardNode({ id, data, width, height }: NodeProps<ArchNode>) {
   const tile = accent ?? NEUTRAL;
   const nested = data.childCount > 0;
   const marks = data.marks;
-  // A color it picked tints the whole card, not just its icon's tile.
-  const colored = data.color !== undefined && accent !== undefined;
+  // Use the same tint on the card and the icon tile.
+  const colored = accent !== undefined;
   return (
     <div
       style={{ width, height, ...(colored ? { "--card-accent": accent } : {}) }}
       className={cx(
-        "arch-node arch-node-component relative flex items-center gap-2.5 rounded-md border bg-surface px-2.5",
+        "arch-node arch-node-component relative flex items-center gap-2.5 rounded-xl border bg-surface px-2.5",
         colored && "arch-card-colored",
         nested && "arch-node-nested",
         data.dropTarget && "arch-drop-target",
@@ -395,7 +394,7 @@ function ArchCardNode({ id, data, width, height }: NodeProps<ArchNode>) {
           box={32}
           size={18}
           background={alpha(tile, 0.14)}
-          className="rounded-sm"
+          className="rounded-lg"
         />
       )}
       <div className="min-w-0">
@@ -403,8 +402,8 @@ function ArchCardNode({ id, data, width, height }: NodeProps<ArchNode>) {
           {data.label}
         </div>
         <div className="truncate text-xs leading-tight text-ink-3" title={srcTitle(marks?.src)}>
-          <span className={data.typeTag ? "mono" : undefined}>
-            {data.typeTag ?? "component"}
+          <span>
+            {entry?.name ?? data.typeTag ?? "Component"}
           </span>
           <SrcHint src={marks?.src} />
         </div>
@@ -546,6 +545,12 @@ export function ArchEdgeComponent({
   // was computed for the committed layout; mid-drag it may no longer sit
   // between the ends, and the default middle bend takes over.
   const mid = data?.mid;
+  const tint = displayColor(data?.tint, useIsDark());
+  const style = tint && !data?.diff ? { "--route": `color-mix(in srgb, ${tint} 70%, var(--edge-strong))` } as CSSProperties : undefined;
+  if (sourcePosition === Position.Top || sourcePosition === Position.Bottom) sourceX += data?.sourceOffset ?? 0;
+  else sourceY += data?.sourceOffset ?? 0;
+  if (targetPosition === Position.Top || targetPosition === Position.Bottom) targetX += data?.targetOffset ?? 0;
+  else targetY += data?.targetOffset ?? 0;
   const inside = (m: number, a: number, b: number) =>
     m > Math.min(a, b) + 4 && m < Math.max(a, b) - 4;
   const [path, labelX, labelY] = getSmoothStepPath({
@@ -583,12 +588,14 @@ export function ArchEdgeComponent({
       <BaseEdge
         id={id}
         path={path}
+        style={style}
         className={cx("arch-edge-path", litCls, diffCls)}
         interactionWidth={16}
       />
       {/* fill attr: fallback so heads are never SVG-default black if canvas.css is late. */}
       {arrow !== "--" && (
         <polygon
+          style={style}
           fill="var(--edge)"
           className={cx("arch-edge-arrow", litCls, diffCls)}
           points={arrowhead(targetX, targetY, targetPosition)}
@@ -596,6 +603,7 @@ export function ArchEdgeComponent({
       )}
       {arrow === "<->" && (
         <polygon
+          style={style}
           fill="var(--edge)"
           className={cx("arch-edge-arrow", litCls, diffCls)}
           points={arrowhead(sourceX, sourceY, sourcePosition)}
@@ -621,22 +629,23 @@ export function ArchEdgeComponent({
       {hasLabel && (
         <EdgeLabelRenderer>
           <div
-            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${chipY}px)` }}
+            data-connection={data?.index}
+            style={{ ...style, transform: `translate(-50%, -50%) translate(${labelX}px, ${chipY}px)` }}
             className={cx(
-              "arch-edge-chip nodrag nopan absolute flex h-[18px] items-center gap-1 rounded-sm border bg-surface px-1.5 text-xs leading-none",
+              "arch-edge-chip nodrag nopan absolute flex h-[20px] cursor-pointer items-center gap-1 rounded-md border bg-surface px-1.5 text-xs leading-none",
               showLabel && "arch-edge-chip-shown",
               data?.lit === false && "dim",
               diff === "added" || selected || highlighted || travel ? "border-accent" : "border-line",
               diffCls,
             )}
           >
-            {data?.protocol !== undefined && (
-              <span className="mono text-ink-2">{data.protocol}</span>
+            {data?.protocol !== undefined && (!data.label || selected || highlighted) && (
+              <span className="font-medium">{data.protocol.toUpperCase()}</span>
             )}
-            {data?.protocol !== undefined && data.label !== undefined && (
+            {data?.protocol !== undefined && data.label !== undefined && (selected || highlighted) && (
               <span className="text-ink-3">·</span>
             )}
-            {data?.label !== undefined && <span className="text-ink">{data.label}</span>}
+            {data?.label !== undefined && <span className="font-medium">{data.label}</span>}
             {payloads > 0 && (
               <span
                 className="mono text-ink-3"

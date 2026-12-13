@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useId, useSyncExternalStore, type ReactNode } from "react";
 import { lookupType, type Logo } from "@archer/catalog";
 import { displayColor, useIsDark } from "@/lib/useIsDark";
 
@@ -10,10 +10,8 @@ const NONE: Logos = {};
 
 /**
  * The product logos and vendor icons catalog types draw with
- * (`@archer/catalog/logos`). Empty unless a LogoProvider is above: the editor,
- * the document viewer and the dashboard have one; the landing page (its
- * sandbox included) and other marketing surfaces don't, so they keep the
- * generic glyphs.
+ * (`@archer/catalog/logos`). The editor, viewer, dashboard and landing page
+ * opt in with LogoProvider. Without a provider, components use their glyphs.
  */
 export const LogoContext = createContext<Logos>(NONE);
 
@@ -55,6 +53,11 @@ export function useLogo(tag: string | undefined): Logo | undefined {
 /** A logo at `size` px: a one-colour mark in its brand color, or artwork as it is. */
 export function LogoArt({ logo, size, className }: { logo: Logo; size: number; className?: string }) {
   const isDark = useIsDark();
+  // A repeated SVG must reference its own gradients, even when another copy is hidden.
+  const instance = useId();
+  const body = logo.kind === "full"
+    ? logo.body.replace(/(\bid="|url\(#|href="#)/g, `$1${instance}-`)
+    : logo.body;
   return (
     <svg
       width={size}
@@ -62,7 +65,7 @@ export function LogoArt({ logo, size, className }: { logo: Logo; size: number; c
       viewBox={logo.viewBox}
       className={className}
       style={logo.kind === "mono" ? { color: displayColor(logo.color, isDark) } : undefined}
-      dangerouslySetInnerHTML={{ __html: logo.body }}
+      dangerouslySetInnerHTML={{ __html: body }}
     />
   );
 }

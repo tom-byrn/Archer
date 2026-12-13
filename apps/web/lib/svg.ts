@@ -6,6 +6,7 @@
  * (one with components nested in it says how many).
  */
 
+import { ARCHER_MARK } from "./archerMark";
 import {
   EMPTY_PLANE_SIZE,
   LEAF_SIZE,
@@ -627,7 +628,8 @@ export function renderArchSvg(source: string, opts: RenderOptions = {}): string 
     ? `<text x="${PAD}" y="${PAD + 12}" font-family='${SANS}' font-size="16" font-weight="700" fill="${P.ink}">${esc(doc.title)}</text>` +
       (legend
         ? legend.svg(W - PAD, PAD + 12)
-        : `<text x="${W - PAD}" y="${PAD + 12}" text-anchor="end" font-family='${SANS}' font-size="11" font-weight="600" letter-spacing="0.04em" fill="${P.ink3}">ARCHER</text>`)
+        : `<g transform="translate(${W - PAD - 49} ${PAD + 1})" fill="${P.ink3}"><path transform="scale(.13)" d="${ARCHER_MARK}"/>` +
+          `<text x="16" y="11" font-family='Inter, sans-serif' font-size="11" font-weight="600" letter-spacing="-.065em">Archer</text></g>`)
     : "";
 
   return (

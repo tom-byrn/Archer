@@ -6,6 +6,7 @@ import {
   parseAddressKey,
   pathToString,
   sequenceParticipants,
+  sequenceMessages,
   stepAt,
   wrapInFragment,
   type ArchDoc,
@@ -15,8 +16,7 @@ import {
   type StepSlot,
 } from "@archer/lang";
 import { SequenceDiagram } from "./SequenceDiagram";
-import { nameOf } from "./SequenceInspector";
-import { Button, Icon, Kbd, cx } from "./ui";
+import { Button, Icon, IconButton, cx } from "./ui";
 
 const ZERO = { start: { line: 0, col: 0, offset: 0 }, end: { line: 0, col: 0, offset: 0 } };
 
@@ -100,14 +100,40 @@ export function SequenceView({
   };
 
   const empty = sequence.steps.length === 0;
+  const messages = sequenceMessages(sequence);
+  const position = messages.findIndex(m => m.address.join(".") === selected);
+  const jump = (i: number) => {
+    const next = messages[i];
+    if (next) onSelect(next.address.join("."));
+  };
   return (
-    <div className="relative min-h-0 flex-1 bg-ground">
+    <div className="relative flex min-h-0 flex-1 flex-col bg-ground max-md:mb-[55dvh]">
+      <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2 md:px-7 md:py-4">
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-lg font-semibold tracking-tight md:text-xl">{sequence.name ?? sequence.id}</h2>
+          <div className="mt-1 hidden text-sm text-ink-3 md:block">
+            {sequenceParticipants(sequence).length} participants · {messages.length} steps
+          </div>
+        </div>
+        {messages.length > 0 && (
+          <>
+            <div className="flex items-center rounded-lg border border-line bg-surface p-0.5">
+              <IconButton label="Previous step" disabled={position <= 0} onClick={() => jump(position - 1)}>
+                <Icon.ChevronLeft />
+              </IconButton>
+              <span className="min-w-12 text-center text-sm font-medium tabular-nums text-ink-2">
+                {position < 0 ? "Start" : `${position + 1} / ${messages.length}`}
+              </span>
+              <IconButton label="Next step" disabled={position === messages.length - 1} onClick={() => jump(position + 1)}>
+                <Icon.ChevronRight />
+              </IconButton>
+            </div>
+            <Button icon={<Icon.Play />} onClick={onPlay} title="Play on architecture">Play</Button>
+          </>
+        )}
+      </div>
       <div
-        className="absolute inset-0 overflow-auto"
-        style={{
-          backgroundImage: "radial-gradient(var(--dot) 1px, transparent 1px)",
-          backgroundSize: "20px 20px",
-        }}
+        className="min-h-0 flex-1 overflow-auto"
         onClick={(e) => {
           if (e.target === e.currentTarget) onSelect(null);
         }}
@@ -128,10 +154,11 @@ export function SequenceView({
             </div>
           </div>
         ) : (
-          <div className="inline-block min-w-full px-10 pb-28 pt-8" onClick={(e) => {
+          <div className="inline-block min-w-full px-4 pb-24 pt-8" onClick={(e) => {
             if (e.target === e.currentTarget) onSelect(null);
           }}>
             <SequenceDiagram
+              spacious
               className="mx-auto"
               doc={doc}
               sequence={sequence}
@@ -147,16 +174,16 @@ export function SequenceView({
         <div
           role="toolbar"
           aria-label="Sequence steps"
-          className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-line bg-surface p-1 shadow-md"
+          className="absolute bottom-4 left-1/2 flex max-w-[96%] -translate-x-1/2 overflow-x-auto items-center gap-0.5 rounded-lg border border-line bg-surface p-1 shadow-md"
         >
           <ToolButton onClick={() => addMessage("->")} title="Add a call after the selected step">
-            <b className="mono">-&gt;</b> Call
+            <Icon.ArrowRight /> Call
           </ToolButton>
           <ToolButton onClick={() => addMessage("-->")} title="Add a reply after the selected step">
-            <b className="mono">--&gt;</b> Reply
+            <Icon.ArrowLeft /> Reply
           </ToolButton>
           <ToolButton onClick={() => addMessage("~>")} title="Add an async call after the selected step">
-            <b className="mono">~&gt;</b> Async
+            <Icon.Open /> Async
           </ToolButton>
           <span className="mx-1 h-4 w-px bg-line" />
           <ToolButton
@@ -168,20 +195,6 @@ export function SequenceView({
           <ToolButton onClick={addNote} title="Add a note after the selected step">
             <Icon.Note className="h-3.5 w-3.5" /> Note
           </ToolButton>
-          <span className="mx-1 h-4 w-px bg-line" />
-          <ToolButton onClick={onPlay} title="Play this sequence on the architecture">
-            <Icon.Play className="h-3.5 w-3.5 text-accent" /> Play
-          </ToolButton>
-        </div>
-      )}
-      {selected !== null && after && (
-        <div className="pointer-events-none absolute right-3 top-3 hidden items-center gap-1.5 text-xs text-ink-3 md:flex">
-          {after.kind === "message" && (
-            <span>
-              {nameOf(doc, after.from)} → {nameOf(doc, after.to)}
-            </span>
-          )}
-          <Kbd>esc</Kbd> deselect
         </div>
       )}
     </div>

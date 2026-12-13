@@ -120,6 +120,10 @@ export interface ArchEdgeData extends Record<string, unknown> {
   arrow: Arrow;
   /** Protocol tag without the `@`, e.g. "http". */
   protocol?: string;
+  /** Destination tint and port positions on shared sides. */
+  tint?: string;
+  sourceOffset?: number;
+  targetOffset?: number;
   label?: string;
   /** Payload blocks carried on the edge (message schema, request shape…). */
   payloadCount: number;
@@ -433,6 +437,33 @@ export function toFlow(
     if (labelled(c)) chips.set(pair(source, target), (chips.get(pair(source, target)) ?? 0) + 1);
   const stacked = new Map<string, number>();
 
+  // Order ports by the opposite end so routes fan out without crossing.
+  const ports = new Map<string, { index: number; coordinate: number; end: "sourceOffset" | "targetOffset" }[]>();
+  const byId = new Map([...boxes, ...context].map(n => [n.id, n.data]));
+  for (const { edge, i } of routed) {
+    if (!edge) continue;
+    const { source, target, route, s, t } = edge;
+    for (const [id, side, other, end] of [
+      [source, route.from, t, "sourceOffset"],
+      [target, route.to, s, "targetOffset"],
+    ] as const) {
+      const key = id + ":" + side;
+      const list = ports.get(key) ?? [];
+      const coordinate = side === "l" || side === "r" ? other.y + other.h / 2 : other.x + other.w / 2;
+      list.push({ index: i, coordinate, end });
+      ports.set(key, list);
+    }
+  }
+  const offsets = new Map<number, Pick<ArchEdgeData, "sourceOffset" | "targetOffset">>();
+  for (const list of ports.values()) {
+    if (list.length < 2) continue;
+    list.sort((a,b) => a.coordinate - b.coordinate).forEach(({ index, end }, j) => {
+      const pair = offsets.get(index) ?? {};
+      pair[end] = (j - (list.length - 1) / 2) * Math.min(12, 32 / (list.length - 1));
+      offsets.set(index, pair);
+    });
+  }
+
   const edges: ArchEdge[] = [];
   for (const { c, i, source, target, context: isContext, edge } of routed) {
     const k = pair(source, target);
@@ -452,6 +483,8 @@ export function toFlow(
       ...(isContext ? { reconnectable: false } : {}),
       data: {
         index: i,
+        ...offsets.get(i),
+        tint: byId.get(target)?.color ?? byId.get(target)?.accent,
         key: edgeKey(c),
         arrow: c.arrow,
         ...(c.type !== undefined ? { protocol: c.type } : {}),

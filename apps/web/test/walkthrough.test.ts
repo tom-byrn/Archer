@@ -1,3 +1,4 @@
+import { ARCHER_MARK } from "../lib/archerMark";
 import { describe, expect, it } from "vitest";
 import { autoLayout, diffDocs, format, layoutMap, parse } from "@archer/lang";
 import { changeDiagram, walkthroughComment, walkthroughMarker, type WalkthroughContext } from "../lib/repoSync";
@@ -112,7 +113,7 @@ describe("the diff-marked SVG", () => {
     expect(svg).toContain(`<marker id="arrow-end-removed"`);
     // The legend names the marks, in the wordmark's place.
     for (const word of [">Added<", ">Changed<", ">Removed<"]) expect(svg).toContain(word);
-    expect(svg).not.toContain(">ARCHER<");
+    expect(svg).not.toContain(">Archer<");
   });
 
   it("names only the marks it uses, and draws nothing extra without a diff", () => {
@@ -122,7 +123,8 @@ describe("the diff-marked SVG", () => {
     expect(svg).not.toContain(">Changed<");
     expect(svg).not.toContain(">Removed<");
     const plain = renderArchSvg(source);
-    expect(plain).toContain(">ARCHER<");
+    expect(plain).toContain(">Archer<");
+    expect(plain).toContain(ARCHER_MARK);
     expect(plain).not.toMatch(/line-through|stroke-dasharray|>Added</);
   });
 });

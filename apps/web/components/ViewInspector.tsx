@@ -181,7 +181,7 @@ export function ComponentPicker({
 }
 
 function IdInput({ value, taken, onCommit, readOnly }: { value: string; taken: string[]; onCommit: (v: string) => void; readOnly: boolean }) {
-  if (readOnly) return <span className="mono text-sm">{value}</span>;
+  if (readOnly) return <span className="text-sm">{value}</span>;
   return (
     <CommitInput
       mono

@@ -1,16 +1,3 @@
-/* Landing page. Colors come from the tokens in globals.css; this file only
-   holds what utilities can't express: the page color, the headline setting,
-   the dither fallback, the one load sequence, the cards' dotted panels, the
-   sandbox's tabs and view fade, and the source pane's changed-line flash,
-   spotlight and marked lines. */
-
-/* The landing sits on its own page color (black in dark mode). Setting --bg
-   carries it to everything filled with the page color: the diamond joints,
-   the text on primary buttons and on the inverse agents panel. */
-.landing-page {
-  --bg: var(--landing-bg);
-}
-
 .landing-headline {
   font-family: var(--font-newsreader), Georgia, "Times New Roman", serif;
   font-weight: 500;
@@ -19,47 +6,94 @@
   text-wrap: balance;
 }
 
-/* --landing-fade at the top of the box fading into the page over
-   --dither-length of it (grey to black in dark mode). The dithered version is
-   drawn over it by Dither; this smooth one covers first paint. The middle stop
-   follows the shader's curve. */
-.landing-dither {
-  background: linear-gradient(
-    180deg,
-    var(--landing-fade) 0%,
-    color-mix(in srgb, var(--landing-fade) 30%, var(--landing-bg))
-      calc(var(--dither-length) * 0.53),
-    var(--landing-bg) var(--dither-length)
-  );
+/* The public demo shares the editor palette. Leave the documentation shell alone. */
+.landing-page .site-column {
+  border-inline: none;
 }
-
-.landing-wordmark {
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-size: clamp(72px, 26.5vw, 340px);
-  line-height: 0.74;
-  letter-spacing: -0.04em;
-  color: color-mix(in srgb, var(--ink) 11%, transparent);
-  user-select: none;
+.landing-page .landing-joints::before,
+.landing-page .landing-joints::after {
+  display: none;
 }
-
-.landing-source-line {
-  display: block;
-  padding: 0 16px;
-  min-height: 20px;
-  border-left: 2px solid transparent;
-  transition:
-    opacity 200ms ease,
-    background-color 200ms ease;
+.landing-page header.landing-joints {
+  height: 68px;
+  gap: 12px;
 }
-/* The view open beside the code stays lit; the rest of the file steps back. */
-.landing-source-line.is-dim {
-  opacity: 0.4;
+.landing-page header nav a {
+  font-size: 13px;
+  font-weight: 500;
 }
-/* What's selected, or the step playing. */
-.landing-source-line.is-marked {
-  background: var(--accent-soft);
-  border-left-color: var(--accent);
+.landing-page .landing-headline {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -.05em;
+  font-size: clamp(32px, 4vw, 44px);
+  line-height: 1.1;
+}
+.landing-page h1.landing-headline {
+  max-width: 13em;
+  font-size: clamp(36px, 7.8vw, 72px);
+  line-height: 1.02;
+  letter-spacing: -.065em;
+}
+.landing-hero::before,
+.landing-traces {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+}
+.landing-hero::before {
+  content: "";
+  width: 100vw;
+  height: 90%;
+  background: radial-gradient(ellipse at 50% 10%, var(--bg) 26%, transparent 65%),
+    radial-gradient(circle, var(--dot) .8px, transparent 1px) center / 24px 24px;
+  mask-image: linear-gradient(transparent, black 16%, black 57%, transparent);
+}
+.landing-traces {
+  width: clamp(1160px, 100vw, 1540px);
+  color: color-mix(in srgb, var(--ink-3) 34%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 16%, black 84%, transparent);
+}
+.landing-announcement {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 100px;
+  background: var(--surface);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: var(--shadow-sm);
+}
+.landing-announcement:hover {
+  border-color: var(--line-2);
+  color: var(--ink);
+}
+.landing-actions > :is(button,a) {
+  height: 44px;
+  border-radius: 10px;
+  padding-inline: 20px;
+  font-size: 14px;
+}
+.landing-sandbox {
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+}
+@media (max-width: 900px) {
+  .landing-traces { display: none; }
+}
+@media (max-width: 639px) {
+  .landing-page header.landing-joints { padding-inline: 14px; gap: 4px; }
+  .landing-page header .ml-auto { gap: 2px; }
+  .landing-actions > :is(button,a) { padding-inline: 12px; font-size: 13px; }
+  .landing-sandbox { border-radius: 12px; }
 }
 
 /* The sandbox's view tabs scroll sideways on a phone, without a scrollbar. */
@@ -82,20 +116,10 @@
     opacity: 0;
   }
 }
-@keyframes landing-flash {
-  from {
-    background: var(--accent-soft);
-    border-left-color: var(--accent);
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .landing-rise {
     animation: landing-rise 600ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
     animation-delay: calc(var(--i, 0) * 90ms);
-  }
-  .landing-source-line.is-changed {
-    animation: landing-flash 1400ms ease-out;
   }
   .landing-view {
     animation: landing-view-in 220ms ease-out;
@@ -160,13 +184,6 @@
   color: var(--bg);
 }
 
-/* Connectors read as ink on the landing canvas, and go all the way to black
-   (white in dark mode) under the pointer. */
-.landing-canvas {
-  --edge: var(--ink);
-  --edge-strong: #000;
-}
-
 /* A catalog glyph on its tinted tile (illustrations.tsx). The tile carries
    the type's color for both themes inline; picking one here keeps it right
    from the first paint. */
@@ -219,13 +236,10 @@
   background-color: color-mix(in srgb, var(--type) 12%, var(--bg));
 }
 .landing-glyph-tile svg {
-  width: 46%;
-  height: 46%;
+  width: 70%;
+  height: 70%;
 }
 
-:root[data-theme="dark"] .landing-canvas {
-  --edge-strong: #fff;
-}
 :root[data-theme="dark"] .landing-inverse {
   --bg: var(--ink);
   border-color: var(--line);
@@ -234,4 +248,296 @@
 :root[data-theme="dark"] .landing-type-tile,
 :root[data-theme="dark"] .landing-glyph-tile {
   --type: var(--type-dark);
+}
+
+.landing-traffic {
+  stroke: var(--viz-1);
+  stroke-dasharray: 2 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landing-traffic { animation: landing-route 2s linear infinite; }
+}
+@keyframes landing-route {
+  to { stroke-dashoffset: -12; }
+}
+
+/* One coordinate system keeps the SVG machinery and the HTML labels aligned. */
+.system-map { container-type: inline-size; --map-cyan: #13849b; }
+:root[data-theme="dark"] .system-map { --map-cyan: #49bdd3; }
+.map-archer { transform: translate(320px,110px); }
+.map-api { transform: translate(320px,314px); color: var(--viz-1); }
+.system-map[data-step="0"] .map-archer { transform: translate(320px,222px) scale(1.38); }
+.system-map[data-step="0"] .map-chip { translate: 0 -12px; }
+.system-map[data-step="0"] .map-api { transform: translate(320px,254px) scale(.25); opacity: 0; }
+.system-map[data-step="2"] .map-archer { transform: translate(320px,70px) scale(.3); opacity: 0; }
+.system-map[data-step="2"] .map-api { transform: translate(137px,300px) scale(1.35); color: var(--warn); }
+.system-map[data-step="2"] .rack:nth-child(2) { translate: 0 -24px; }
+.system-map[data-step="2"] .rack:nth-child(3) { translate: 0 -48px; }
+.system-map:not([data-step="2"]) .rack-guides,
+.system-map:not([data-step="0"]) .agent-wires,
+.system-map:not([data-step="1"]) .checkout-wires { opacity: 0; }
+.system-map:not([data-step="1"]) :is(.map-web, .map-db) {
+  transform: translateY(36px) scale(.5);
+  opacity: 0;
+}
+.map-client, .map-label {
+  position: absolute;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  font-weight: 550;
+  font-size: 3.2cqw;
+  white-space: nowrap;
+  gap: 1.4cqw;
+}
+.map-client {
+  flex-direction: column;
+  justify-content: center;
+  width: 25cqw;
+  height: 18cqw;
+  border-radius: 2.4cqw;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 .7cqw var(--surface-3), 0 .8cqw var(--line-2);
+}
+.map-client svg { width: 6.4cqw; height: 6.4cqw; }
+.map-review {
+  position: absolute;
+  width: 53%;
+  top: 50%;
+  right: 2%;
+  translate: 0 -50%;
+  padding: 3cqw;
+  font-size: 2.85cqw;
+  font-weight: 500;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: 2.3cqw;
+  box-shadow: var(--shadow-sm);
+}
+.review-row {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  padding-top: 2cqw;
+  margin-top: 2cqw;
+  gap: 1.4cqw;
+}
+.review-row:last-child { padding-bottom: 1cqw; }
+.map-review svg { width: 3.6cqw; height: 3.6cqw; }
+.system-map .landing-type-tile { width: 5.2cqw; height: 5.2cqw; }
+.system-map .landing-type-tile svg { width: 84%; height: 84%; }
+.map-packet { stroke-dasharray: 6 94; stroke-dashoffset: -47; }
+@keyframes map-packet-run {
+  from { stroke-dashoffset: 6; }
+  to { stroke-dashoffset: -94; }
+}
+@keyframes map-draw { from { stroke-dashoffset: 100; } }
+@keyframes map-drop { from { translate: 0 -44px; opacity: 0; } }
+@keyframes map-slide { from { transform: translateX(12%); opacity: 0; } }
+@keyframes map-float { 50% { translate: 0 -19px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .map-archer, .map-api, .map-web, .map-db, .rack {
+    transition: transform .6s cubic-bezier(.2,.8,.2,1), translate .5s ease, color .4s, opacity .28s;
+  }
+  .checkout-wires, .agent-wires, .rack-guides { transition: opacity .25s; }
+  .map-packet { animation: map-packet-run 2.4s linear infinite; }
+  .agent-wires g:nth-child(odd) .map-packet { animation-delay: -1.2s; }
+  .system-map[data-step="0"] .map-chip { animation: map-float 2.8s ease-in-out infinite; }
+  .map-client { animation: landing-expand .45s backwards; }
+  .map-client:nth-child(odd) { animation-delay: .12s; }
+  .system-map[data-step="1"] :is(.rack, .disk) { animation: map-drop .42s .13s backwards; }
+  .system-map[data-step="1"] :is(.rack, .disk):nth-child(2) { animation-delay: .23s; }
+  .system-map[data-step="1"] :is(.rack, .disk):nth-child(3) { animation-delay: .33s; }
+  .system-map[data-step="1"] .checkout-wires path:nth-child(2), .review-leader {
+    stroke-dasharray: 100;
+    animation: map-draw .55s .25s backwards;
+  }
+  .map-label { animation: landing-lift .35s .28s backwards; }
+  .map-review { animation: map-slide .48s .2s backwards; }
+  .review-row { animation: map-slide .35s .43s backwards; }
+  .review-row:last-child { animation-delay: .6s; }
+}
+
+/* Each column of agent ports shares its width with the SVG endpoints. */
+.landing-inverse { --port-fill: #20232a; --hub-fill: #141518; }
+.agent-routes {
+  --port: clamp(100px, 22%, 174px);
+  display: grid;
+  position: relative;
+  margin-block: 36px;
+  height: clamp(220px, 27vw, 308px);
+  isolation: isolate;
+}
+.agent-routes::before {
+  content: "";
+  position: absolute;
+  inset: -8% -6%;
+  background: radial-gradient(circle, currentColor .8px, transparent 1px) center / 16px 16px;
+  opacity: .14;
+  mask-image: radial-gradient(ellipse, black, transparent 72%);
+}
+.agent-routes > svg {
+  left: var(--port);
+  width: calc(100% - var(--port) * 2);
+}
+.agent-port {
+  width: var(--port);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  border-radius: 10px;
+  border: 1px solid #ffffff24;
+  background: var(--port-fill);
+  font-size: 14px;
+  font-weight: 500;
+}
+.agent-port svg { flex: none; width: 18px; height: 18px; }
+.agent-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: clamp(68px, 11vw, 108px);
+  aspect-ratio: 1;
+  background: #f3f5f8;
+  color: var(--hub-fill);
+  border-radius: 26%;
+  box-shadow: 0 0 0 7px var(--hub-fill), 0 0 0 8px #ffffff38;
+}
+.agent-hub::before, .agent-hub::after {
+  content: "";
+  position: absolute;
+  inset: -36%;
+  border-radius: 50%;
+  border: 1px dashed #ffffff30;
+}
+.agent-hub::after { inset: -75%; border-style: solid; opacity: .5; }
+.agent-signal { stroke: #77b5ff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 4 96; }
+@media (prefers-reduced-motion: no-preference) {
+  .agent-signal { animation: map-packet-run 5s linear infinite; }
+}
+@media (max-width: 850px) {
+  .agent-port { font-size: 12px; padding: 10px; gap: 6px; }
+  .agent-routes { --port: 140px; }
+}
+@media (max-width: 559px) {
+  .agent-routes { --port: 28%; height: 276px; }
+  .agent-port { flex-direction: column; font-size: clamp(9px, 2.45vw, 12px); padding: 7px 2px; gap: 5px; }
+  .agent-hub { width: 17%; }
+  .agent-signal { vector-effect: non-scaling-stroke; }
+}
+
+.landing-contours {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  color: var(--edge);
+  mask-image: radial-gradient(ellipse at center, transparent 26%, black 70%),
+    linear-gradient(to right, transparent, black 12%, black 88%, transparent);
+  mask-composite: intersect;
+}
+.landing-contours path { vector-effect: non-scaling-stroke; }
+@media (max-width: 700px) {
+  .landing-contours {
+    width: 155%;
+    left: -27.5%;
+    mask-image: linear-gradient(transparent 8%, black 20%, transparent 36%, transparent 65%, black 95%);
+    mask-composite: add;
+  }
+}
+.preview-service[data-type="vercel.nextjs"]::before {
+  content: "";
+  position: absolute;
+  inset: 7px auto auto 9px;
+  width: 3px;
+  height: 3px;
+  background: var(--edge);
+  border-radius: 50%;
+  box-shadow: 6px 0 var(--edge), 12px 0 var(--edge);
+}
+.preview-service[data-type="vercel.functions"] {
+  margin-bottom: 10px;
+  box-shadow: 0 5px 0 -1px var(--surface), 0 5px 0 currentColor,
+    0 10px 0 -1px var(--surface), 0 10px 0 currentColor;
+}
+.preview-service[data-type="supabase.postgres"] {
+  border-radius: 50% / 13%;
+  padding-top: 12px;
+}
+.preview-service[data-type="supabase.postgres"]::before {
+  content: "";
+  position: absolute;
+  inset: -1px -1px auto;
+  height: 23%;
+  border-radius: 50%;
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+}
+.trace-origin::before, .trace-origin::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: 137%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--viz-1) 54%, transparent);
+}
+.trace-origin::after {
+  width: 178%;
+  opacity: .5;
+  border-style: solid;
+}
+@keyframes landing-lift {
+  from { transform: translateY(28px); opacity: .38; }
+}
+@keyframes landing-build {
+  from { transform: translateY(54px) scale(.9); opacity: .25; }
+}
+@keyframes landing-expand {
+  from { transform: scale(.64); opacity: .1; }
+}
+@keyframes landing-drift {
+  from { transform: translateY(11%); }
+  to { transform: translateY(-8%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .trace-scene .relative > div { transition: opacity .32s ease; }
+  .cache-node { animation: landing-expand .45s ease-out; }
+  .landing-catalog li { transition: translate .25s, border-color .25s; }
+  .landing-catalog li:hover { translate: 0 -4px; border-color: var(--edge); }
+  .landing-card .landing-panel > div { transition: scale .4s; }
+  .landing-card:hover .landing-panel > div { scale: 1.035; }
+  @supports (animation-timeline: view()) {
+    .landing-heading, .landing-card, .system-scene, .landing-catalog li,
+    .diff-scene .preview-service, .trace-origin::before, .trace-origin::after,
+    .agent-hub, .landing-contours {
+      animation: landing-lift linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 24%;
+    }
+    .landing-card:nth-child(even) { animation-range-end: cover 30%; }
+    .system-scene, .landing-catalog li, .diff-scene .preview-service {
+      animation-name: landing-build;
+    }
+    .landing-catalog li:nth-child(4n + 2) { animation-range-end: cover 28%; }
+    .landing-catalog li:nth-child(4n + 3) { animation-range-end: cover 32%; }
+    .landing-catalog li:nth-child(4n) { animation-range-end: cover 36%; }
+    .cache-node .preview-service { animation-range-end: cover 35%; }
+    .trace-origin::before, .trace-origin::after, .agent-hub {
+      animation-name: landing-expand;
+      animation-range: entry 0% cover 36%;
+    }
+    .landing-contours {
+      animation-name: landing-drift;
+      animation-range: entry 0% exit 100%;
+    }
+  }
 }

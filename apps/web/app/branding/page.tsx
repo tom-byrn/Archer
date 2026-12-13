@@ -1,3 +1,4 @@
+import { ArcherLogo } from "@/components/ArcherLogo";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
@@ -195,47 +196,26 @@ function LogoSection({ tokens }: { tokens: BrandTokens }) {
     <Section
       id="logo"
       title="Logo"
-      lede="The wordmark is set as text in Playfair Display, in the current ink color. The app icon is a serif capital A."
+      lede="The North symbol pairs an upward arrowhead with a small diamond. Pair it with the Archer wordmark or use it alone at small sizes."
     >
       <Block
         title="Wordmark"
         note={
           <>
-            Playfair Display Bold, tracking −0.01em: <Code>font-display</Code>.
+            Inter Semibold with −0.065em letter spacing, matching the landing page headline.
           </>
         }
       >
         <div className="grid gap-4 sm:grid-cols-2">
           {THEMES.map((theme) => (
             <Panel key={theme} tokens={tokens} theme={theme} className="grid h-48 place-items-center">
-              <span className="font-display text-[64px] leading-none">Archer</span>
+              <ArcherLogo className="text-[clamp(38px,6vw,64px)]" />
             </Panel>
           ))}
         </div>
       </Block>
 
-      <Block
-        title="Footer wordmark"
-        note="The landing page signs off with the wordmark in Playfair Display Black, tracking −0.04em, at 11% ink, cropped by the page edge."
-      >
-        <div className="grid gap-4">
-          {THEMES.map((theme) => (
-            <Panel
-              key={theme}
-              tokens={tokens}
-              theme={theme}
-              className="overflow-hidden px-6 pt-6"
-              style={{ "--bg": tokens[theme]["landing-bg"] } as CSSProperties}
-            >
-              <div className="landing-wordmark" style={{ fontSize: "clamp(64px, 17vw, 200px)" }} aria-hidden>
-                Archer
-              </div>
-            </Panel>
-          ))}
-        </div>
-      </Block>
-
-      <Block title="App icon" note="A light capital A on a near-black rounded square, at every size.">
+      <Block title="App icon" note="The North symbol on a charcoal background.">
         <div className="grid gap-4 sm:grid-cols-2">
           {THEMES.map((theme) => (
             <Panel key={theme} tokens={tokens} theme={theme} className="flex h-48 items-center justify-center gap-6 px-6">
@@ -389,17 +369,17 @@ function TypeSection({ tokens }: { tokens: BrandTokens }) {
   const families = [
     {
       name: "Playfair Display",
-      role: "The wordmark and document titles.",
+      role: "Document titles.",
       weights: "Bold 700 · Black 900",
       className: "font-display",
       use: "font-display",
       stack: theme["font-display"]!,
-      sample: "Archer",
+      sample: "Acme platform",
       sampleClass: "text-[40px] leading-tight",
     },
     {
       name: "Newsreader",
-      role: "The landing page headline, at optical size 72.",
+      role: "Brand kit headings, at optical size 72.",
       weights: "Medium 500",
       className: "landing-headline",
       use: "landing-headline",
@@ -409,7 +389,7 @@ function TypeSection({ tokens }: { tokens: BrandTokens }) {
     },
     {
       name: "Inter",
-      role: "Everything else: the interface, body copy and docs.",
+      role: "The wordmark, landing page, interface and docs.",
       weights: "Regular 400 · Medium 500 · Semibold 600 · Bold 700",
       className: "font-sans",
       use: "font-sans",
@@ -432,7 +412,7 @@ function TypeSection({ tokens }: { tokens: BrandTokens }) {
     <Section
       id="type"
       title="Typography"
-      lede="Two serifs for display and one sans for everything you read in the product, with the system monospace for code."
+      lede="Inter sets the wordmark and interface. Serif faces distinguish document titles and the brand kit. Code uses the system monospace font."
     >
       <Block title="Families">
         <ul className="grid gap-4 sm:grid-cols-2">
@@ -700,7 +680,7 @@ function VoiceSection() {
     >
       <Block title="Headline and lede" note="The words the landing page and link previews lead with.">
         <div className="border border-line bg-surface p-6 sm:p-8">
-          <p className="landing-headline max-w-[14ch] text-display-sm text-ink">{HEADLINE}</p>
+          <p className="max-w-[16ch] text-display-sm font-semibold tracking-[-.065em] text-ink">{HEADLINE}</p>
           <p className="max-w-[46ch] pt-5 text-lede text-ink-2">{LEDE}</p>
         </div>
       </Block>

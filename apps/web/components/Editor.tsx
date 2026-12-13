@@ -1,5 +1,9 @@
 "use client";
 
+import { SandboxView } from "./landing/SandboxView";
+import { SandboxTabs } from "./landing/SandboxTabs";
+import { sandboxTabs } from "@/lib/sandboxTabs";
+import { ArcherLogo } from "@/components/ArcherLogo";
 import { renderViewSvg } from "@/lib/viewSvg";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -111,6 +115,7 @@ import {
 import { FeedbackDialog } from "./FeedbackDialog";
 import { EditorTour } from "./Tour";
 import { LogoProvider } from "./logos";
+import { Explorer } from "./Explorer";
 import { Palette } from "./Palette";
 import { SequenceNavContext, type SequenceNav } from "./InSequences";
 import { SequenceInspector } from "./SequenceInspector";
@@ -178,6 +183,8 @@ export type EditorSession =
        * discards every edit.
        */
       kind: "sandbox";
+      /** A read-only instance embedded in the landing page. */
+      previewHref?: string;
       /** The header's way out, e.g. back to the example on the docs page. */
       back: { href: string; label: string };
     };
@@ -383,8 +390,26 @@ export function Editor(props: EditorProps) {
   );
 }
 
+// Save the suggested shape on creation so exports and every reader agree.
+// An explicit shape (including box) always wins.
+function suggestedShape(tag?: string): Shape | undefined {
+  if (tag === "mcp") return "server";
+  if (tag === "browser" || tag === "chat_ui") return "browser";
+  if (tag === "agent") return "robot";
+  if (tag === "guardrails") return "shield";
+  if (tag === "knowledge_base") return "book";
+  switch (lookupType(tag)?.glyph) {
+    case "server": return "server";
+    case "database": return "cylinder";
+    case "queue": return "queue";
+    case "user": return "person";
+    default: return undefined;
+  }
+}
+
 function EditorView({ initialSource, library, session, tour }: EditorProps) {
   // Everything that saves, shares or exports checks `stored`; a sandbox has none of it.
+  const preview = session.kind === "sandbox" ? session.previewHref : undefined;
   const stored = session.kind === "document" ? session : null;
   const persist = stored?.persist;
   const repo = stored?.repo ?? null;
@@ -465,8 +490,8 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
     },
     [rootFile],
   );
-  // The component palette (left sidebar) starts closed every time the editor
-  // opens, so the canvas gets the whole width until it's asked for.
+  // The Explorer and the add palette share the desktop sidebar.
+  const [exploring, setExploring] = useState(true);
   const [componentsOpen, setComponentsOpen] = useState(false);
   const [palette, setPalette] = useState<PaletteMode | null>(null);
   const [menu, setMenu] = useState<{ target: ContextTarget; at: { x: number; y: number } } | null>(
@@ -557,11 +582,12 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   }, [openSequence, derived.doc]);
 
   const goToView = useCallback((next: EditorView) => {
+    if (preview) setSel(NONE);
     setView(next);
     setStepSel(null);
     setPlayback(null);
     setFlowPlay(null);
-  }, []);
+  }, [preview]);
   /** Play a flow on the architecture, from its start (or what nothing leads to). */
   const playFlow = useCallback(
     (id: string) => {
@@ -570,6 +596,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       if (!first) return;
       setView({ kind: "architecture" });
       setFocus([]);
+      setSel(NONE);
       setStepSel(null);
       setPlayback(null);
       setFlowPlay({ id, path: [first], playing: true });
@@ -593,6 +620,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
         const i = step === undefined ? 0 : Math.max(0, sequenceMessages(seq).findIndex((x) => x.number === step));
         setView({ kind: "architecture" });
         setFocus([]);
+        setSel(NONE);
         setStepSel(null);
         setFlowPlay(null);
         setPlayback({ id, step: i, playing: true });
@@ -764,7 +792,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       onDropType: (tag, pos, shape) => {
         const added = mutateWith((d) => {
           const target = resolveDropTarget(d, pos, { base: liveFocus, nest: true });
-          const r = addComponent(d, target.scope, { type: tag, shape, plane: target.plane, at: target.at });
+          const r = addComponent(d, target.scope, { type: tag, shape: shape ?? suggestedShape(tag), plane: target.plane, at: target.at });
           return { doc: r.doc, value: target.at ? null : target.scope };
         });
         if (added) notify(`Added inside ${nameOf(added)}`);
@@ -861,7 +889,10 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   const pickerOpened = useCallback(() => setPickerFor(null), []);
 
   /** Select a component that was just made (edit mode: its form opens to name it). */
-  const selectNew = useCallback((path: string) => setSel(only(path)), []);
+  const selectNew = useCallback((path: string) => {
+    setSel(only(path));
+    setReveal((r) => ({ paths: [path], nonce: (r?.nonce ?? 0) + 1 }));
+  }, []);
 
   const addFromPalette = useCallback(
     (tag: string | undefined, shape?: Shape) => {
@@ -870,8 +901,8 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       const path = mutateWith((d) => {
         const target = point ? resolveDropTarget(d, point, { base: liveFocus }) : null;
         const r = target
-          ? addComponent(d, target.scope, { type: tag, shape, plane: target.plane, at: target.at })
-          : addComponent(d, liveFocus, { type: tag, shape });
+          ? addComponent(d, target.scope, { type: tag, shape: shape ?? suggestedShape(tag), plane: target.plane, at: target.at })
+          : addComponent(d, liveFocus, { type: tag, shape: shape ?? suggestedShape(tag) });
         return { doc: r.doc, value: r.path.join(".") };
       });
       if (path) selectNew(path);
@@ -964,6 +995,10 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const a = actions.current;
+      if (preview) {
+        if (e.key === "Escape") a?.escape();
+        return;
+      }
       if (!a) return;
       const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
@@ -1034,6 +1069,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       a.paste(fragment);
     };
     window.addEventListener("keydown", onKey, true);
+    if (preview) return () => window.removeEventListener("keydown", onKey, true);
     document.addEventListener("copy", onCopy);
     document.addEventListener("cut", onCopy);
     document.addEventListener("paste", onPaste);
@@ -1043,7 +1079,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       document.removeEventListener("cut", onCopy);
       document.removeEventListener("paste", onPaste);
     };
-  }, []);
+  }, [preview]);
 
   const errors = derived.diagnostics.filter((d) => d.severity === "error");
   const warnings = derived.diagnostics.length - errors.length;
@@ -1083,10 +1119,11 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
 
   // Out of edit mode nothing changes the document; diff mode shows a past or
   // merged doc read-only, so nothing edits it either.
-  const editable = editMode && diff === null;
+  const editable = !preview && editMode && diff === null;
   // In edit mode the inspector opens straight on the selection's form.
   const editing = editable && selectedId !== null;
   const toggleEditMode = () => {
+    if (preview) return;
     const on = !editMode;
     setEditMode(on);
     setDiffView(null);
@@ -1382,6 +1419,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
 
   /** Find / go to: open the canvas it's on, select it, and pan to it. */
   const goTo = (path: string) => {
+    if (liveView.kind !== "architecture") goToView({ kind: "architecture" });
     const scope = path.split(".").slice(0, -1);
     if (scope.join(".") !== liveFocus.join(".")) setFocus(scope);
     setDiffView(null);
@@ -1825,16 +1863,31 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
 
   return (
     <SequenceNavContext.Provider value={sequenceNav}>
-    <div className="flex h-dvh flex-col overscroll-none bg-bg">
-      <header className="flex h-10 shrink-0 items-center gap-1 border-b border-line bg-surface px-2">
-        <Link
-          href={back.href}
-          className="flex h-7 shrink-0 items-center gap-2 rounded-md px-1.5 transition-colors hover:bg-surface-2"
-          title={back.label}
-        >
-          <Icon.ChevronLeft className="h-4 w-4 text-ink-2 md:hidden" />
-          <span className="hidden font-display text-[17px] leading-none md:inline">Archer</span>
-        </Link>
+    <div className={cx("arch-editor flex h-dvh flex-col bg-bg", !preview && "overscroll-none")}>
+      <header className="flex h-11 md:h-14 shrink-0 items-center gap-1 border-b border-line bg-surface px-2 md:px-4">
+        {!codeOpen && !panel && (
+          <span className="hidden lg:contents">
+            <IconButton label="Toggle explorer" active={exploring && !componentsOpen}
+              onClick={() => {
+                setExploring(!exploring || componentsOpen);
+                setComponentsOpen(false);
+              }}>
+              <Icon.Sidebar />
+            </IconButton>
+          </span>
+        )}
+        {preview ? (
+          <span className="hidden md:flex"><ArcherLogo className="text-[17px]" /></span>
+        ) : (
+          <Link
+            href={back.href}
+            className="flex h-7 shrink-0 items-center gap-2 rounded-md px-1.5 transition-colors hover:bg-surface-2"
+            title={back.label}
+          >
+            <Icon.ChevronLeft className="h-4 w-4 text-ink-2 md:hidden" />
+            <span className="hidden md:flex"><ArcherLogo className="text-[17px]" /></span>
+          </Link>
+        )}
         <span className="mx-1 hidden h-4 w-px bg-line md:block" />
         {editable ? (
           <TitleField
@@ -1853,7 +1906,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
           onChange={goToView}
           onNew={editable ? () => setNewView("sequence") : undefined}
         />
-        {!stored && <Chip className="ml-1 shrink-0">Sandbox</Chip>}
+        {!stored && <span className="hidden md:contents"><Chip className="ml-1 shrink-0">{preview ? "View only" : "Sandbox"}</Chip></span>}
         <IconButton
           label={
             derived.valid
@@ -1918,7 +1971,12 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               </IconButton>
             </>
           )}
-          <EditModeButton on={editMode} onToggle={toggleEditMode} />
+          {preview ? (
+            <a href={`${preview}${hash}`}
+              target="_top" className={buttonCls("secondary", "sm")} aria-label="Open in editor">
+              <span className="hidden sm:inline">Open in editor</span><Icon.External className="size-4" />
+            </a>
+          ) : <EditModeButton on={editMode} onToggle={toggleEditMode} />}
           {stored && (
             <IconButton label="Assistant" onClick={() => setAgentOpen((o) => !o)} active={agentOpen}>
               <Icon.Sparkle />
@@ -1975,7 +2033,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               <AccountMenu />
             </div>
           ) : (
-            isSignedIn === false && (
+            !preview && isSignedIn === false && (
               <div className="hidden items-center gap-1.5 md:flex">
                 <span className="mx-1.5 h-4 w-px bg-line" />
                 <Link href="/sign-in" className={cx(buttonCls("secondary", "sm"), "ml-1")}>
@@ -1987,7 +2045,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               </div>
             )
           )}
-          <div className="md:hidden">
+          {!preview && <div className="md:hidden">
             <Menu
               width={240}
               items={[
@@ -2017,11 +2075,25 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
                 </IconButton>
               )}
             />
-          </div>
+          </div>}
         </div>
       </header>
+      {preview && (
+        <div className="flex shrink-0 border-b border-line bg-surface py-1.5 lg:hidden">
+          <SandboxTabs tabs={sandboxTabs(derived.doc)} active={openRef?.node.id ?? null}
+            onChange={(id) => {
+              const ref = id && findView(derived.doc, id);
+              goToView(ref ? { kind: ref.kind, id: ref.node.id } : { kind: "architecture" });
+            }} />
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1">
+        {exploring && !codeOpen && !panel && !(editable && componentsOpen && liveView.kind === "architecture") && (
+          <Explorer showKinds={!!preview} doc={derived.doc} view={liveView} library={library} selected={selectedPath}
+            onGo={goTo} onView={goToView} onSearch={() => openPalette("find")}
+            onLibrary={editable && liveView.kind === "architecture" ? toggleComponents : undefined} />
+        )}
         <Palette
           open={editable && componentsOpen && liveView.kind === "architecture"}
           onAdd={addFromPalette}
@@ -2067,7 +2139,16 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
           validateOptions={checkOptions}
         />
         <main className="relative flex min-w-0 flex-1 flex-col">
-          {openSequence ? (
+          {preview && openRef ? (
+            <SandboxView
+              key={openRef.node.id}
+              doc={derived.doc}
+              view={openRef}
+              selected={stepSel}
+              onSelect={setStepSel}
+              onPlay={() => openRef.kind === "sequence" ? sequenceNav.play(openRef.node.id) : playFlow(openRef.node.id)}
+            />
+          ) : openSequence ? (
             <SequenceView
               doc={derived.doc}
               sequence={openSequence}
@@ -2292,6 +2373,8 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               highlightedEdges={litEdges}
               spotlightNodes={litNodes}
               playback={playMotion}
+              embedded={!!preview}
+              fitBottom={preview && playStep ? 104 : 0}
             />
             {liveTrace && (
               <TraceBar
@@ -2353,7 +2436,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
             }}
             onClose={() => setAgentOpen(false)}
           />
-        ) : openSequence && !(panel && stored) ? (
+        ) : preview && openRef ? null : openSequence && !(panel && stored) ? (
           <SequenceInspector
             key={openSequence.id}
             doc={derived.doc}
@@ -2405,7 +2488,10 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
             editing={editing}
             readOnly={!editable}
             mutate={mutate}
-            onSelect={setSelection}
+            onSelect={(next) => {
+              if (next && next.kind !== "connection" && !editing && !diff) goTo(next.path);
+              else setSelection(next);
+            }}
             spotlight={spotlit}
             onSpotlight={(key) =>
               setSpotlight(key === null || selectedPath === null ? null : { path: selectedPath, key })

@@ -281,7 +281,7 @@ function CanvasInner({
 }: ArchCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<ArchNode>(derivedNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<ArchEdge>(derivedEdges);
-  const { screenToFlowPosition, getNodes, fitView } = useReactFlow();
+  const { screenToFlowPosition, getNodes, fitView, getNodesBounds: boundsOf, getViewport, setViewport } = useReactFlow();
   const initialized = useNodesInitialized();
   const [hover, setHover] = useState<Hover>(null);
   const [busy, setBusy] = useState(false); // dragging, connecting, reconnecting or resizing
@@ -393,30 +393,59 @@ function CanvasInner({
     };
   }, [apiRef, screenToFlowPosition, fitView]);
 
-  // Bring nodes into view (find / go to, a link landing). Waits for the first
-  // fit-view on a freshly drilled-into level so it isn't immediately overridden.
+  // A dock changes the canvas bounds. A floating inspector or phone sheet
+  // covers part of it instead. Use the largest unobstructed rectangle.
+  const canvasSize = useStore(s => `${s.width}x${s.height}`);
+  const picked = selEdges.length === 1 && !selNodes.length ? selEdges[0] :
+    !spotlightNodes && highlightedEdges?.size === 1 ? [...highlightedEdges][0] : undefined;
+  const route = picked && !playback ? edges.find(e => e.data?.key === picked) : undefined;
+  const singleNode = selNodes.length === 1 && !selEdges.length ? selNodes[0] : undefined;
   useEffect(() => {
-    if (!reveal || !initialized) return;
-    const wanted = new Set(reveal.paths);
-    const ids = getNodes()
-      .filter((n) => wanted.has(pathOf(n.id)))
-      .map((n) => ({ id: n.id }));
-    if (ids.length === 0) return;
+    if (embedded || !initialized || (!reveal && !route && !singleNode)) return;
     const t = setTimeout(() => {
-      void fitView({ nodes: ids, duration: 300, maxZoom: 1, padding: ids.length === 1 ? 0.8 : 0.2 });
-      onRevealed?.();
-    }, 60);
+      const canvas = wrapper.current?.getBoundingClientRect();
+      if (!canvas) return;
+      const wanted = new Set(reveal?.paths ?? (route ? [route.source, route.target] : [singleNode]));
+      const ids = getNodes().filter(n => wanted.has(n.id) || wanted.has(pathOf(n.id))).map(n => n.id);
+      if (!ids.length) return;
+      const panel = wrapper.current?.closest(".arch-editor")?.querySelector(".arch-inspector")?.getBoundingClientRect();
+      const { width, height } = canvas;
+      let area = { x: 0, y: 0, w: width, h: height };
+      if (panel && panel.left < canvas.right && panel.right > canvas.left && panel.top < canvas.bottom && panel.bottom > canvas.top) {
+        area = [
+          { x: 0, y: 0, w: panel.left - canvas.left, h: height },
+          { x: panel.right - canvas.left, y: 0, w: canvas.right - panel.right, h: height },
+          { x: 0, y: 0, w: width, h: panel.top - canvas.top },
+          { x: 0, y: panel.bottom - canvas.top, w: width, h: canvas.bottom - panel.bottom },
+        ].sort((a,b) => b.w*b.h - a.w*a.h)[0]!;
+      }
+      const bounds = boundsOf(ids);
+      const old = getViewport();
+      const x = old.x + old.zoom * bounds.x;
+      const y = old.y + old.zoom * bounds.y;
+      // Preserve the reader's zoom and pointer target if already visible.
+      if (!reveal && old.zoom >= 0.5 && x >= area.x + 12 && y >= area.y + 12 &&
+          x + old.zoom * bounds.width <= area.x + area.w - 12 &&
+          y + old.zoom * bounds.height <= area.y + area.h - 12) return;
+      // Keep neighbouring components in frame when the whole map remains legible.
+      const overview = getViewportForBounds(boundsOf(getNodes()), area.w, area.h, 0.15, 1, 0.12);
+      const next = reveal && ids.length === 1 && overview.zoom >= 0.7
+        ? overview
+        : getViewportForBounds(bounds, area.w, area.h, 0.15, reveal ? 1 : Math.max(0.7, old.zoom), 0.22);
+      void setViewport({ ...next, x: next.x + area.x, y: next.y + area.y }, { duration: 260 });
+      if (reveal) onRevealed?.();
+    }, reveal || route ? 75 : 320);
     return () => clearTimeout(t);
-  }, [reveal, initialized, getNodes, fitView, onRevealed]);
+  }, [embedded, initialized, canvasSize, reveal, singleNode, route, getNodes, boundsOf, getViewport, setViewport, onRevealed]);
 
-  // A bar over the bottom edge came or went: fit the diagram into the rest.
-  // Starts from 0, so a canvas mounted under a bar moves up out of its way
-  // once its first fit is done (hence the wait, as for a reveal).
-  const fittedBottom = useRef(0);
+  // The embedded canvas cannot pan. Refit the whole diagram when its
+  // sidebar, inspector or viewport changes size, including during playback.
+  const fitSize = embedded ? canvasSize : null;
+  const fitted = useRef({ size: fitSize, bottom: 0 });
   useEffect(() => {
-    if (!initialized || fittedBottom.current === fitBottom) return;
+    if (!initialized || (fitted.current.size === fitSize && fitted.current.bottom === fitBottom)) return;
     const t = setTimeout(() => {
-      fittedBottom.current = fitBottom;
+      fitted.current = { size: fitSize, bottom: fitBottom };
       const h = wrapper.current?.clientHeight ?? 0;
       // A padding of 0.2 is a twelfth of each side; the bar's room replaces that at the bottom.
       void fitView({
@@ -426,7 +455,7 @@ function CanvasInner({
       });
     }, 60);
     return () => clearTimeout(t);
-  }, [fitBottom, initialized, fitView]);
+  }, [fitSize, fitBottom, initialized, fitView]);
 
   // Hover highlighting: the hovered node/edge and what it connects stay lit
   // (lit edges show their label chips); everything else fades.
@@ -434,7 +463,11 @@ function CanvasInner({
     if (busy) return null;
     const litNodes = new Set<string>();
     const litEdges = new Set<string>();
-    if (hover === null) {
+    if (route && !spotlightNodes) {
+      litEdges.add(route.id);
+      litNodes.add(route.source);
+      litNodes.add(route.target);
+    } else if (hover === null) {
       if (!spotlightNodes) return null;
       for (const n of nodes) if (spotlightNodes.has(pathOf(n.id))) litNodes.add(n.id);
       for (const e of edges) {
@@ -467,7 +500,7 @@ function CanvasInner({
       }
     }
     return { nodes: litNodes, edges: litEdges };
-  }, [hover, busy, nodes, edges, spotlightNodes, highlightedEdges]);
+  }, [hover, busy, nodes, edges, spotlightNodes, highlightedEdges, route]);
 
   // Resize handles go on the node when it's the only thing selected.
   const soleSelected =
@@ -533,7 +566,7 @@ function CanvasInner({
   const styledEdges = useMemo(() => {
     const styled = edges.map((e) => {
       const on = lit === null ? undefined : lit.edges.has(e.id);
-      const ends = selectedEnds.has(e.source) || selectedEnds.has(e.target);
+      const ends = !route && (selectedEnds.has(e.source) || selectedEnds.has(e.target));
       const spot = highlightedEdges !== null && e.data !== undefined && highlightedEdges.has(e.data.key);
       const travel =
         playback?.edge != null && e.data?.key === playback.edge
@@ -556,7 +589,7 @@ function CanvasInner({
     });
     const top = styled.filter((e) => e.zIndex !== undefined);
     return top.length === 0 ? styled : [...styled.filter((e) => e.zIndex === undefined), ...top];
-  }, [edges, lit, selectedEnds, highlightedEdges, nodeDepth, playback]);
+  }, [edges, lit, selectedEnds, highlightedEdges, nodeDepth, playback, route]);
 
   /** Report where dragged nodes landed: absolute position in this view, center, and grid size. */
   /** Top-left of a node in the canvas's own coordinates (positions are relative to its plane). */
@@ -707,7 +740,7 @@ function CanvasInner({
       <OpenContext.Provider value={embedded ? null : callbacks.onDrillIn}>
         <ReactFlow
           ref={wrapper}
-          className={playback ? "arch-playing" : undefined}
+          className={playback ? "arch-playing" : route ? "arch-focused" : undefined}
           nodes={stableNodes}
           edges={stableEdges}
           nodeTypes={nodeTypes}
@@ -752,6 +785,13 @@ function CanvasInner({
               ? callbacks.onOpenContext?.(n.data.path)
               : callbacks.onSelectNode(n.id, isAdditive(e))
           )}
+          onClickCapture={(e) => {
+            const chip = (e.target as Element).closest<HTMLElement>("[data-connection]");
+            if (chip) {
+              e.stopPropagation();
+              callbacks.onSelectEdge(Number(chip.dataset.connection), isAdditive(e));
+            }
+          }}
           // Double-click opens a component. Caught on the way down: over a node
           // that can't be dragged (read-only), React Flow's double-click zoom
           // takes the event before onNodeDoubleClick would get it.
@@ -817,7 +857,7 @@ function CanvasInner({
           autoPanOnConnect={!embedded}
           proOptions={{ hideAttribution: true }}
         >
-          <Background variant={BackgroundVariant.Dots} gap={CELL} size={1.5} color="var(--dot)" />
+          <Background variant={BackgroundVariant.Dots} gap={CELL / 2} size={1} color="var(--dot)" />
           {!embedded && <CanvasControls />}
         </ReactFlow>
       </OpenContext.Provider>

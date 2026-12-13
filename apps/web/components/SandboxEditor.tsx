@@ -23,11 +23,13 @@ const Editor = dynamic(() => import("./Editor").then((m) => m.Editor), {
 export function SandboxEditor({
   source,
   back,
+  previewHref,
 }: {
   source: string;
+  previewHref?: string;
   /** Where the header's back link goes. */
   back: { href: string; label: string };
 }) {
   const library = useLocalLibrary();
-  return <Editor initialSource={source} library={library} session={{ kind: "sandbox", back }} />;
+  return <Editor initialSource={source} library={library} session={{ kind: "sandbox", back, previewHref }} />;
 }

@@ -11,6 +11,7 @@ import {
   findView,
   parse,
   pathToString,
+  resolveColor,
   viewPositions,
   type ArchDoc,
   type FlowNode,
@@ -18,7 +19,7 @@ import {
   type ModelNode,
   type SequenceNode,
 } from "@archer/lang";
-import type { Logo } from "@archer/catalog";
+import { lookupType, type Logo } from "@archer/catalog";
 import { HEAD_H, HEAD_W, layoutSequence } from "./sequenceLayout";
 import {
   ENTITY_HEAD,
@@ -30,7 +31,7 @@ import {
   routeEdges,
   type RoutedEdge,
 } from "./graphLayout";
-import { MONO_FONT, PALETTES, SANS_FONT, componentIconSvg, escapeXml as esc, fitText as fit, type Palette } from "./svg";
+import { displayColor, mix, MONO_FONT, PALETTES, SANS_FONT, componentIconSvg, escapeXml as esc, fitText as fit, type Palette } from "./svg";
 
 export interface ViewRenderOptions {
   theme?: "light" | "dark";
@@ -76,41 +77,59 @@ function sequenceSvg(c: Ctx, seq: SequenceNode): { body: string; w: number; h: n
   const L = layoutSequence(seq);
   const { P } = c;
   let s = "";
-  for (const l of L.lifelines)
-    s += `<line x1="${l.x}" x2="${l.x}" y1="${HEAD_H}" y2="${L.height - 16}" stroke="${P.line2}" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+  const participants = L.lifelines.map(l => {
+    const node = findComponent(c.doc, l.path);
+    const type = lookupType(node?.type);
+    const tint = displayColor(resolveColor(node?.color) ?? type?.color ?? P.ink2, c.dark);
+    return { ...l, node, type, tint };
+  });
+  const colors = new Map(participants.map(l => [l.key, l.tint]));
+  for (const l of participants) {
+    s += `<line x1="${l.x}" x2="${l.x}" y1="${HEAD_H}" y2="${L.bottom}" stroke="${P.line2}" stroke-dasharray="4 5"/>`;
+    s += `<circle cx="${l.x}" cy="${L.bottom}" r="3" fill="${P.line2}"/>`;
+  }
   for (const f of L.frames) {
-    s += `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="4" fill="${P.surface2}" fill-opacity="0.45" stroke="${P.edge}"/>`;
+    s += `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="13" fill="${P.surface2}" fill-opacity="0.45" stroke="${P.edge}"/>`;
     f.branches.forEach((b, i) => {
       if (i > 0) s += `<line x1="${f.x}" x2="${f.x + f.w}" y1="${b.y + 4}" y2="${b.y + 4}" stroke="${P.edge}" stroke-dasharray="5 4"/>`;
       const label = `${i === 0 ? f.fragment : "else"}${b.guard !== undefined ? ` [${b.guard}]` : ""}`;
       const ty = i === 0 ? b.y + 15 : b.y + 21;
-      if (i === 0) s += `<path d="M${f.x} ${f.y} H${f.x + label.length * 6.6 + 18} V${f.y + 14} L${f.x + label.length * 6.6 + 10} ${f.y + 22} H${f.x} Z" fill="${P.surface2}" stroke="${P.edge}"/>`;
+      s += `<rect x="${f.x + 3}" y="${ty - 13}" width="${label.length * 6.6 + 12}" height="19" rx="6" fill="${P.surface2}"/>`;
       s += text(f.x + 8, ty, label, 11, P.ink2);
     });
   }
   for (const m of L.messages) {
     const reply = m.arrow === "-->";
-    const marker = m.arrow === "->" ? "vs-solid" : "vs-open";
-    const dash = reply ? ` stroke-dasharray="5 4"` : "";
+    const tint = colors.get(m.to) ?? P.ink2;
+    const stroke = mix(tint, P.ink2, 0.6);
+    const dir = m.x2 > m.x1 ? 1 : -1;
+    const dash = reply ? ` stroke-dasharray="6 4"` : "";
     const d = m.self
-      ? `M${m.x1} ${m.y} H${m.x1 + 36} V${m.y2} H${m.x1 + 2}`
-      : `M${m.x1} ${m.y} H${m.x2 - (m.x2 >= m.x1 ? 2 : -2)}`;
-    s += `<path d="${d}" fill="none" stroke="${P.ink2}" stroke-width="1.5"${dash} marker-end="url(#${marker})"/>`;
-    // The step number, then the label: plain text, like the editor's diagram.
+      ? `M${m.x1} ${m.y} h25 q11 0 11 11 t-11 11 h-22`
+      : `M${m.x1} ${m.y} H${m.x2 - dir * 4}`;
+    s += `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="1.6"${dash}/>`;
+    s += `<circle cx="${m.x1}" cy="${m.y}" r="3.5" fill="${stroke}"/>`;
+    s += `<path transform="translate(${m.x2} ${m.y2}) scale(${dir} 1)" d="M-10 -5 L-2 0 L-10 5" fill="${m.arrow === "->" ? stroke : "none"}" stroke="${stroke}" stroke-width="1.8"/>`;
     const num = String(m.number);
-    s += `<text x="${m.labelX}" y="${m.labelY}" font-family='${MONO_FONT}' font-size="11" fill="${P.ink3}">${num}</text>`;
-    const lx = m.labelX + num.length * 6.6 + 6;
-    const label = m.label ?? (reply ? "reply" : "call");
+    const badge = 13 + num.length * 7;
+    s += `<rect x="${m.labelX}" y="${m.labelY - 14}" width="${badge}" height="20" rx="6" fill="${mix(tint, P.surface, 0.16)}"/>`;
+    s += text(m.labelX + badge / 2, m.labelY, num, 11, mix(tint, P.ink, 0.5), ' text-anchor="middle" font-weight="600"');
+    const lx = m.labelX + badge + 6;
+    const label = m.label ?? (reply ? "Reply" : m.arrow === "~>" ? "Async" : "Call");
     s += text(lx, m.labelY, label, 12, m.label ? P.ink : P.ink3);
-    if (m.type) s += `<text x="${lx + 6 + label.length * 6.6}" y="${m.labelY}" font-family='${MONO_FONT}' font-size="11" fill="${P.ink3}">@${esc(m.type)}</text>`;
+    if (m.type) s += text(lx + 8 + label.length * 6.6, m.labelY, m.type.toUpperCase(), 10, P.ink2);
   }
   for (const n of L.notes) {
     s += `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="3" fill="${NOTE[c.dark ? "dark" : "light"]}" stroke="${P.line2}"/>`;
     s += text(n.x + 10, n.y + 17, fit(n.text, n.w - 20, 6.6), 11, P.ink);
   }
-  for (const l of L.lifelines) {
-    s += `<rect x="${l.x - HEAD_W / 2}" y="0" width="${HEAD_W}" height="${HEAD_H}" rx="8" fill="${P.surface}" stroke="${P.line2}"/>`;
-    s += componentLabel(c, l.path, l.x - HEAD_W / 2 + 12, HEAD_H / 2 + 5, HEAD_W - 24);
+  for (const l of participants) {
+    const x = l.x - HEAD_W / 2;
+    s += `<rect x="${x}" y="0" width="${HEAD_W}" height="${HEAD_H}" rx="13" fill="${P.surface}" stroke="${P.line2}"/>`;
+    s += `<rect x="${x + 11}" y="12" width="34" height="34" rx="10" fill="${mix(l.tint, P.surface, 0.14)}"/>`;
+    if (l.node) s += componentIconSvg(l.node, 18, x + 19, 20, c.dark, c.logos);
+    s += text(x + 54, 26, fit(l.node?.name ?? l.key, HEAD_W - 60, 7), 13, P.ink, ' font-weight="600"');
+    s += text(x + 54, 42, fit(l.type?.name ?? l.node?.type ?? "Component", HEAD_W - 60, 6), 11, P.ink2);
   }
   return { body: s, w: L.width, h: L.height };
 }
