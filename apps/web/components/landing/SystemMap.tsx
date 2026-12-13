@@ -153,26 +153,20 @@ export function SystemMap({ step }: { step: number }) {
           <path className="rack-guides" d="M-59 0V-116M59 0V-116M0 30V-86" stroke="currentColor" strokeDasharray="2 4" />
           <Server />
         </g>
-        {step === 2 && (
-          <g stroke="var(--warn)" fill="var(--surface)" strokeWidth="2">
-            <path className="review-leader" d="M210 160H298" pathLength="100" />
-            <circle cx="210" cy="160" r="5" />
-          </g>
-        )}
+        <g className="review-link" stroke="var(--warn)" fill="var(--surface)" strokeWidth="2">
+          <path className="review-leader" d="M210 160H298" pathLength="100" />
+          <circle cx="210" cy="160" r="5" />
+        </g>
       </svg>
-      {step === 0 && clients.map(({ name, x, y }) => (
+      {clients.map(({ name, x, y }) => (
         <div className="map-client" key={name} style={{ left: `${x / 6.4}%`, top: `${y / 4.44}%` }}>
           <ClientMark name={name} /> {name}
         </div>
       ))}
-      {step === 1 && (
-        <>
-          <div className="map-label" style={{ left: "18%", top: "66%" }}><TypeTile tag="vercel.nextjs" /> Web app</div>
-          <div className="map-label" style={{ left: "82%", top: "66%" }}><TypeTile tag="supabase.postgres" /> Postgres</div>
-          <div className="map-label" style={{ left: "50%", top: "90%" }}><TypeTile tag="vercel.functions" /> API</div>
-        </>
-      )}
-      {step === 2 && <Review />}
+      <div className="map-label" style={{ left: "18%", top: "66%" }}><TypeTile tag="vercel.nextjs" /> Web app</div>
+      <div className="map-label" style={{ left: "82%", top: "66%" }}><TypeTile tag="supabase.postgres" /> Postgres</div>
+      <div className="map-label" style={{ left: "50%", top: "90%" }}><TypeTile tag="vercel.functions" /> API</div>
+      <Review />
     </div>
   );
 }

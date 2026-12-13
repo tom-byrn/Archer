@@ -5,7 +5,7 @@ import type { CodeBlock, Reference, ToolEntry } from "@/lib/toolReference";
 
 // The generated part of /docs/mcp: every tool as the server lists it, with its
 // example. Rendered inside the page's `.spec` article, so it takes its type
-// styles from there (and the `spec-*` classes in globals.css).
+// styles from there (and the `spec-*` classes in docs.css).
 
 /** Markdown we wrote (group intros, notes). */
 const Inline = ({ markdown, as: Tag = "p" }: { markdown: string; as?: "p" | "li" }) => (
@@ -44,11 +44,17 @@ function Code({ block }: { block: CodeBlock }) {
           <code>{block.label}</code>
         </p>
       )}
-      <pre>
-        <code className={`language-${block.lang}`}>
-          {block.lang === "arch" ? <Highlighted source={block.code} /> : block.code}
-        </code>
-      </pre>
+      <div className="spec-code">
+        <div>
+          <span>{block.lang}</span>
+          <button type="button" className="spec-copy" aria-live="polite">Copy</button>
+        </div>
+        <pre>
+          <code className={`language-${block.lang}`}>
+            {block.lang === "arch" ? <Highlighted source={block.code} /> : block.code}
+          </code>
+        </pre>
+      </div>
     </>
   );
 }

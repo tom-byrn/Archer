@@ -79,7 +79,8 @@ export interface TocEntry {
  * `siteHref`. Returns the level-2 headings for the page's table of contents.
  * Pass one slugger to every part of a page so ids stay unique across them.
  */
-export function renderDocs(markdown: string, slug: Slugger = createSlugger()): { html: string; toc: TocEntry[] } {
+export function renderDocs(markdown: string, slug: Slugger = createSlugger()): { html: string; toc: TocEntry[]; titleId?: string } {
+  let titleId: string | undefined;
   const toc: TocEntry[] = [];
   const marked = new Marked({
     gfm: true,
@@ -88,9 +89,17 @@ export function renderDocs(markdown: string, slug: Slugger = createSlugger()): {
         const text = this.parser.parseInline(tokens, this.parser.textRenderer);
         const id = slug(text);
         const inner = this.parser.parseInline(tokens);
-        if (depth === 1) return `<h1 id="${id}">${inner}</h1>\n`;
+        // The page banner supplies the title. Keep its original GitHub anchor.
+        if (depth === 1 && !titleId) {
+          titleId = id;
+          return "";
+        }
         if (depth === 2) toc.push({ id, text });
         return `<h${depth} id="${id}"><a href="#${id}">${inner}</a></h${depth}>\n`;
+      },
+      code(token) {
+        const lang = token.lang?.match(/^[a-z0-9_-]+/i)?.[0] ?? "text";
+        return `<div class="spec-code"><div><span>${lang}</span><button type="button" class="spec-copy" aria-live="polite">Copy</button></div>${Renderer.prototype.code.call(this, token)}</div>\n`;
       },
       table(token) {
         return `<div class="spec-table">${Renderer.prototype.table.call(this, token)}</div>\n`;
@@ -100,7 +109,7 @@ export function renderDocs(markdown: string, slug: Slugger = createSlugger()): {
       if (token.type === "link") (token as Tokens.Link).href = siteHref((token as Tokens.Link).href);
     },
   });
-  return { html: marked.parse(markdown, { async: false }), toc };
+  return { html: marked.parse(markdown, { async: false }), toc, titleId };
 }
 
 /** Inline markdown (a note, a sentence) with the same link handling. */

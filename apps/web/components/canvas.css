@@ -622,3 +622,28 @@ button.arch-nested:hover {
   opacity: 0;
   pointer-events: none;
 }
+
+/* The landing preview keeps the canvas under a sliding inspector. On narrow
+   screens the inspector overlays it so the diagram never shrinks to a sliver. */
+.preview-body { --preview-width: 348px; }
+.preview-sidebar { width: min(100%, var(--preview-width)); }
+/* Let the full product name and type tag share a row. */
+.preview-sidebar dl.grid { grid-template-columns: minmax(0, 1fr); }
+.preview-sidebar:empty {
+  translate: 100% 0;
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+@media (min-width: 700px) {
+  .preview-inspecting {
+    --preview-inset: var(--preview-width);
+    margin-right: var(--preview-inset);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .preview-sidebar {
+    transition: translate 320ms cubic-bezier(.333, 1, .667, 1), opacity 180ms, visibility 320ms;
+  }
+  .preview-body :is(.landing-view, .react-flow) { animation: fade-in 200ms ease-out; }
+}

@@ -89,9 +89,18 @@ export function HowItWorks() {
                 </span>
                 <span className="flex-1">
                   <span className="text-[17px] leading-7 font-semibold text-ink-2 group-hover:text-ink group-aria-pressed:text-ink">{title}</span>
-                  <span className="mt-1.5 block text-lg text-ink-2 max-lg:group-aria-[pressed=false]:hidden">{body}</span>
+                  <span className="mt-1.5 hidden text-lg text-ink-2 lg:block">{body}</span>
                 </span>
               </button>
+            ))}
+          </div>
+          {/* Stack descriptions in one cell so each step reserves the same space. */}
+          <div className="mb-6 grid text-lg text-ink-2 lg:hidden">
+            {steps.map(({ body }, i) => (
+              <p key={body} aria-hidden={i !== active}
+                className="col-start-1 row-start-1 aria-hidden:opacity-0 motion-safe:transition-opacity">
+                {body}
+              </p>
             ))}
           </div>
           <CopyPromptButton />
@@ -108,7 +117,7 @@ export function HowItWorks() {
               {playing ? <span aria-hidden className="size-2.5 rounded-xs bg-current" /> : <Icon.Play className="size-3.5" />}
               {playing ? "Stop" : "Play"}
             </button>
-            <span key={active} className="landing-view inline-flex min-w-36 items-center gap-2 text-ink-2">
+            <span key={active} className="landing-view inline-flex w-[152px] sm:w-[166px] items-center gap-2 text-ink-2">
               <step.icon className="size-4" /> {step.caption}
             </span>
           </div>

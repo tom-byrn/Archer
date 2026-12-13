@@ -77,6 +77,7 @@
 /* The dark theme. <html> carries data-theme="light" or "dark": the viewer's
    choice, or the OS scheme until they make one, set before the first paint
    by the script in app/layout.tsx (lib/theme.ts). */
+:root:has(.dark-surface),
 :root[data-theme="dark"] {
   color-scheme: dark;
 
@@ -369,47 +370,6 @@ select:focus-visible,
 .tok-fence { color: var(--tok-fence); }
 .tok-payload { color: var(--tok-payload); }
 .tok-version { color: var(--tok-version); }
-
-/* Language reference typography */
-.spec h1 { @apply pb-3 text-2xl font-bold tracking-tight; }
-.spec h2 { @apply pb-2 pt-8 text-xl font-bold tracking-tight; }
-.spec h3 { @apply pb-1.5 pt-5 text-lg font-semibold; }
-.spec p { @apply pb-3 text-[14px] leading-relaxed text-ink-2; }
-.spec li { @apply ml-5 list-disc pb-1 text-[14px] leading-relaxed text-ink-2; }
-.spec ol li { @apply list-decimal; }
-.spec strong { @apply text-ink; }
-.spec code {
-  @apply rounded-xs bg-surface-2 px-1 py-0.5 text-[12.5px] text-ink;
-  font-family: var(--font-mono);
-}
-.spec pre { @apply mb-4 overflow-x-auto border border-line p-4; background: var(--code-bg); }
-.spec pre code { @apply bg-transparent p-0 text-[12.5px] leading-relaxed; color: var(--code-fg); }
-.spec table { @apply mb-4 w-full border-collapse text-[13px]; }
-.spec th { @apply border-b border-line-2 px-2 py-1.5 text-left font-semibold; }
-.spec td { @apply border-b border-line px-2 py-1.5 text-ink-2; }
-.spec h4 { @apply pb-1 pt-6 text-lg font-semibold; }
-.spec :is(h1, h2, h3, h4) code { @apply bg-transparent p-0; font-size: 0.95em; }
-.spec [id] { scroll-margin-top: 1.5rem; }
-.spec a { @apply text-ink underline decoration-line-2 underline-offset-2 hover:decoration-ink-3; }
-/* Headings link to themselves (docs anchors) without looking like links. */
-.spec :is(h2, h3, h4) a { @apply no-underline hover:underline; }
-/* A label over the next block: "Result", or the argument a code block holds. */
-.spec .spec-caption { @apply pb-1.5 text-base text-ink-3; }
-/* Wide tables scroll on their own instead of widening the page. */
-.spec .spec-table { @apply mb-4 overflow-x-auto; }
-.spec .spec-table table { @apply mb-0; }
-/* Long values (URLs) in a description cell wrap; names in the first column stay whole. */
-.spec td:not(:first-child) code { overflow-wrap: anywhere; }
-/* The MCP tool reference (components/docs/ToolReference.tsx): a rule over
-   each tool, and parameters as a list, which stays readable on a phone. */
-.spec .spec-tool { @apply mt-8 border-t border-line; }
-.spec .spec-tool h4 { @apply pt-5; }
-.spec .spec-params { @apply mb-4 border-t border-line; }
-.spec .spec-params > div { @apply border-b border-line py-2; }
-.spec .spec-params dt { @apply text-base text-ink; }
-.spec .spec-params dd { @apply text-base text-ink-2; }
-.spec .spec-type { @apply text-[12.5px] text-ink-3; font-family: var(--font-mono); }
-.spec .spec-required { @apply ml-2 text-xs font-semibold uppercase tracking-wide text-ink-3; }
 
 /* Clerk widgets: borders Clerk draws with box-shadows are too faint on our
    surfaces, so these two elements get token-driven borders instead. */

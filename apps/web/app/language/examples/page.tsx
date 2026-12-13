@@ -50,7 +50,7 @@ function Diagram({ example }: { example: Example }) {
 function Figure({ base, size, alt }: { base: string; size: { width: number; height: number }; alt: string }) {
   const { width, height } = size;
   return (
-    <figure className="overflow-x-auto border border-line bg-ground">
+    <figure className="landing-panel overflow-x-auto rounded-2xl border border-line p-3">
       {DIAGRAM_THEMES.map(({ theme, only }) => (
         // eslint-disable-next-line @next/next/no-img-element -- SVG rendered by our own route; next/image does not optimise SVG
         <img
@@ -78,9 +78,9 @@ function Views({ example }: { example: Example }) {
     <div className="flex flex-col gap-6 pt-8">
       {views.map((v) => (
         <div key={v.node.id}>
-          <p className="flex items-baseline gap-2 pb-2 text-[14px]">
+          <p className="flex flex-wrap items-baseline gap-2 pb-2 text-[14px]">
             <span className="font-semibold text-ink">{viewName(v.node)}</span>
-            <span className="mono text-xs uppercase tracking-[0.08em] text-ink-3">
+            <span className="rounded-md bg-surface-2 px-2 py-1 text-sm text-ink-2">
               {VIEW_LABELS[v.kind].one} · {v.node.id}
             </span>
           </p>
@@ -138,44 +138,28 @@ function Source({ source }: { source: string }) {
 
 export default function ExamplesPage() {
   return (
-    <SiteFrame>
+    <SiteFrame className="docs-page arch-editor">
       <DocsNav active="examples" />
 
-      <section className="landing-joints border-b border-line px-5 py-12 sm:px-10 sm:py-16">
-        <div className="max-w-3xl">
-          <h1 className="pb-3 text-2xl font-bold tracking-tight text-ink">Examples</h1>
-          <p className="pb-3 text-[14px] leading-relaxed text-ink-2">
-            Each example is a complete <code className={inlineCode}>.arch</code> document, shown
-            as the diagram Archer draws from it. Nothing is drawn by hand: the images come from
-            the same renderer as share links and README embeds, straight from the source.{" "}
-            <strong className="text-ink">View code</strong> shows that source, and{" "}
-            <strong className="text-ink">Open in sandbox</strong> loads it into the editor to
-            change however you like, no account needed. Nothing there is saved.
-          </p>
-          <p className="pb-3 text-[14px] leading-relaxed text-ink-2">
-            Most have no <code className={inlineCode}>layout</code> block. That is how agents
-            write Archer, and those diagrams are the app&apos;s auto-layout. Examples with{" "}
-            <a href="#sequences" className="font-medium text-ink hover:underline">
-              views
-            </a>{" "}
-            (sequences, flows, state machines and data models) show each one below the
-            architecture, drawn from the same file. The last example is a whole product laid out
-            by hand, so it shows what the canvas writes once you arrange things yourself.
-          </p>
-          <ol className="pt-3">
-            {EXAMPLES.map((e, i) => (
-              <li key={e.slug} className="flex gap-3 pb-1.5 text-[14px] leading-relaxed">
-                <span className="mono w-4 shrink-0 text-ink-3">{i + 1}</span>
-                <span>
-                  <a href={`#${e.slug}`} className="font-medium text-ink hover:underline">
-                    {e.title}
-                  </a>
-                  <span className="text-ink-3"> · {e.features.join(", ")}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
+      <section className="px-5 py-10 sm:px-10">
+        <p className="max-w-3xl text-[17px] leading-relaxed text-ink-2">
+          Explore complete Archer documents, from a single service to a full product.
+          View the source behind each diagram or edit a temporary copy in the sandbox.
+          No account required.
+        </p>
+        <ol className="docs-examples">
+          {EXAMPLES.map((e, i) => (
+            <li key={e.slug}>
+              <a href={`#${e.slug}`}>
+                <span>{String(i + 1).padStart(2, "0")}</span>
+                <div>
+                  <strong>{e.title}</strong>
+                  <p>{e.features.join(" · ")}</p>
+                </div>
+              </a>
+            </li>
+          ))}
+        </ol>
       </section>
 
       {EXAMPLES.map((e, i) => (
@@ -188,14 +172,14 @@ export default function ExamplesPage() {
         >
           <div className="flex flex-wrap items-start gap-x-8 gap-y-4 pb-6">
             <div className="min-w-0 max-w-3xl flex-1 basis-[28rem]">
-              <h2 className="text-xl font-bold tracking-tight text-ink">
+              <h2 className="text-[26px] font-semibold tracking-[-.04em] text-ink">
                 <a href={`#${e.slug}`} className="hover:underline">
                   {e.title}
                 </a>
               </h2>
-              <p className="pt-2 text-[14px] leading-relaxed text-ink-2">{withCode(e.summary)}</p>
+              <p className="pt-2 text-[15px] leading-relaxed text-ink-2">{withCode(e.summary)}</p>
             </div>
-            <div className="ml-auto flex shrink-0 items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <ViewCodeButton title={e.title} source={e.source}>
                 <Source source={e.source} />
               </ViewCodeButton>

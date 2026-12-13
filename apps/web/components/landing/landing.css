@@ -6,15 +6,15 @@
   text-wrap: balance;
 }
 
-/* The public demo shares the editor palette. Leave the documentation shell alone. */
-.landing-page .site-column {
+/* Public pages and the dashboard share the editor palette and borderless shell. */
+.arch-editor .site-column {
   border-inline: none;
 }
-.landing-page .landing-joints::before,
-.landing-page .landing-joints::after {
+.arch-editor .landing-joints::before,
+.arch-editor .landing-joints::after {
   display: none;
 }
-.landing-page header.landing-joints {
+.arch-editor header.landing-joints {
   height: 68px;
   gap: 12px;
 }
@@ -90,7 +90,7 @@
   .landing-traces { display: none; }
 }
 @media (max-width: 639px) {
-  .landing-page header.landing-joints { padding-inline: 14px; gap: 4px; }
+  .arch-editor header.landing-joints { padding-inline: 14px; gap: 4px; }
   .landing-page header .ml-auto { gap: 2px; }
   .landing-actions > :is(button,a) { padding-inline: 12px; font-size: 13px; }
   .landing-sandbox { border-radius: 12px; }
@@ -240,13 +240,13 @@
   height: 70%;
 }
 
-:root[data-theme="dark"] .landing-inverse {
+[data-theme="dark"] .landing-inverse {
   --bg: var(--ink);
   border-color: var(--line);
   background-color: var(--surface);
 }
-:root[data-theme="dark"] .landing-type-tile,
-:root[data-theme="dark"] .landing-glyph-tile {
+[data-theme="dark"] .landing-type-tile,
+[data-theme="dark"] .landing-glyph-tile {
   --type: var(--type-dark);
 }
 
@@ -263,7 +263,7 @@
 
 /* One coordinate system keeps the SVG machinery and the HTML labels aligned. */
 .system-map { container-type: inline-size; --map-cyan: #13849b; }
-:root[data-theme="dark"] .system-map { --map-cyan: #49bdd3; }
+[data-theme="dark"] .system-map { --map-cyan: #49bdd3; }
 .map-archer { transform: translate(320px,110px); }
 .map-api { transform: translate(320px,314px); color: var(--viz-1); }
 .system-map[data-step="0"] .map-archer { transform: translate(320px,222px) scale(1.38); }
@@ -333,30 +333,36 @@
   to { stroke-dashoffset: -94; }
 }
 @keyframes map-draw { from { stroke-dashoffset: 100; } }
-@keyframes map-drop { from { translate: 0 -44px; opacity: 0; } }
-@keyframes map-slide { from { transform: translateX(12%); opacity: 0; } }
-@keyframes map-float { 50% { translate: 0 -19px; } }
+.system-map:not([data-step="0"]) .map-client,
+.system-map:not([data-step="1"]) .map-label {
+  opacity: 0;
+  transform: translateY(8px) scale(.93);
+}
+.system-map:not([data-step="2"]) :is(.map-review, .review-link) {
+  opacity: 0;
+  transform: translateX(16px);
+}
+.system-map[data-step="0"] :is(.rack, .disk) { translate: 0 -32px; }
 @media (prefers-reduced-motion: no-preference) {
-  .map-archer, .map-api, .map-web, .map-db, .rack {
+  .map-archer, .map-api, .map-web, .map-db, .rack, .disk, .map-chip {
     transition: transform .6s cubic-bezier(.2,.8,.2,1), translate .5s ease, color .4s, opacity .28s;
   }
   .checkout-wires, .agent-wires, .rack-guides { transition: opacity .25s; }
   .map-packet { animation: map-packet-run 2.4s linear infinite; }
   .agent-wires g:nth-child(odd) .map-packet { animation-delay: -1.2s; }
-  .system-map[data-step="0"] .map-chip { animation: map-float 2.8s ease-in-out infinite; }
-  .map-client { animation: landing-expand .45s backwards; }
-  .map-client:nth-child(odd) { animation-delay: .12s; }
-  .system-map[data-step="1"] :is(.rack, .disk) { animation: map-drop .42s .13s backwards; }
-  .system-map[data-step="1"] :is(.rack, .disk):nth-child(2) { animation-delay: .23s; }
-  .system-map[data-step="1"] :is(.rack, .disk):nth-child(3) { animation-delay: .33s; }
-  .system-map[data-step="1"] .checkout-wires path:nth-child(2), .review-leader {
+  .map-client, .map-label, .map-review, .review-link {
+    transition: opacity .18s, transform .34s cubic-bezier(.2,.8,.2,1);
+  }
+  .system-map[data-step="0"] .map-client,
+  .system-map[data-step="1"] .map-label,
+  .system-map[data-step="2"] :is(.map-review, .review-link) { transition-delay: .22s; }
+  .system-map[data-step="1"] :is(.rack, .disk):nth-child(2) { transition-delay: .06s; }
+  .system-map[data-step="1"] :is(.rack, .disk):nth-child(3) { transition-delay: .12s; }
+  .system-map[data-step="1"] .checkout-wires path:nth-child(2),
+  .system-map[data-step="2"] .review-leader {
     stroke-dasharray: 100;
     animation: map-draw .55s .25s backwards;
   }
-  .map-label { animation: landing-lift .35s .28s backwards; }
-  .map-review { animation: map-slide .48s .2s backwards; }
-  .review-row { animation: map-slide .35s .43s backwards; }
-  .review-row:last-child { animation-delay: .6s; }
 }
 
 /* Each column of agent ports shares its width with the SVG endpoints. */
@@ -511,10 +517,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .trace-scene .relative > div { transition: opacity .32s ease; }
   .cache-node { animation: landing-expand .45s ease-out; }
-  .landing-catalog li { transition: translate .25s, border-color .25s; }
-  .landing-catalog li:hover { translate: 0 -4px; border-color: var(--edge); }
-  .landing-card .landing-panel > div { transition: scale .4s; }
-  .landing-card:hover .landing-panel > div { scale: 1.035; }
   @supports (animation-timeline: view()) {
     .landing-heading, .landing-card, .system-scene, .landing-catalog li,
     .diff-scene .preview-service, .trace-origin::before, .trace-origin::after,
