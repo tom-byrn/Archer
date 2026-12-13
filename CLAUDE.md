@@ -258,11 +258,11 @@ Router + React Flow + Convex).
   HashiCorp, PostgreSQL, MySQL, Apple, and Google and Azure until their
   official icon sets are vendored); `catalog.test.ts` fails until a new vendor
   type has a logo or a reason. Logos show only under a `LogoProvider`
-  (`components/logos.tsx`: editor, viewer, dashboard) and in
-  `renderArchSvg(…, { logos })` (share and docs images). The landing page, its
-  sandbox and the OG image keep glyphs (`test/logos.test.ts`), custom types
-  never get logos, and the logo chunk (~190 KB gzipped, mostly AWS's PNGs)
-  loads after first paint.
+  (`components/logos.tsx` in the editor, viewer, dashboard and landing page)
+  and in `renderArchSvg(…, { logos })` for share and docs images. The landing
+  page and its embedded editor use the same lazy provider as the app. Keep
+  glyphs on the OG image and for custom types. The logo chunk (~190 KB
+  gzipped, mostly AWS's PNGs) loads after first paint.
 - Shapes: a component's `shape` (spec §3.3; `shape cylinder` in its body) is,
   with planes, a visual field outside `layout`, so agents and repo files carry it.
   The names live in `packages/lang/src/shapes.ts` (`SHAPES`, `SHAPE_INFO`,

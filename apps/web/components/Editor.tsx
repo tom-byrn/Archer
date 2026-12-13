@@ -382,7 +382,6 @@ interface EditorProps {
 
 /** The editor draws catalog types with their product logos (components/logos.tsx). */
 export function Editor(props: EditorProps) {
-  if (props.session.kind === "sandbox" && props.session.previewHref) return <EditorView {...props} />;
   return (
     <LogoProvider>
       <EditorView {...props} />

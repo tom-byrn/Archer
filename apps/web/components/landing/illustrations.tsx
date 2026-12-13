@@ -1,3 +1,4 @@
+import { LogoArt, useLogo } from "../logos";
 import { ArcherMark } from "@/components/ArcherLogo";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { GLYPHS, GLYPH_VIEWBOX, lookupType } from "@archer/catalog";
@@ -22,29 +23,34 @@ const CARD = "overflow-hidden rounded-lg border border-line bg-surface text-sm s
  * `.landing-type-tile` in landing.css picks the one for the page's theme.
  */
 const TILE_SIZES = {
-  xs: { tile: "size-[18px]", glyph: 11 },
-  sm: { tile: "size-[26px]", glyph: 15 },
-  md: { tile: "size-[30px]", glyph: 17 },
+  xs: { tile: "size-[18px]", glyph: 11, box: 18 },
+  sm: { tile: "size-[26px]", glyph: 15, box: 26 },
+  md: { tile: "size-[30px]", glyph: 17, box: 30 },
+  carousel: { tile: "landing-glyph-tile", glyph: 22, box: 44 },
 };
 
 export function TypeTile({ tag, size = "md" }: { tag: string; size?: keyof typeof TILE_SIZES }) {
+  const logo = useLogo(tag);
   const entry = lookupType(tag);
   const colors = {
     "--type-light": entry?.color ?? "var(--ink-3)",
     "--type-dark": displayColor(entry?.color, true) ?? "var(--ink-3)",
   } as CSSProperties;
-  const { tile, glyph } = TILE_SIZES[size];
+  const { tile, glyph, box } = TILE_SIZES[size];
+  if (logo?.kind === "tile") return <LogoArt logo={logo} size={box} className="shrink-0" />;
   return (
     <span
       className={cx("landing-type-tile flex shrink-0 items-center justify-center rounded-sm", tile)}
       style={colors}
     >
-      <svg
-        width={glyph}
-        height={glyph}
-        viewBox={GLYPH_VIEWBOX}
-        dangerouslySetInnerHTML={{ __html: GLYPHS[entry?.glyph ?? "box"] ?? GLYPHS.box! }}
-      />
+      {logo ? <LogoArt logo={logo} size={Math.round(box * .82)} /> : (
+        <svg
+          width={glyph}
+          height={glyph}
+          viewBox={GLYPH_VIEWBOX}
+          dangerouslySetInnerHTML={{ __html: GLYPHS[entry?.glyph ?? "box"] ?? GLYPHS.box! }}
+        />
+      )}
     </span>
   );
 }
@@ -135,7 +141,7 @@ function Plane({ icon, title, label, children }: { icon: ReactNode; title: strin
 export function Nesting() {
   return (
     <Plane
-      icon={<svg viewBox={GLYPH_VIEWBOX} dangerouslySetInnerHTML={{ __html: GLYPHS.cloud! }} />}
+      icon={<TypeTile tag="aws.vpc" size="xs" />}
       title="Private network"
       label={lookupType("aws.vpc")?.name}
     >

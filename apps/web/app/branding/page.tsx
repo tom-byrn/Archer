@@ -196,7 +196,7 @@ function LogoSection({ tokens }: { tokens: BrandTokens }) {
     <Section
       id="logo"
       title="Logo"
-      lede="The Apex symbol combines the letter A with an arrowhead. Pair it with the Archer wordmark or use it alone at small sizes."
+      lede="The North symbol pairs an upward arrowhead with a small diamond. Pair it with the Archer wordmark or use it alone at small sizes."
     >
       <Block
         title="Wordmark"
@@ -215,7 +215,7 @@ function LogoSection({ tokens }: { tokens: BrandTokens }) {
         </div>
       </Block>
 
-      <Block title="App icon" note="The Apex symbol on a charcoal background.">
+      <Block title="App icon" note="The North symbol on a charcoal background.">
         <div className="grid gap-4 sm:grid-cols-2">
           {THEMES.map((theme) => (
             <Panel key={theme} tokens={tokens} theme={theme} className="flex h-48 items-center justify-center gap-6 px-6">

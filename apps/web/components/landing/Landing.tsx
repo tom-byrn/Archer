@@ -1,5 +1,6 @@
 "use client";
 
+import { LogoProvider } from "../logos";
 import { ArcherLogo } from "@/components/ArcherLogo";
 import Link from "next/link";
 import { HEADLINE } from "@/lib/landingCopy";
@@ -99,18 +100,20 @@ const footerNav = (
 
 export function Landing() {
   return (
-    <SiteFrame
-      className="landing-page arch-editor"
-      header={header}
-      footerNav={footerNav}
-    >
-      <Hero />
-      <ClientStrip />
-      <HowItWorks />
-      <Features />
-      <Agents />
-      <Faq />
-      <Closing />
-    </SiteFrame>
+    <LogoProvider>
+      <SiteFrame
+        className="landing-page arch-editor"
+        header={header}
+        footerNav={footerNav}
+      >
+        <Hero />
+        <ClientStrip />
+        <HowItWorks />
+        <Features />
+        <Agents />
+        <Faq />
+        <Closing />
+      </SiteFrame>
+    </LogoProvider>
   );
 }

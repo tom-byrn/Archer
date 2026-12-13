@@ -47,7 +47,7 @@ export function ChangePreview() {
             <Service title="API" tag="vercel.functions" change={index ? "var(--warn)" : undefined} />
             <div className="grid gap-12 sm:gap-16">
               <div className={cx("motion-safe:transition-transform motion-safe:duration-300", !index && "translate-y-15 sm:translate-y-20")}>
-                <Service title="Postgres" tag="postgres" />
+                <Service title="Postgres" tag="supabase.postgres" />
               </div>
               {index ? <div className="cache-node relative">
                 <Service title="Redis" tag="redis" change="var(--viz-1)" />
@@ -107,7 +107,7 @@ export function TracePreview() {
             <div className="trace-origin relative row-span-2">
               <Service title="API" tag="vercel.functions" change="var(--viz-1)" />
             </div>
-            <div className={cx(!down && "opacity-30")}><Service title="Postgres" tag="postgres" /></div>
+            <div className={cx(!down && "opacity-30")}><Service title="Postgres" tag="supabase.postgres" /></div>
             <div className="opacity-30"><Service title="Auth" tag="clerk" /></div>
             <div className={cx(!down && "opacity-30")}><Service title="Billing" tag="stripe" /></div>
           </div>

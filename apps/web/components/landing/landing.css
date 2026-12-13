@@ -236,8 +236,8 @@
   background-color: color-mix(in srgb, var(--type) 12%, var(--bg));
 }
 .landing-glyph-tile svg {
-  width: 46%;
-  height: 46%;
+  width: 70%;
+  height: 70%;
 }
 
 :root[data-theme="dark"] .landing-inverse {
@@ -261,30 +261,102 @@
   to { stroke-dashoffset: -12; }
 }
 
-/* The architecture drawing changes from a scan to a request path to a revision. */
-.system-map .map-service {
-  color: var(--ink-2);
-}
-.system-map[data-step="1"] [data-service="API"] .map-service { color: var(--viz-1); }
-.system-map[data-step="1"] [data-service="Postgres"] .map-service { color: var(--map-cyan); }
-.system-map[data-step="2"] [data-service="API"] .map-service { color: var(--warn); }
-.system-map { --map-cyan: #13849b; }
+/* One coordinate system keeps the SVG machinery and the HTML labels aligned. */
+.system-map { container-type: inline-size; --map-cyan: #13849b; }
 :root[data-theme="dark"] .system-map { --map-cyan: #49bdd3; }
-.system-map:not([data-step="0"]) .map-scan,
-.system-map[data-step="0"] .map-checkout { opacity: 0; }
-.system-map[data-step="2"] .map-checkout { opacity: .35; }
-.system-map[data-step="0"] .map-chip,
-.system-map[data-step="2"] [data-service="API"] .map-hardware { transform: translateY(-14px); }
+.map-archer { transform: translate(320px,110px); }
+.map-api { transform: translate(320px,314px); color: var(--viz-1); }
+.system-map[data-step="0"] .map-archer { transform: translate(320px,222px) scale(1.38); }
+.system-map[data-step="0"] .map-chip { translate: 0 -12px; }
+.system-map[data-step="0"] .map-api { transform: translate(320px,254px) scale(.25); opacity: 0; }
+.system-map[data-step="2"] .map-archer { transform: translate(320px,70px) scale(.3); opacity: 0; }
+.system-map[data-step="2"] .map-api { transform: translate(137px,300px) scale(1.35); color: var(--warn); }
+.system-map[data-step="2"] .rack:nth-child(2) { translate: 0 -24px; }
+.system-map[data-step="2"] .rack:nth-child(3) { translate: 0 -48px; }
+.system-map:not([data-step="2"]) .rack-guides,
+.system-map:not([data-step="0"]) .agent-wires,
+.system-map:not([data-step="1"]) .checkout-wires { opacity: 0; }
+.system-map:not([data-step="1"]) :is(.map-web, .map-db) {
+  transform: translateY(36px) scale(.5);
+  opacity: 0;
+}
+.map-client, .map-label {
+  position: absolute;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  font-weight: 550;
+  font-size: 3.2cqw;
+  white-space: nowrap;
+  gap: 1.4cqw;
+}
+.map-client {
+  flex-direction: column;
+  justify-content: center;
+  width: 25cqw;
+  height: 18cqw;
+  border-radius: 2.4cqw;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 .7cqw var(--surface-3), 0 .8cqw var(--line-2);
+}
+.map-client svg { width: 6.4cqw; height: 6.4cqw; }
+.map-review {
+  position: absolute;
+  width: 53%;
+  top: 50%;
+  right: 2%;
+  translate: 0 -50%;
+  padding: 3cqw;
+  font-size: 2.85cqw;
+  font-weight: 500;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: 2.3cqw;
+  box-shadow: var(--shadow-sm);
+}
+.review-row {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  padding-top: 2cqw;
+  margin-top: 2cqw;
+  gap: 1.4cqw;
+}
+.review-row:last-child { padding-bottom: 1cqw; }
+.map-review svg { width: 3.6cqw; height: 3.6cqw; }
+.system-map .landing-type-tile { width: 5.2cqw; height: 5.2cqw; }
+.system-map .landing-type-tile svg { width: 84%; height: 84%; }
 .map-packet { stroke-dasharray: 6 94; stroke-dashoffset: -47; }
 @keyframes map-packet-run {
   from { stroke-dashoffset: 6; }
   to { stroke-dashoffset: -94; }
 }
+@keyframes map-draw { from { stroke-dashoffset: 100; } }
+@keyframes map-drop { from { translate: 0 -44px; opacity: 0; } }
+@keyframes map-slide { from { transform: translateX(12%); opacity: 0; } }
+@keyframes map-float { 50% { translate: 0 -19px; } }
 @media (prefers-reduced-motion: no-preference) {
-  .map-service, .map-hardware, .map-chip, .map-checkout, .map-scan {
-    transition: color .45s, transform .55s cubic-bezier(.2,.8,.2,1), opacity .4s;
+  .map-archer, .map-api, .map-web, .map-db, .rack {
+    transition: transform .6s cubic-bezier(.2,.8,.2,1), translate .5s ease, color .4s, opacity .28s;
   }
-  .map-packet { animation: map-packet-run 2.2s linear infinite; }
+  .checkout-wires, .agent-wires, .rack-guides { transition: opacity .25s; }
+  .map-packet { animation: map-packet-run 2.4s linear infinite; }
+  .agent-wires g:nth-child(odd) .map-packet { animation-delay: -1.2s; }
+  .system-map[data-step="0"] .map-chip { animation: map-float 2.8s ease-in-out infinite; }
+  .map-client { animation: landing-expand .45s backwards; }
+  .map-client:nth-child(odd) { animation-delay: .12s; }
+  .system-map[data-step="1"] :is(.rack, .disk) { animation: map-drop .42s .13s backwards; }
+  .system-map[data-step="1"] :is(.rack, .disk):nth-child(2) { animation-delay: .23s; }
+  .system-map[data-step="1"] :is(.rack, .disk):nth-child(3) { animation-delay: .33s; }
+  .system-map[data-step="1"] .checkout-wires path:nth-child(2), .review-leader {
+    stroke-dasharray: 100;
+    animation: map-draw .55s .25s backwards;
+  }
+  .map-label { animation: landing-lift .35s .28s backwards; }
+  .map-review { animation: map-slide .48s .2s backwards; }
+  .review-row { animation: map-slide .35s .43s backwards; }
+  .review-row:last-child { animation-delay: .6s; }
 }
 
 /* Each column of agent ports shares its width with the SVG endpoints. */
@@ -395,11 +467,11 @@
   box-shadow: 0 5px 0 -1px var(--surface), 0 5px 0 currentColor,
     0 10px 0 -1px var(--surface), 0 10px 0 currentColor;
 }
-.preview-service[data-type="postgres"] {
+.preview-service[data-type="supabase.postgres"] {
   border-radius: 50% / 13%;
   padding-top: 12px;
 }
-.preview-service[data-type="postgres"]::before {
+.preview-service[data-type="supabase.postgres"]::before {
   content: "";
   position: absolute;
   inset: -1px -1px auto;

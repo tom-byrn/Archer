@@ -6,8 +6,8 @@ import { Icon, IconButton } from "../ui";
 import { TypeTile } from "./illustrations";
 
 const featured = [
-  "aws.lambda", "postgres", "agent", "kafka", "vercel.nextjs", "redis", "anthropic", "cloudflare",
-  "kubernetes", "stripe", "aws.s3", "mcp", "mongodb", "convex", "clerk", "openai",
+  "vercel.nextjs", "supabase.postgres", "stripe", "github", "redis", "anthropic", "kubernetes", "grafana",
+  "mongodb", "convex", "vercel", "clerk", "kafka", "mistral", "sentry", "snowflake",
 ];
 const entries = [
   ...featured.flatMap(tag => lookupType(tag) ?? []),
@@ -64,6 +64,10 @@ export function CatalogPreview() {
           <IconButton label="Next components" onClick={() => setPage(page + 1)} disabled={end === matches.length}><Icon.ChevronRight /></IconButton>
         </div>
       </div>
+      <p className="border-t border-line px-5 py-3 text-xs text-ink-3">
+        Logos belong to their respective owners. AWS Architecture Icons © Amazon Web Services,{" "}
+        <a className="underline underline-offset-2" href="https://creativecommons.org/licenses/by-nd/2.0/">CC BY-ND 2.0</a>.
+      </p>
     </div>
   );
 }
