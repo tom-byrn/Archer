@@ -1854,6 +1854,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
         }
       : null;
 
+  const inspecting = !!preview && !openRef && !!(liveSelection || multi);
   const unseen = activity.unseenRevisions;
   const latestAgent = unseen[0];
   const viewingRevisionId = diffView?.kind === "revision" ? diffView.id : null;
@@ -2076,7 +2077,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1">
+      <div className={cx("flex min-h-0 flex-1", preview && "preview-body relative overflow-hidden")}>
         {exploring && !codeOpen && !panel && !(editable && componentsOpen && liveView.kind === "architecture") && (
           <Explorer showKinds={!!preview} doc={derived.doc} view={liveView} library={library} selected={selectedPath}
             onGo={goTo} onView={goToView} onSearch={() => openPalette("find")}
@@ -2126,7 +2127,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
           onFileChange={setCodeFile}
           validateOptions={checkOptions}
         />
-        <main className="relative flex min-w-0 flex-1 flex-col">
+        <main className={cx("relative flex min-w-0 flex-1 flex-col", inspecting && "preview-inspecting")}>
           {preview && openRef ? (
             <SandboxView
               key={openRef.node.id}
@@ -2362,6 +2363,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               spotlightNodes={litNodes}
               playback={playMotion}
               embedded={!!preview}
+              inspecting={inspecting}
               fitBottom={preview && playStep ? 104 : 0}
             />
             {liveTrace && (
@@ -2451,6 +2453,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
           />
         ) : (
           <DetailPanel
+            sidebarOnly={!!preview}
             doc={derived.laidOut}
             selection={liveSelection}
             multi={multi}

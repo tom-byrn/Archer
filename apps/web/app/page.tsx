@@ -81,17 +81,17 @@ function DocCard({
 }) {
   const router = useRouter();
   return (
-    <div className="group relative">
+    <div className="relative min-w-0">
       <Link
         href={`/documents/${doc._id}`}
-        className="block overflow-hidden border border-line bg-surface transition-[border-color,box-shadow,transform] duration-[120ms] hover:-translate-y-px hover:border-line-2 hover:shadow-md"
+        className="block overflow-hidden rounded-2xl border border-line bg-surface transition-colors hover:border-[var(--edge)] focus-visible:border-[var(--edge)]"
       >
-        <div className="aspect-[16/10] border-b border-line bg-ground p-3">
+        <div className="landing-panel aspect-[16/9] border-b border-line p-4">
           <DocPreview source={doc.source} />
         </div>
-        <div className="px-3 py-2.5">
-          <div className="truncate text-base font-medium text-ink">{doc.title}</div>
-          <div className="flex items-center gap-1.5 pt-0.5 text-xs text-ink-3">
+        <div className="py-4 pr-12 pl-4">
+          <div className="truncate text-[15px] font-semibold tracking-tight text-ink">{doc.title}</div>
+          <div className="flex items-center gap-1.5 pt-1 text-[12px] text-ink-3">
             {doc.repo && (
               <>
                 <span
@@ -110,20 +110,20 @@ function DocCard({
                 <span aria-hidden>·</span>
               </>
             )}
-            <span className="shrink-0">{relativeTime(doc.updatedAt)}</span>
+            <span className="shrink-0">Edited {relativeTime(doc.updatedAt)}</span>
           </div>
         </div>
       </Link>
-      <div className="absolute right-2 top-2 opacity-0 transition-opacity duration-[120ms] group-hover:opacity-100 focus-within:opacity-100">
+      <div className="absolute right-3 bottom-6">
         <Menu
           width={180}
           trigger={({ open, toggle }) => (
             <IconButton
-              label="Document actions"
+              label={`Actions for ${doc.title}`}
               size="sm"
               active={open}
               onClick={toggle}
-              className="bg-surface shadow-sm hover:bg-surface-2"
+              className="hover:bg-surface-2"
             >
               <Icon.More />
             </IconButton>
@@ -369,9 +369,9 @@ function WorkspaceSwitcher({
         align="start"
         items={items}
         trigger={({ open, toggle }) => (
-          <Button onClick={toggle} aria-expanded={open} className="max-w-[240px] pr-2">
+          <Button onClick={toggle} aria-expanded={open} variant="ghost" className="min-w-0 max-w-[min(240px,calc(100vw-230px))] px-1.5 sm:px-2">
             <span className="truncate">{current?.name ?? "Workspace"}</span>
-            {isTeam && <Chip className="ml-0.5">{ROLE_LABEL[current.role]}</Chip>}
+            {isTeam && <Chip className="ml-0.5 max-sm:hidden">{ROLE_LABEL[current.role]}</Chip>}
             <Icon.ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-3" />
           </Button>
         )}
@@ -451,9 +451,9 @@ function Skeletons() {
   return (
     <>
       {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="animate-pulse overflow-hidden border border-line bg-surface">
-          <div className="aspect-[16/10] border-b border-line bg-surface-2" />
-          <div className="space-y-2 px-3 py-3">
+        <div key={i} className="animate-pulse overflow-hidden rounded-2xl border border-line bg-surface">
+          <div className="aspect-[16/9] border-b border-line bg-surface-2" />
+          <div className="space-y-2 px-4 py-5">
             <div className="h-3 w-2/3 bg-surface-2" />
             <div className="h-2.5 w-1/3 bg-surface-2" />
           </div>
@@ -522,6 +522,11 @@ function Dashboard() {
     await remove({ id: doc._id, workspaceId });
   };
 
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const matches = docs?.filter((doc) =>
+    doc.title.toLowerCase().includes(term) || (doc.repo && repoKey(doc.repo).toLowerCase().includes(term)),
+  );
   const loading = docs === undefined;
   const empty = docs !== undefined && docs.length === 0;
 
@@ -538,8 +543,8 @@ function Dashboard() {
   };
 
   const createButtons = (
-    <>
-      <span data-tour="import" className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
+      <span data-tour="import" className="flex gap-2 max-sm:w-full max-sm:[&>button]:flex-1">
         <Button icon={<Icon.Diagram />} disabled={blocked !== null} onClick={() => setSampleOpen(true)}>
           From sample
         </Button>
@@ -553,6 +558,7 @@ function Dashboard() {
       </span>
       <Button
         data-tour="new-document"
+        className="max-sm:w-full"
         variant="primary"
         icon={<Icon.Plus />}
         disabled={blocked !== null}
@@ -560,7 +566,7 @@ function Dashboard() {
       >
         New document
       </Button>
-    </>
+    </div>
   );
 
   // The header's controls depend on Clerk, the workspace list and the
@@ -575,19 +581,23 @@ function Dashboard() {
 
   return (
     <SiteFrame
+      className="arch-editor"
       header={
         <>
-          <ArcherLogo className="text-[19px]" />
+          <ArcherLogo className="text-[22px]" />
           <span className="h-4 w-px bg-line" />
           {settled ? (
-            <div className="fade-in flex flex-1 items-center gap-5">
-              <WorkspaceSwitcher workspaces={workspaces} current={current} onSelect={select} />
+            <div className="fade-in flex min-w-0 flex-1 items-center gap-2">
+              <div className="max-sm:[&_[role=menu]]:-left-24">
+                <WorkspaceSwitcher workspaces={workspaces} current={current} onSelect={(id) => { setQuery(""); select(id); }} />
+              </div>
               <div className="ml-auto flex items-center gap-2">
-                <Button data-tour="connect-agent" icon={<Icon.Plug />} onClick={() => setConnectOpen(true)}>
-                  Connect an agent
+                <Link href="/language" className={cx(siteNavLinkCls, "mr-3 hidden md:block")}>Docs</Link>
+                <Button data-tour="connect-agent" aria-label="Connect an agent" onClick={() => setConnectOpen(true)}>
+                  <Icon.Plug className="size-4" />
+                  <span className="hidden sm:inline">Connect an agent</span>
                 </Button>
-                {!empty && canEdit && createButtons}
-                <span className="mx-1 h-4 w-px bg-line" />
+                <span className="mx-2 hidden h-5 w-px bg-line sm:block" />
                 <AccountMenu />
               </div>
             </div>
@@ -607,60 +617,68 @@ function Dashboard() {
         </>
       }
     >
-      {blocked && !empty && (
-        <p className="fade-in px-5 pt-6 text-right text-sm text-ink-3 sm:px-10">{blocked}</p>
-      )}
-      {empty ? (
-        <section className="landing-joints fade-in border-b border-line">
-          <div className="relative overflow-hidden bg-ground px-6 py-20 text-center">
-            <div className="pointer-events-none absolute inset-0 p-10 opacity-[0.18]">
+      <section className="px-5 py-9 sm:px-10 sm:py-12">
+        <div className="flex flex-wrap items-center justify-between gap-5">
+          <h1 className="text-[34px] leading-tight font-semibold tracking-[-.05em] sm:text-[40px]">
+            Documents
+          </h1>
+          {settled && !empty && canEdit && createButtons}
+        </div>
+        {blocked && <p className="pt-4 text-sm text-ink-2">{blocked}</p>}
+        {empty ? (
+          <div className="fade-in mt-8 grid items-center gap-8 overflow-hidden rounded-2xl border border-line bg-surface px-4 py-10 sm:p-10 lg:grid-cols-2">
+            <div>
+              <h2 className="text-[26px] leading-tight font-semibold tracking-[-.04em]">
+                {canEdit ? "Map your first system" : "No documents yet"}
+              </h2>
+              <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ink-2">
+                {canEdit
+                  ? "Start with a blank canvas, explore a sample or import an .arch file from GitHub. Your agent can read and edit the same diagram."
+                  : "You have view access. Ask a workspace owner to add a document."}
+              </p>
+              {canEdit && <div className="mt-6">{createButtons}</div>}
+            </div>
+            <div className="landing-panel aspect-[16/9] min-w-0 rounded-xl p-3" aria-hidden>
               <DocPreview source={ACME_SAAS} />
             </div>
-            <div className="relative mx-auto max-w-md">
-              <h1 className="font-display text-2xl text-ink">
-                Draw your architecture. Hand it to an agent.
-              </h1>
-              <p className="pt-3 text-base text-ink-2">
-                Every box and arrow on the canvas compiles to a small text language that
-                coding agents read and write, so the diagram and the code never drift.
-              </p>
-              {canEdit ? (
-                <>
-                  <div className="flex justify-center gap-2 pt-6">{createButtons}</div>
-                  {blocked && <p className="pt-3 text-sm text-ink-3">{blocked}</p>}
-                </>
-              ) : (
-                <p className="pt-6 text-sm text-ink-3">You have view access. Ask an owner to add documents.</p>
-              )}
-            </div>
           </div>
-        </section>
-      ) : (
-        // Fades in when the class arrives (the documents loaded), not per card:
-        // cards move as the list re-sorts, and a moved node replays its animation.
-        <div
-          className={cx(
-            "grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 px-5 py-8 sm:px-10",
-            !loading && "fade-in",
-          )}
-        >
-          {loading ? (
-            <Skeletons />
-          ) : (
-            docs.map((d) => (
-              <DocCard
-                key={d._id}
-                doc={d}
-                readOnly={!canEdit}
-                canDuplicate={blocked === null}
-                onRename={() => setPending({ kind: "rename", doc: d })}
-                onDuplicate={() => void duplicate(d)}
-                onDelete={() => setPending({ kind: "delete", doc: d })}
-              />
-            ))
-          )}
-        </div>
-      )}
+        ) : (
+          <>
+            <div className="my-6 flex flex-wrap items-center justify-between gap-3">
+              <p className="flex items-center gap-2 text-sm font-medium text-ink-2" aria-live="polite">
+                <Icon.Layout className="size-4" />
+                {term ? "Matching documents" : "All documents"}
+                {matches && <span className="rounded-md bg-surface-2 px-2 py-0.5 tabular-nums">{matches.length}</span>}
+              </p>
+              <label className="flex w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 text-ink-3 focus-within:border-[var(--edge)] sm:w-64">
+                <Icon.Search className="size-4 shrink-0" />
+                <input type="search" aria-label="Search documents and repositories" placeholder="Search documents or repos"
+                  value={query} onChange={(e) => setQuery(e.target.value)}
+                  className="h-9 min-w-0 flex-1 text-sm text-ink outline-none placeholder:text-ink-3" />
+              </label>
+            </div>
+            <div className={cx("grid gap-5 sm:grid-cols-2 lg:grid-cols-3", !loading && "fade-in")}>
+              {loading ? <Skeletons /> : matches?.map((d) => (
+                <DocCard
+                  key={d._id}
+                  doc={d}
+                  readOnly={!canEdit}
+                  canDuplicate={blocked === null}
+                  onRename={() => setPending({ kind: "rename", doc: d })}
+                  onDuplicate={() => void duplicate(d)}
+                  onDelete={() => setPending({ kind: "delete", doc: d })}
+                />
+              ))}
+            </div>
+            {matches?.length === 0 && (
+              <div className="rounded-xl border border-dashed border-line-2 py-12 text-center">
+                <p className="mb-3 text-ink-2">No matching documents</p>
+                <Button onClick={() => setQuery("")}>Clear search</Button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
 
       {touring && settled && (
         <DashboardTour

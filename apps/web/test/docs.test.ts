@@ -102,3 +102,18 @@ describe("links", () => {
     expect(siteHref("https://code.claude.com/docs/en/mcp")).toBe("https://code.claude.com/docs/en/mcp");
   });
 });
+
+describe("docs layout", () => {
+  it("keeps the original heading anchor on the banner and reserves it for repeated titles", () => {
+    const { html, titleId, toc } = renderDocs("# Archer CLI\n\n## Archer CLI");
+    expect(titleId).toBe("archer-cli");
+    expect(html).not.toContain("<h1");
+    expect(toc).toEqual([{ id: "archer-cli-1", text: "Archer CLI" }]);
+  });
+
+  it("keeps the copy button and language outside the escaped code", () => {
+    const { html } = renderDocs("```sh\narcher check < file.arch\n```");
+    expect(html).toContain('class="spec-copy"');
+    expect(html).toContain('<pre><code class="language-sh">archer check &lt; file.arch\n</code></pre>');
+  });
+});

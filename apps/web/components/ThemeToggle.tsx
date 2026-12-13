@@ -6,7 +6,7 @@ import { useIsDark, useThemeChoice } from "@/lib/useIsDark";
 import { Icon, IconButton, Segmented } from "./ui";
 
 /**
- * The landing and docs headers' theme button: one click flips between light
+ * The docs header's theme button: one click flips between light
  * and dark, the new theme spreading from the button (switchTheme). The moon
  * offers dark and the sun light. Both sit in one spot and CSS shows the one
  * for the page's theme, turning the other out as it turns in (globals.css),

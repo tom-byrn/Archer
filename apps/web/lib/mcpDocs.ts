@@ -7,6 +7,7 @@ const TOOLS = /<!-- tools:start -->[\s\S]*?<!-- tools:end -->/;
 
 export interface McpDocs {
   /** The file up to the tool reference, as HTML. */
+  titleId?: string;
   intro: string;
   reference: Reference;
   /** The file after it. */
@@ -23,5 +24,5 @@ export async function loadMcpDocs(): Promise<McpDocs> {
   const intro = renderDocs(before!, slug);
   const reference = buildReference(await describeServer(), slug);
   const outro = renderDocs(after, slug);
-  return { intro: intro.html, reference, outro: outro.html, toc: [...intro.toc, ...outro.toc] };
+  return { titleId: intro.titleId, intro: intro.html, reference, outro: outro.html, toc: [...intro.toc, ...outro.toc] };
 }

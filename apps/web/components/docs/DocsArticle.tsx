@@ -1,29 +1,62 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { TocEntry } from "@/lib/docs";
 
-/**
- * A docs page's body: the `.spec` article, and beside it on wide screens an
- * "On this page" list of its sections that stays in view while you scroll.
- */
+// Markdown blocks and generated MCP examples share one copy handler.
+async function copyCode(event: MouseEvent<HTMLElement>) {
+  const button = (event.target as Element).closest<HTMLButtonElement>(".spec-copy");
+  const code = button?.closest(".spec-code")?.querySelector("pre code");
+  if (!button || !code) return;
+  try {
+    await navigator.clipboard.writeText(code.textContent);
+    button.textContent = "Copied";
+  } catch {
+    button.textContent = "Copy failed";
+  }
+  window.setTimeout(() => { button.textContent = "Copy"; }, 1800);
+}
+
 export function DocsArticle({ toc, children }: { toc: TocEntry[]; children: ReactNode }) {
+  const [active, setActive] = useState("");
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const sections = toc.map(({ id }) => document.getElementById(id)).reverse();
+    const update = () => {
+      const current = sections.find((s) => s && s.getBoundingClientRect().top <= 130);
+      setActive(current?.id ?? "");
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, [toc]);
+
+  const links = (
+    <ul>
+      {toc.map(({ id, text }) => (
+        <li key={id}>
+          <a href={`#${id}`} aria-current={id === active ? "location" : undefined}
+            onClick={() => { if (menu.current) menu.current.open = false; }}>
+            {text}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
-    <div className="flex items-start gap-12 px-5 py-12 sm:px-10 sm:py-16">
-      <article className="spec min-w-0 max-w-3xl flex-1">{children}</article>
+    <div className="docs-layout">
+      <article className="spec min-w-0" onClick={(event) => void copyCode(event)}>{children}</article>
       {toc.length > 1 && (
-        <nav aria-label="On this page" className="sticky top-8 hidden w-52 shrink-0 xl:block">
-          <p className="eyebrow pb-3">On this page</p>
-          <ul className="flex flex-col gap-2 border-l border-line">
-            {toc.map((entry) => (
-              <li key={entry.id}>
-                <a
-                  href={`#${entry.id}`}
-                  className="-ml-px block border-l border-transparent pl-3 text-sm text-ink-2 transition-colors duration-100 hover:border-ink-3 hover:text-ink"
-                >
-                  {entry.text}
-                </a>
-              </li>
-            ))}
-          </ul>
+        <nav className="docs-toc" aria-label="On this page">
+          <details className="lg:hidden" ref={menu}>
+            <summary>On this page</summary>
+            {links}
+          </details>
+          <div className="hidden lg:block">
+            <p>On this page</p>
+            {links}
+          </div>
         </nav>
       )}
     </div>
