@@ -15,11 +15,11 @@ import {
  * all there is.
  */
 
-export const HEAD_W = 148;
-export const HEAD_H = 52;
+export const HEAD_W = 166;
+export const HEAD_H = 58;
 const MARGIN = 24;
-const MIN_GAP = 184;
-const ROW = { message: 46, self: 64, note: 40, branch: 34, end: 16 } as const;
+const MIN_GAP = 202;
+const ROW = { message: 52, self: 68, note: 40, branch: 34, end: 16 } as const;
 /** Room a message label takes beside its step number. */
 const LABEL_PAD = 64;
 /** How far a self-call's loop reaches right of its lifeline. */
@@ -55,6 +55,8 @@ export interface SeqMessage {
   /** Where the step number and label start, and the label's baseline. */
   labelX: number;
   labelY: number;
+  /** Available width for the editor's centred message and its protocol. */
+  labelWidth: number;
 }
 
 export interface SeqNote {
@@ -90,18 +92,20 @@ export interface SeqLayout {
   bottom: number;
 }
 
-export function layoutSequence(seq: SequenceNode): SeqLayout {
+export function layoutSequence(seq: SequenceNode, spacious = false): SeqLayout {
   const participants = sequenceParticipants(seq);
   const col = new Map(participants.map((p, i) => [pathToString(p), i]));
   const rows = sequenceRows(seq);
 
-  // Lifelines far enough apart for every label between neighbours.
-  let gap = MIN_GAP;
+  // In the editor long labels wrap vertically, keeping all columns stable.
+  // Static SVG and compact diagrams reserve space for one line instead.
+  let gap = spacious ? 232 : MIN_GAP;
   for (const r of rows) {
+    if (spacious) break;
     if (r.kind !== "message") continue;
     const a = col.get(pathToString(r.step.from))!;
     const b = col.get(pathToString(r.step.to))!;
-    const need = textWidth(r.step.label ?? "") + LABEL_PAD;
+    const need = textWidth(r.step.label ?? "") + LABEL_PAD + (r.step.type ? textWidth(r.step.type) + 10 : 0);
     if (a !== b) gap = Math.max(gap, need / Math.abs(a - b));
   }
   gap = Math.ceil(gap);
@@ -121,7 +125,7 @@ export function layoutSequence(seq: SequenceNode): SeqLayout {
   };
   let right = MARGIN + HEAD_W + (participants.length - 1) * gap;
 
-  let y = HEAD_H + 24;
+  let y = HEAD_H + (spacious ? 40 : 24);
   for (const r of rows) {
     if (r.kind === "message") {
       const from = pathToString(r.step.from);
@@ -131,8 +135,11 @@ export function layoutSequence(seq: SequenceNode): SeqLayout {
       const self = from === to;
       const label = r.step.label ?? "";
       const top = y;
-      y += self ? ROW.self : ROW.message;
-      const lineY = top + 30;
+      const labelWidth = self ? 208 : Math.abs(x2 - x1) - 24;
+      const available = Math.max(50, labelWidth - 56 - (r.step.type ? Math.min(labelWidth / 3, textWidth(r.step.type) + 22) : 0));
+      const extra = spacious ? Math.max(0, Math.ceil((label.length * 8) / available) - 1) * 18 : 0;
+      y += (spacious ? (self ? 104 : 84) : (self ? ROW.self : ROW.message)) + extra;
+      const lineY = top + (spacious ? 52 : 30) + extra;
       const left = Math.min(x1, x2);
       messages.push({
         kind: "message",
@@ -148,10 +155,11 @@ export function layoutSequence(seq: SequenceNode): SeqLayout {
         y: lineY,
         y2: self ? lineY + 22 : lineY,
         self,
+        labelWidth,
         labelX: self ? x1 + SELF_W + 10 : left + 12,
         labelY: self ? lineY + 15 : lineY - 9,
       });
-      const reach = self ? x1 + SELF_W + 30 + textWidth(label) : Math.max(x1, x2);
+      const reach = self ? x1 + SELF_W + 30 + (spacious ? labelWidth : textWidth(label)) : Math.max(x1, x2);
       right = Math.max(right, reach + MARGIN);
       widen(left, self ? reach : Math.max(x1, x2));
     } else if (r.kind === "note") {
@@ -159,7 +167,8 @@ export function layoutSequence(seq: SequenceNode): SeqLayout {
       const min = Math.min(...xs);
       const max = Math.max(...xs);
       const w = Math.max(max - min + 80, Math.min(textWidth(r.step.text) + 24, 320));
-      const cx = (min + max) / 2;
+      const cx = Math.max(w / 2 + MARGIN, (min + max) / 2);
+      right = Math.max(right, cx + w / 2 + MARGIN);
       const lines = Math.max(1, Math.ceil((textWidth(r.step.text) + 24) / w));
       const h = 12 + lines * 16;
       notes.push({ kind: "note", key: addressKey(r.address), text: r.step.text, x: cx - w / 2, y: y + 6, w, h });
@@ -176,7 +185,7 @@ export function layoutSequence(seq: SequenceNode): SeqLayout {
         y,
         index: r.branch,
       });
-      y += ROW.branch;
+      y += spacious ? 46 : ROW.branch;
     } else {
       const f = open.pop()!;
       // An empty fragment spans the whole diagram.

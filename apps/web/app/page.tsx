@@ -1,5 +1,6 @@
 "use client";
 
+import { ArcherLogo } from "@/components/ArcherLogo";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -576,7 +577,7 @@ function Dashboard() {
     <SiteFrame
       header={
         <>
-          <span className="font-display text-[19px] leading-none text-ink">Archer</span>
+          <ArcherLogo className="text-[19px]" />
           <span className="h-4 w-px bg-line" />
           {settled ? (
             <div className="fade-in flex flex-1 items-center gap-5">

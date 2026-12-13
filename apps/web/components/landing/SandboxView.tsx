@@ -2,9 +2,6 @@
 
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  clearViewLayout,
-  placeViewNode,
-  setFlowNode,
   viewPositions,
   type ArchDoc,
   type FlowNode,
@@ -30,47 +27,29 @@ const MIN_ZOOM = 0.6;
  * One of the document's views in the landing sandbox, in place of the
  * architecture canvas: the editor's own diagram, shrunk to fit the box, with
  * a toolbar to play it on the architecture (sequences, flows) or simulate it
- * (state machines). Nodes of flows, state machines and data models drag, and
- * where they land is written to the layout block, like the canvas's.
+ * (state machines). Editing is available in the full sandbox.
  */
 export function SandboxView({
   doc,
   view,
   selected,
   onSelect,
-  mutate,
   onPlay,
-  sim,
-  onSim,
 }: {
   doc: ArchDoc;
   view: ViewRef;
   /** The selected step (address key), or node / edge (`n:` / `e:` key). */
   selected: string | null;
   onSelect: (key: string | null) => void;
-  mutate: (fn: (doc: ArchDoc) => ArchDoc) => boolean;
   /** Play this sequence or flow on the architecture. */
   onPlay: () => void;
-  /** A state machine being simulated: the states stepped through, the last one current. */
-  sim: string[] | null;
-  onSim: (path: string[] | null) => void;
 }) {
+  const [sim, onSim] = useState<string[] | null>(null);
   const id = view.node.id;
   const placed = useMemo(() => viewPositions(doc, id), [doc, id]);
-  const place = (node: string, at: [number, number], lane?: string | null) =>
-    mutate((d) => {
-      let next = placeViewNode(d, id, node, at);
-      // A flow node dropped in another lane moves to it: its `in` changes.
-      if (view.kind === "flow" && lane !== undefined) {
-        const n = (view.node as FlowNode).nodes.find((x) => x.id === node);
-        if ((n?.lane ? n.lane.join(".") : null) !== lane)
-          next = setFlowNode(next, id, node, { lane: lane === null ? null : lane.split(".") });
-      }
-      return next;
-    });
 
   const diagram = (zoom: number) => {
-    const common = { doc, selected, onSelect, placed, onPlace: place, zoom };
+    const common = { doc, selected, onSelect, placed, zoom };
     if (view.kind === "sequence")
       return <SequenceDiagram doc={doc} sequence={view.node as SequenceNode} selected={selected} onSelect={onSelect} />;
     if (view.kind === "flow") return <FlowDiagram {...common} flow={view.node as FlowNode} />;
@@ -107,18 +86,7 @@ export function SandboxView({
               <Icon.Play className="h-3.5 w-3.5 text-accent" /> Simulate
             </ToolButton>
           ) : (
-            <span className="px-2 text-sm text-ink-3">Drag a table to move it</span>
-          )}
-          {placed.size > 0 && (
-            <>
-              <span className="mx-1 h-4 w-px shrink-0 bg-line" />
-              <ToolButton
-                onClick={() => mutate((d) => clearViewLayout(d, id))}
-                title="Forget where nodes were dragged: lay the view out automatically"
-              >
-                <Icon.Layout className="h-3.5 w-3.5" /> Tidy
-              </ToolButton>
-            </>
+            <span className="px-2 text-sm text-ink-3">Select a table or relationship</span>
           )}
         </div>
       )}

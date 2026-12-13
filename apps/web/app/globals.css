@@ -444,3 +444,46 @@ select:focus-visible,
     font-size: 13px;
   }
 }
+
+/* Editor chrome stays neutral so diagram colours carry the meaning. */
+.arch-editor {
+  --bg: #f9fafb;
+  --ground: #f6f7fa;
+  --dot: #d3d8e0;
+  --surface-2: #f2f4f7;
+  --surface-3: #e6e9ef;
+  --line: #e2e5eb;
+  --line-2: #cdd2db;
+  --ink: #17191d;
+  --ink-2: #505763;
+  --ink-3: #697180;
+  --accent: var(--ink);
+  --edge: #88909e;
+  --edge-strong: #354052;
+  color: var(--ink);
+  letter-spacing: -.012em;
+}
+[data-theme="dark"] .arch-editor {
+  --bg: #101113;
+  --ground: #101114;
+  --dot: #292c31;
+  --surface: #16171a;
+  --surface-2: #1d1f24;
+  --surface-3: #2a2d33;
+  --line: #292c32;
+  --line-2: #40444c;
+  --ink: #f2f4f7;
+  --ink-2: #c2c6ce;
+  --ink-3: #969daa;
+  --edge: #777f8d;
+  --edge-strong: #c4cbd7;
+}
+.arch-editor .eyebrow {
+  letter-spacing: .085em;
+}
+.arch-editor .arch-inspector section {
+  padding-inline: 20px;
+}
+.arch-editor .arch-inspector section .eyebrow {
+  color: var(--ink-2);
+}

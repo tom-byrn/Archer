@@ -6,8 +6,7 @@ import { Icon, cx } from "../ui";
 
 /**
  * The sandbox header's tabs. Below `sm` only the open one keeps its label, so
- * all of them fit a phone. Without `onChange` they're inert (the placeholder
- * shown while the sandbox loads).
+ * all of them fit a phone.
  */
 export function SandboxTabs({
   tabs,
@@ -16,13 +15,13 @@ export function SandboxTabs({
 }: {
   tabs: SandboxTab[];
   active: string | null;
-  onChange?: (id: string | null) => void;
+  onChange: (id: string | null) => void;
 }) {
   return (
     <div
       role="tablist"
       aria-label="Views of this document"
-      className="landing-tabs flex min-w-0 flex-1 items-stretch overflow-x-auto px-2"
+      className="landing-tabs flex min-w-0 flex-1 items-center overflow-x-auto px-1 sm:px-2"
     >
       {tabs.map((t) => {
         const on = t.id === active;
@@ -34,12 +33,11 @@ export function SandboxTabs({
             role="tab"
             aria-selected={on}
             title={t.title}
-            tabIndex={onChange ? undefined : -1}
-            onClick={() => onChange?.(t.id)}
+            onClick={() => onChange(t.id)}
             className={cx(
-              "flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-sm transition-colors duration-100 sm:px-3",
-              on ? "border-accent text-ink" : "border-transparent text-ink-3",
-              onChange && !on && "hover:text-ink",
+              "flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm font-medium transition-colors max-sm:grow lg:px-3",
+              on ? "bg-surface-3 text-ink" : "text-ink-3",
+              !on && "hover:bg-surface-2 hover:text-ink",
             )}
           >
             <TabIcon className={cx("h-3.5 w-3.5 shrink-0", on && "text-accent")} />

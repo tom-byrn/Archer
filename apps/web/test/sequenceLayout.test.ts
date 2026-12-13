@@ -52,3 +52,17 @@ describe("sequence layout", () => {
     expect(empty.width).toBeGreaterThan(0);
   });
 });
+
+it("wraps long editor labels without stretching every participant apart", () => {
+  const seq = parse(`arch "Messages" v0.2
+component client "Client"
+component api "API"
+sequence publish {
+  client -> api @http : "${"A long request message ".repeat(10)}"
+  api --> client : "Created"
+}`).doc.sequences[0]!;
+  const layout = layoutSequence(seq, true);
+  expect(layout.width).toBeLessThan(600);
+  expect(layout.messages[0]!.y).toBeGreaterThan(HEAD_H + 140);
+  expect(layout.messages[1]!.y).toBeGreaterThan(layout.messages[0]!.y + 60);
+});

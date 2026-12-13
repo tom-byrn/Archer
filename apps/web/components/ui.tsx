@@ -304,9 +304,9 @@ export function Section({
   className?: string;
 }) {
   return (
-    <section className={cx("border-b border-line px-3 py-2.5 last:border-b-0", className)}>
+    <section className={cx("border-b border-line px-4 py-4 last:border-b-0", className)}>
       <div className="flex h-6 items-center">
-        <span className="eyebrow">{title}</span>
+        <span className="eyebrow text-ink-2">{title}</span>
         {action && <span className="ml-auto">{action}</span>}
       </div>
       <div className="pt-1">{children}</div>
@@ -495,7 +495,7 @@ export function SidePanel({
     <aside
       style={resizable ? ({ "--side-panel-w": `${width}px` } as CSSProperties) : undefined}
       className={cx(
-        "fixed inset-x-0 bottom-0 z-40 flex w-full flex-col rounded-t-xl border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-md [&_.overflow-y-auto]:overscroll-contain",
+        "arch-inspector fixed inset-x-0 bottom-0 z-40 flex w-full flex-col rounded-t-xl border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-md [&_.overflow-y-auto]:overscroll-contain",
         tall ? "h-[70dvh]" : "h-[55dvh]",
         "md:relative md:inset-auto md:z-auto md:h-full md:shrink-0 md:rounded-none md:border-t-0 md:border-l md:pb-0 md:shadow-none",
         resizable &&
@@ -619,7 +619,7 @@ export function FloatingPanel({ children }: { children: ReactNode }) {
         } as CSSProperties
       }
       className={cx(
-        "fixed inset-x-0 bottom-0 z-40 flex h-[55dvh] w-full flex-col rounded-t-xl border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-md [&_.overflow-y-auto]:overscroll-contain",
+        "arch-inspector fixed inset-x-0 bottom-0 z-40 flex h-[55dvh] w-full flex-col rounded-t-xl border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-md [&_.overflow-y-auto]:overscroll-contain",
         "md:inset-auto md:left-[var(--fx)] md:top-[var(--fy)] md:h-[var(--fh)] md:w-[var(--fw)] md:rounded-xl md:border md:pb-0 md:shadow-lg",
         active && "select-none",
       )}

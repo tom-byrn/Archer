@@ -1,5 +1,6 @@
 "use client";
 
+import { ArcherLogo } from "@/components/ArcherLogo";
 import { allViews, findView, type SequenceNode } from "@archer/lang";
 import { SequenceDiagram } from "./SequenceDiagram";
 import { ViewCanvas } from "./ViewCanvas";
@@ -218,7 +219,7 @@ function DocumentView({
           className="flex h-7 shrink-0 items-center gap-2 rounded-md px-1.5 transition-colors hover:bg-surface-2"
         >
           <Icon.ChevronLeft className="h-4 w-4 text-ink-2 md:hidden" />
-          <span className="hidden font-display text-[17px] leading-none md:inline">Archer</span>
+          <span className="hidden md:flex"><ArcherLogo className="text-[17px]" /></span>
         </Link>
         <span className="mx-1 hidden h-4 w-px bg-line md:block" />
         <span className="max-w-[38vw] truncate px-1 text-base font-medium text-ink md:max-w-[320px]">{title}</span>
@@ -325,7 +326,7 @@ function DocumentView({
             openRef.kind === "sequence" ? (
               <div className="relative min-h-0 flex-1 overflow-auto bg-ground" style={{ backgroundImage: "radial-gradient(var(--dot) 1px, transparent 1px)", backgroundSize: "20px 20px" }}>
                 <div className="inline-block min-w-full px-10 pb-16 pt-8">
-                  <SequenceDiagram className="mx-auto" doc={derived.doc} sequence={openRef.node as SequenceNode} selected={viewSel} onSelect={setViewSel} />
+                  <SequenceDiagram spacious className="mx-auto" doc={derived.doc} sequence={openRef.node as SequenceNode} selected={viewSel} onSelect={setViewSel} />
                 </div>
               </div>
             ) : (

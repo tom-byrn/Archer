@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { ARCHER_MARK } from "../lib/archerMark";
 import { describe, expect, it } from "vitest";
 import { parse, validate } from "@archer/lang";
 import { knownConnectionTypes, knownTypes } from "@archer/catalog";
@@ -18,6 +19,11 @@ import {
 const tokens = parseBrandTokens(
   readFileSync(new URL("../app/globals.css", import.meta.url), "utf8"),
 );
+
+it("uses the same mark for the browser icon and the wordmark", () => {
+  const icon = readFileSync(new URL("../app/icon.svg", import.meta.url), "utf8");
+  expect(icon).toContain(`d="${ARCHER_MARK}"`);
+});
 
 describe("brand tokens", () => {
   it("reads both themes from globals.css", () => {

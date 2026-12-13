@@ -109,7 +109,7 @@ function PaletteItem({
           e.dataTransfer.setData(DND_MIME, entry.tag);
           e.dataTransfer.effectAllowed = "copy";
         }}
-        onClick={() => onAdd(entry.tag)}
+        onClick={(e) => { if (e.detail < 2) onAdd(entry.tag); }}
         title={`@${entry.tag} — drag onto the canvas or click to add`}
         className="flex h-7 w-full cursor-grab items-center gap-2 rounded-md px-1.5 text-left transition-colors duration-75 hover:bg-surface-2 active:cursor-grabbing"
       >
@@ -154,7 +154,7 @@ function ShapeItem({
         e.dataTransfer.setData(DND_SHAPE_MIME, shape);
         e.dataTransfer.effectAllowed = "copy";
       }}
-      onClick={() => onAdd(shape)}
+      onClick={(e) => { if (e.detail < 2) onAdd(shape); }}
       title={`${shapeTitle(shape)}. Drag onto the canvas or click to add`}
       aria-label={`Add a ${SHAPE_INFO[shape].name.toLowerCase()}`}
       className={cx(
@@ -180,7 +180,7 @@ function PlainItem({ onAdd }: { onAdd: () => void }) {
         e.dataTransfer.setData(DND_MIME, "");
         e.dataTransfer.effectAllowed = "copy";
       }}
-      onClick={onAdd}
+      onClick={(e) => { if (e.detail < 2) onAdd(); }}
       title="An untyped component — drag onto the canvas or click to add"
       className="flex h-7 w-full cursor-grab items-center gap-2 rounded-md px-1.5 text-left transition-colors duration-75 hover:bg-surface-2 active:cursor-grabbing"
     >
@@ -202,7 +202,7 @@ function PlaneItem({ onAdd }: { onAdd: () => void }) {
         e.dataTransfer.setData(DND_PLANE_MIME, "plane");
         e.dataTransfer.effectAllowed = "copy";
       }}
-      onClick={onAdd}
+      onClick={(e) => { if (e.detail < 2) onAdd(); }}
       title="A plane: a region to put components on, like Frontend or Backend — drag onto the canvas or click to add"
       className="flex h-7 w-full cursor-grab items-center gap-2 rounded-md px-1.5 text-left transition-colors duration-75 hover:bg-surface-2 active:cursor-grabbing"
     >

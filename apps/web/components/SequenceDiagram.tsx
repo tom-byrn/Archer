@@ -1,7 +1,10 @@
 "use client";
 
-import { useId, useMemo } from "react";
-import { findComponent, type ArchDoc, type SequenceNode } from "@archer/lang";
+import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { lookupType } from "@archer/catalog";
+import { displayColor, useIsDark } from "@/lib/useIsDark";
+import "./sequence.css";
+import { resolveColor, findComponent, type ArchDoc, type SequenceNode } from "@archer/lang";
 import { HEAD_H, HEAD_W, layoutSequence, type SeqMessage } from "../lib/sequenceLayout";
 import { Glyph } from "./nodes";
 import { cx } from "./ui";
@@ -20,6 +23,7 @@ export function SequenceDiagram({
   onSelect,
   warned,
   current,
+  spacious,
   className,
 }: {
   doc: ArchDoc;
@@ -31,23 +35,59 @@ export function SequenceDiagram({
   warned?: ReadonlySet<string>;
   /** The message number playback is on. */
   current?: number | null;
+  spacious?: boolean;
   className?: string;
 }) {
-  const layout = useMemo(() => layoutSequence(sequence), [sequence]);
-  const uid = useId().replace(/:/g, "");
-  const marker = (kind: "solid" | "open", tone: "edge" | "accent" | "warn") => `seq-${uid}-${kind}-${tone}`;
-  const tone = (m: SeqMessage): "edge" | "accent" | "warn" =>
-    m.key === selected || m.number === current ? "accent" : warned?.has(m.key) ? "warn" : "edge";
-  const strokeOf = { edge: "var(--edge-strong)", accent: "var(--accent)", warn: "var(--warn)" } as const;
+  const layout = useMemo(() => layoutSequence(sequence, spacious), [sequence, spacious]);
+  const dark = useIsDark();
+  const root = useRef<HTMLDivElement>(null);
+  const active = layout.messages.find(m => m.key === selected || m.number === current);
+  const participants = layout.lifelines.map(l => {
+    const component = findComponent(doc, l.path);
+    const type = lookupType(component?.type);
+    const color = displayColor(resolveColor(component?.color) ?? type?.color, dark);
+    return { ...l, component, type, color: color ?? "var(--edge-strong)" };
+  });
+  const colors = new Map(participants.map(l => [l.key, l.color]));
+  const colorOf = (m: SeqMessage) => warned?.has(m.key) ? "var(--warn)" : colors.get(m.to);
+
+  // The step list and next/previous buttons can select off-screen messages.
+  useEffect(() => {
+    if (!spacious || selected === null) return;
+    root.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({
+      block: "nearest", inline: "center", behavior: "instant",
+    });
+  }, [selected, spacious]);
 
   return (
     <div
-      className={cx("relative select-none", className)}
+      ref={root}
+      className={cx("seq-map relative select-none", spacious && "seq-roomy", className)}
       style={{ width: layout.width, height: layout.height }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onSelect?.(null);
       }}
     >
+      <div className="seq-heads" style={{ height: HEAD_H }}>
+        {participants.map(({ key, x, component: c, type, color }) => (
+          <div
+            key={key}
+            className={cx("seq-head", active && [active.from, active.to].includes(key) && "seq-endpoint")}
+            style={{ left: x - HEAD_W / 2, width: HEAD_W, "--lane": color } as CSSProperties}
+            title={c?.name ? `${c.name} · ${key}` : key}
+          >
+            <span className="seq-avatar">
+              <Glyph tag={c?.type} color={color} icon={c?.icon} size={19} />
+            </span>
+            <div className="min-w-0">
+              <div className="truncate text-base font-semibold">{c?.name ?? key}</div>
+              <div className={cx("truncate text-xs", c ? "text-ink-3" : "text-danger")}>
+                {c ? type?.name ?? c.type ?? "Component" : "Missing component"}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
       <svg
         width={layout.width}
         height={layout.height}
@@ -58,44 +98,12 @@ export function SequenceDiagram({
           if (e.target === e.currentTarget) onSelect?.(null);
         }}
       >
-        <defs>
-          {(["edge", "accent", "warn"] as const).map((t) => (
-            <g key={t}>
-              <marker
-                id={marker("solid", t)}
-                viewBox="0 0 10 10"
-                refX="9"
-                refY="5"
-                markerWidth="7"
-                markerHeight="7"
-                orient="auto-start-reverse"
-              >
-                <path d="M0 0 L10 5 L0 10 Z" style={{ fill: strokeOf[t] }} />
-              </marker>
-              <marker
-                id={marker("open", t)}
-                viewBox="0 0 10 10"
-                refX="9"
-                refY="5"
-                markerWidth="7"
-                markerHeight="7"
-                orient="auto-start-reverse"
-              >
-                <path d="M1 1 L9 5 L1 9" style={{ fill: "none", stroke: strokeOf[t], strokeWidth: 1.6 }} />
-              </marker>
-            </g>
-          ))}
-        </defs>
-
-        {layout.lifelines.map((l) => (
-          <line
-            key={l.key}
-            x1={l.x}
-            x2={l.x}
-            y1={HEAD_H}
-            y2={layout.height - 16}
-            style={{ stroke: "var(--line-2)", strokeWidth: 1.5, strokeDasharray: "4 4" }}
-          />
+        {participants.map(l => (
+          <g key={l.key}>
+            <line x1={l.x} x2={l.x} y1={HEAD_H} y2={layout.bottom}
+              stroke="var(--line-2)" strokeDasharray="4 5" />
+            <circle cx={l.x} cy={layout.bottom} r={3} fill="var(--line-2)" />
+          </g>
         ))}
 
         {layout.frames.map((f) => {
@@ -107,10 +115,10 @@ export function SequenceDiagram({
                 y={f.y}
                 width={f.w}
                 height={f.h}
-                rx={4}
+                rx={14}
                 style={{
-                  fill: "color-mix(in srgb, var(--surface-2) 45%, transparent)",
-                  stroke: on ? "var(--accent)" : "var(--edge)",
+                  fill: "color-mix(in srgb, var(--surface-2) 38%, transparent)",
+                  stroke: on ? "var(--accent)" : "var(--line-2)",
                   strokeWidth: on ? 1.5 : 1,
                 }}
               />
@@ -121,53 +129,35 @@ export function SequenceDiagram({
                   x2={f.x + f.w}
                   y1={b.y + 4}
                   y2={b.y + 4}
-                  style={{ stroke: "var(--edge)", strokeDasharray: "5 4" }}
+                  style={{ stroke: "var(--line-2)", strokeDasharray: "5 4" }}
                 />
               ))}
             </g>
           );
         })}
 
-        {layout.messages.map((m) => {
-          const t = tone(m);
-          const reply = m.arrow === "-->";
-          const head = `url(#${marker(m.arrow === "->" ? "solid" : "open", t)})`;
-          const style = {
-            stroke: strokeOf[t],
-            strokeWidth: t === "accent" ? 2.25 : 1.5,
-            fill: "none",
-            ...(reply ? { strokeDasharray: "5 4" } : {}),
-          };
+        {layout.messages.map(m => {
+          const on = active === m;
           const dir = m.x2 >= m.x1 ? 1 : -1;
-          return m.self ? (
-            <path
-              key={m.key}
-              d={`M${m.x1} ${m.y} H${m.x1 + 36} V${m.y2} H${m.x1 + 2}`}
-              style={style}
-              markerEnd={head}
-            />
-          ) : (
-            <line key={m.key} x1={m.x1} x2={m.x2 - dir * 2} y1={m.y} y2={m.y} style={style} markerEnd={head} />
-          );
-        })}
-
-        {layout.messages.map((m) => {
-          const x = m.self ? m.x1 - 6 : Math.min(m.x1, m.x2);
-          const w = m.self ? 60 : Math.abs(m.x2 - m.x1);
+          const length = Math.abs(m.x2 - m.x1);
+          const path = m.self
+            ? `M${m.x1} ${m.y} h25 q11 0 11 11 t-11 11 h-22`
+            : `M${m.x1} ${m.y} H${m.x2 - dir * 4}`;
           return (
-            <rect
-              key={`hit-${m.key}`}
-              x={x}
-              y={m.y - 26}
-              width={w}
-              height={m.self ? 54 : 34}
-              className="cursor-pointer"
-              style={{ fill: "transparent" }}
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelect?.(m.key);
-              }}
-            />
+            <g key={m.key} className={cx("seq-route", on && "seq-active")}
+              style={{ "--lane": colorOf(m) } as CSSProperties}
+              onClick={() => onSelect?.(m.key)}>
+              {on && !m.self && <rect x={Math.min(m.x1, m.x2) - 12} y={m.y - 51}
+                width={length + 24} height={66} rx={14} fill="currentColor" opacity={0.09} />}
+              <path d={path} fill="none" stroke="transparent" strokeWidth={20} />
+              <path d={path} fill="none" stroke="currentColor" strokeWidth={on ? 2.5 : 1.6}
+                strokeDasharray={m.arrow === "-->" ? "6 4" : undefined} />
+              <circle cx={m.x1} cy={m.y} r={on ? 5 : 4} stroke="var(--ground)" strokeWidth={1.5} fill="currentColor" />
+              <g transform={`translate(${m.x2} ${m.y2}) scale(${m.self ? -1 : dir} 1)`}>
+                <path d="M-10 -5 L-2 0 L-10 5" fill={m.arrow === "->" ? "currentColor" : "none"}
+                  stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" />
+              </g>
+            </g>
           );
         })}
       </svg>
@@ -178,48 +168,48 @@ export function SequenceDiagram({
             <button
               key={b.index}
               type="button"
+              aria-pressed={f.key === selected}
               onClick={() => onSelect?.(f.key)}
               className={cx(
-                "pointer-events-auto absolute left-0 flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-br-md border-b border-r px-2 text-xs",
+                "pointer-events-auto absolute left-2 flex h-6 max-w-[95%] items-center gap-2 whitespace-nowrap rounded-md border px-2 text-xs",
                 b.index === 0 ? "bg-surface-3" : "bg-transparent border-transparent",
-                f.key === selected ? "border-accent" : "border-[var(--edge)]",
+                f.key === selected ? "border-accent" : "border-line",
               )}
-              style={{ top: b.y - f.y + (b.index === 0 ? 0 : 6) }}
+              style={{ top: b.y - f.y + (b.index === 0 ? 6 : 10) }}
             >
               {b.index === 0 ? (
-                <span className="mono font-semibold text-ink">{f.fragment}</span>
+                <span className="font-semibold text-ink">{{ alt: "If", opt: "Optional", par: "Parallel", loop: "Loop" }[f.fragment] ?? f.fragment}</span>
               ) : (
-                <span className="mono font-semibold text-ink-2">else</span>
+                <span className="font-semibold text-ink-2">Else</span>
               )}
-              {b.guard !== undefined && <span className="text-ink-2">[{b.guard}]</span>}
+              {b.guard !== undefined && <span className="truncate text-ink-2" title={b.guard}>{b.guard}</span>}
             </button>
           ))}
         </div>
       ))}
 
-      {layout.messages.map((m) => {
-        const on = m.key === selected || m.number === current;
+      {layout.messages.map(m => {
+        const label = m.label ?? (m.arrow === "-->" ? "Reply" : m.arrow === "~>" ? "Async" : "Call");
         return (
           <button
-            key={`label-${m.key}`}
+            key={m.key}
             type="button"
             onClick={() => onSelect?.(m.key)}
-            className="absolute flex h-5 items-baseline gap-1.5 whitespace-nowrap pt-0.5 text-left text-xs"
-            style={{ left: m.labelX, top: m.labelY - 14 }}
-            title={warnedTitle(warned?.has(m.key))}
+            aria-pressed={active === m}
+            aria-label={`Step ${m.number}, ${m.from} to ${m.to}, ${label}`}
+            className="seq-message"
+            style={{
+              left: m.self ? m.labelX : (m.x1 + m.x2) / 2,
+              top: m.self ? m.y2 + 5 : m.y - (spacious ? 10 : 4),
+              transform: m.self ? "translateY(-100%)" : "translate(-50%, -100%)",
+              maxWidth: m.labelWidth,
+              "--lane": colorOf(m),
+            } as CSSProperties}
+            title={warnedTitle(warned?.has(m.key)) ?? label}
           >
-            <span
-              className={cx(
-                "mono tabular-nums",
-                on ? "font-semibold text-ink" : warned?.has(m.key) ? "text-warn" : "text-ink-3",
-              )}
-            >
-              {m.number}
-            </span>
-            <span className={cx(on ? "font-semibold text-ink" : "text-ink", m.label === undefined && "text-ink-3")}>
-              {m.label ?? (m.arrow === "-->" ? "reply" : "call")}
-            </span>
-            {m.type !== undefined && <span className="mono text-xs text-ink-3">@{m.type}</span>}
+            <span className="seq-number">{m.number}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
+            {m.type && <span className="seq-protocol" title={m.type}>{m.type}</span>}
           </button>
         );
       })}
@@ -228,9 +218,10 @@ export function SequenceDiagram({
         <button
           key={n.key}
           type="button"
+          aria-pressed={n.key === selected}
           onClick={() => onSelect?.(n.key)}
           className={cx(
-            "absolute rounded-sm border px-2.5 py-1.5 text-left text-xs leading-4 text-ink",
+            "absolute rounded-lg border px-2.5 py-1.5 text-left text-xs leading-4 text-ink",
             n.key === selected ? "border-accent" : "border-line-2",
           )}
           style={{
@@ -245,23 +236,6 @@ export function SequenceDiagram({
         </button>
       ))}
 
-      {layout.lifelines.map((l) => {
-        const c = findComponent(doc, l.path);
-        return (
-          <div
-            key={l.key}
-            className={cx(
-              "absolute flex items-center gap-2 rounded-lg border bg-surface px-2.5 shadow-sm",
-              c ? "border-line-2" : "border-dashed border-danger",
-            )}
-            style={{ left: l.x - HEAD_W / 2, top: 0, width: HEAD_W, height: HEAD_H }}
-            title={l.key}
-          >
-            {c && <Glyph tag={c.type} color={c.color} icon={c.icon} size={20} className="shrink-0" />}
-            <span className="min-w-0 truncate text-sm font-medium text-ink">{c?.name ?? l.key}</span>
-          </div>
-        );
-      })}
     </div>
   );
 }

@@ -1,9 +1,9 @@
 /** The landing page's words, shared with the link preview (page metadata and OG image). */
 export const HEADLINE = "Software architecture for your agents.";
 export const LEDE =
-  "Drag and drop your system architecture onto a canvas, or let your agent write Archer code to do it for you.";
+  "Map your codebase with your AI agent, then explore and edit the architecture together on a live canvas.";
 /** The link preview image's line under the headline. */
-export const PREVIEW_LEDE = "Ship code faster than you can read it, let your agents map it out.";
+export const PREVIEW_LEDE = "Map your codebase with your agent and edit the diagram together.";
 /**
  * How many tools the hosted MCP server has. Written out, because counting them
  * (`@archer/mcp/reference`) pulls the MCP SDK into the page's bundle;

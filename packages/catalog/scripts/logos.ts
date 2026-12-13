@@ -1,8 +1,8 @@
 /**
  * Writes src/logos.ts: product logos and vendor icons for catalog types, drawn
  * instead of the type's Phosphor glyph wherever the app supplies them (the
- * editor, the document viewer, share and example images; never marketing
- * pages, and never custom types). test/catalog.test.ts fails while the file is
+ * editor, viewer, dashboard, landing page, share and example images, but
+ * never custom types). test/catalog.test.ts fails while the file is
  * stale, and until every vendor type has a logo or a reason in NO_LOGO.
  *
  * Usage: pnpm --filter @archer/catalog logos
