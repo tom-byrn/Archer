@@ -32,7 +32,7 @@ export function CatalogPreview() {
   const start = page * PAGE_SIZE;
   const end = Math.min(start + PAGE_SIZE, matches.length);
   return (
-    <div className="mt-10 overflow-hidden rounded-2xl border border-line bg-surface">
+    <div className="mt-10 overflow-clip rounded-2xl border border-line bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
         <div role="group" aria-label="Component categories" className="flex flex-wrap gap-1">
           {groups.map(g => (
@@ -48,7 +48,7 @@ export function CatalogPreview() {
             onChange={e => { setQuery(e.target.value); setPage(0); }} />
         </label>
       </div>
-      <ul className="landing-panel grid min-h-[222px] grid-cols-4 content-start gap-2 p-3 sm:grid-cols-8 sm:p-5">
+      <ul className="landing-catalog landing-panel grid min-h-[222px] grid-cols-4 content-start gap-2 p-3 sm:grid-cols-8 sm:p-5">
         {matches.slice(start, end).map(({ tag, name }) => (
           <li key={tag} title={name} className="landing-view flex min-h-21 flex-col items-center justify-center gap-2 rounded-lg border border-line bg-surface px-1 py-2 text-center text-xs leading-tight break-words text-ink-2 sm:text-sm">
             <TypeTile tag={tag} />

@@ -34,7 +34,7 @@ export function SectionHeader({
   return (
     <div
       className={cx(
-        "flex flex-col gap-5",
+        "landing-heading flex flex-col gap-5",
         layout === "split" && "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:items-end lg:gap-16",
       )}
     >
@@ -102,7 +102,7 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <div className={cx("row-span-2 grid grid-rows-subgrid gap-y-5", className)}>
+    <div className={cx("landing-card row-span-2 grid grid-rows-subgrid gap-y-5", className)}>
       {/* Illustrations only: the words under them carry the meaning. */}
       <div
         aria-hidden

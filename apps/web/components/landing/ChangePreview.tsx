@@ -12,8 +12,8 @@ const stages = [
 
 function Service({ title, tag, change }: { title: string; tag: string; change?: string }) {
   return (
-    <div className={cx("relative flex h-18 min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border bg-surface text-sm font-medium sm:h-24 sm:text-lg",
-      change ? "border-current" : "border-line-2")} style={{ color: change }}>
+    <div className={cx("preview-service relative flex h-18 min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border bg-surface text-sm font-medium sm:h-24 sm:text-lg",
+      change ? "border-current" : "border-line-2")} style={{ color: change }} data-type={tag}>
       <TypeTile tag={tag} />
       <span className="text-ink">{title}</span>
     </div>
@@ -24,7 +24,7 @@ export function ChangePreview() {
   const [index, setIndex] = useState(1);
   const stage = stages[index]!;
   return (
-    <div className="mt-10 overflow-hidden rounded-2xl border border-line bg-surface">
+    <div className="mt-10 overflow-clip rounded-2xl border border-line bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4 sm:px-6">
         <div className="flex items-center gap-2 text-base font-medium sm:text-lg">
           <GitHubMark className="size-5" /> Cache product lookups <span className="text-ink-3">#42</span>
@@ -36,18 +36,23 @@ export function ChangePreview() {
         </div>
       </div>
       <div className="grid lg:grid-cols-[1fr_344px]">
-        <div className="landing-panel grid min-h-[270px] place-items-center px-3 py-10 sm:px-10 lg:min-h-[368px]" aria-hidden>
+        <div className="diff-scene landing-panel grid min-h-[270px] place-items-center px-3 py-10 sm:px-10 lg:min-h-[368px]" aria-hidden>
           <div className="relative grid w-full max-w-[566px] grid-cols-[25%_25%_25%] items-center justify-between">
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke="var(--edge)"
               className="absolute h-full w-full" strokeWidth=".45">
-              <path d="M25 50H37.5M62.5 50H66Q69 50 69 44V25Q69 19 72 19H85" />
+              <path d={index ? "M25 50H37.5M62.5 50H66Q69 50 69 44V25Q69 19 72 19H85" : "M25 50H37.5M62.5 50H75"} />
               {index === 1 && <path className="landing-traffic" d="M62.5 50H66Q69 50 69 56V75Q69 81 72 81H85" stroke="var(--viz-1)" />}
             </svg>
             <Service title="Web app" tag="vercel.nextjs" />
             <Service title="API" tag="vercel.functions" change={index ? "var(--warn)" : undefined} />
             <div className="grid gap-12 sm:gap-16">
-              <Service title="Postgres" tag="postgres" />
-              {index ? <div className="landing-view"><Service title="Redis" tag="redis" change="var(--viz-1)" /></div>
+              <div className={cx("motion-safe:transition-transform motion-safe:duration-300", !index && "translate-y-15 sm:translate-y-20")}>
+                <Service title="Postgres" tag="postgres" />
+              </div>
+              {index ? <div className="cache-node relative">
+                <Service title="Redis" tag="redis" change="var(--viz-1)" />
+                <span className="absolute -top-2 -right-2 grid size-5 place-items-center rounded-full bg-viz-1 text-white"><Icon.Plus className="size-3" /></span>
+              </div>
                 : <div className="h-18 sm:h-24" />}
             </div>
           </div>
@@ -82,7 +87,7 @@ export function TracePreview() {
   const down = mode.id !== "up";
   return (
     <div className="mt-10 grid items-center gap-8 lg:grid-cols-[1.65fr_1fr] lg:gap-14">
-      <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className="overflow-clip rounded-2xl border border-line bg-surface">
         <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
           <span className="hidden items-center gap-2 text-ink-2 sm:flex"><Icon.Trace /> Trace API</span>
           <div role="group" aria-label="Trace direction" className="flex gap-1">
@@ -91,15 +96,17 @@ export function TracePreview() {
               className="rounded-lg px-2.5 py-2 text-sm font-medium text-ink-2 hover:bg-surface-2 aria-pressed:bg-surface-3 aria-pressed:text-ink sm:text-base">{d.label}</button>)}
           </div>
         </div>
-        <div className="landing-panel p-4 py-10 sm:p-10" aria-hidden>
-          <div className="relative grid grid-cols-[26%_26%_26%] justify-between gap-y-12 sm:gap-y-16">
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" stroke="var(--edge)" strokeWidth=".45" className="absolute h-full w-full">
+        <div className="trace-scene landing-panel p-4 py-10 sm:p-10" aria-hidden>
+          <div className="relative grid grid-cols-[26%_26%_26%] items-center justify-between gap-y-12 sm:gap-y-16">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" stroke="var(--edge)" strokeWidth=".45" fill="none" className="absolute h-full w-full">
               <path d="M13 20V80" opacity=".3" />
-              <path d="M25 19H38" className={up ? "landing-traffic" : "opacity-30"} />
-              <path d="M62 19H75M50 38V62" className={down ? "landing-traffic" : "opacity-30"} />
+              <path d="M25 19C36 19 29 50 38 50" className={up ? "landing-traffic" : "opacity-30"} />
+              <path d="M62 50C72 50 65 19 75 19M62 50C72 50 65 81 75 81" className={down ? "landing-traffic" : "opacity-30"} />
             </svg>
             <div className={cx(!up && "opacity-30")}><Service title="Web app" tag="vercel.nextjs" /></div>
-            <Service title="API" tag="vercel.functions" change="var(--viz-1)" />
+            <div className="trace-origin relative row-span-2">
+              <Service title="API" tag="vercel.functions" change="var(--viz-1)" />
+            </div>
             <div className={cx(!down && "opacity-30")}><Service title="Postgres" tag="postgres" /></div>
             <div className="opacity-30"><Service title="Auth" tag="clerk" /></div>
             <div className={cx(!down && "opacity-30")}><Service title="Billing" tag="stripe" /></div>
