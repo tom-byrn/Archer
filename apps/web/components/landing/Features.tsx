@@ -44,7 +44,7 @@ const SECTIONS: FeatureSection[] = [
   {
     id: "product",
     eyebrow: "Canvas",
-    title: "Every part of your stack, on one canvas.",
+    title: "Explore your stack.",
     lede: "Drag components onto a canvas, group them on planes and open any component to see its parts. Everything you draw is also a text file your agent reads and writes.",
     columns: 3,
     cards: [
@@ -76,7 +76,7 @@ const SECTIONS: FeatureSection[] = [
   {
     id: "code",
     eyebrow: "Code",
-    title: "A diagram that stays true to the code.",
+    title: "Keep diagrams in sync with code.",
     lede: "Link the repository and the diagram follows it. Pull requests show what changed in the architecture, and one command tells you when the code and the diagram disagree.",
     columns: 3,
     cards: [
@@ -109,7 +109,7 @@ const SECTIONS: FeatureSection[] = [
   {
     id: "share",
     eyebrow: "Understand and share",
-    title: "Answer questions, then send the link.",
+    title: "Trace a change and share it.",
     lede: "Trace what a change would touch, read what changed between revisions, and share a link that always shows the current diagram.",
     columns: 2,
     cards: [

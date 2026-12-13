@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   FRAGMENT_KINDS,
   addBranch,
@@ -11,6 +11,7 @@ import {
   moveStep,
   parseAddressKey,
   pathToString,
+  resolveColor,
   removeBranch,
   removeSequence,
   removeStep,
@@ -81,8 +82,9 @@ export function SequenceInspector({
 }) {
   const address = selected === null ? null : parseAddressKey(selected);
   const step = address ? stepAt(sequence, address) : undefined;
+  const messages = sequenceMessages(sequence);
   const number =
-    step?.kind === "message" ? sequenceMessages(sequence).find((m) => m.address.join(".") === selected)?.number : undefined;
+    step?.kind === "message" ? messages.find((m) => m.address.join(".") === selected)?.number : undefined;
   const id = sequence.id;
 
   const move = (delta: -1 | 1) => {
@@ -100,6 +102,69 @@ export function SequenceInspector({
     mutate((d) => removeStep(d, id, address));
     onSelect(null);
   };
+
+  const selectedRow = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    selectedRow.current?.scrollIntoView({ block: "nearest" });
+  }, [selected, readOnly]);
+
+  // Keep the entire sequence navigable while inspecting an individual message.
+  if (readOnly && (!step || step.kind === "message")) {
+    const connection = step && doc.connections[messageConnection(doc.connections, step)];
+    return (
+      <SidePanel resizable defaultWidth={340}>
+        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-5">
+          <Icon.Sequence />
+          <span className="font-semibold">Sequence steps</span>
+          <span className="rounded-md bg-surface-3 px-1.5 text-xs text-ink-2">{messages.length}</span>
+          {step && <IconButton label="Clear step" className="ml-auto" onClick={() => onSelect(null)}><Icon.Close /></IconButton>}
+        </div>
+        <ol className="min-h-0 flex-1 overflow-y-auto p-3">
+          {messages.map(m => {
+            const key = m.address.join(".");
+            const active = selected === key;
+            const kind = KINDS.find(k => k.value === m.step.arrow)!.label;
+            return (
+              <li key={key}>
+                <button type="button" ref={active ? selectedRow : undefined} onClick={() => onSelect(key)} aria-current={active ? "step" : undefined}
+                  className={cx("flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left",
+                    active ? "bg-surface-3" : "hover:bg-surface-2")}>
+                  <span className={cx("grid size-6 shrink-0 place-items-center rounded-lg text-sm font-semibold tabular-nums",
+                    active ? "bg-ink text-surface" : "bg-surface-2 text-ink-3")}>{m.number}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{m.step.label ?? kind}</span>
+                    <span className="mt-0.5 block truncate text-sm text-ink-3">
+                      {nameOf(doc, m.step.from)} → {nameOf(doc, m.step.to)}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 text-xs text-ink-3">{kind}</span>
+                </button>
+              </li>
+            );
+          })}
+          {!messages.length && <li className="p-3 text-ink-3">No messages yet</li>}
+        </ol>
+        {step && (
+          <div key={selected} className="max-h-[48%] shrink-0 overflow-y-auto border-t border-line p-5">
+            <div className="eyebrow">Step {number} · {KINDS.find(k => k.value === step.arrow)!.label} {step.type && `· ${step.type}`}</div>
+            <h3 className="my-2 text-lg font-semibold [overflow-wrap:anywhere]">{step.label ?? "Message"}</h3>
+            {[step.from, step.to].map((path, i) => (
+              <div key={i} className="flex items-center gap-3 py-1.5">
+                <span className="w-10 text-sm text-ink-3">{i ? "To" : "From"}</span>
+                <Participant doc={doc} path={path} />
+              </div>
+            ))}
+            {!connection && step.arrow !== "-->" && pathToString(step.from) !== pathToString(step.to) &&
+              <p className="mt-2 text-sm text-warn">No matching connection in the architecture.</p>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button size="sm" icon={<Icon.Play />} onClick={() => onPlay(number)}>Play from here</Button>
+              {connection && <Button variant="secondary" size="sm" onClick={() => onShowConnection(connectionKey(connection))}>Show connection</Button>}
+            </div>
+          </div>
+        )}
+      </SidePanel>
+    );
+  }
 
   const title =
     step === undefined
@@ -232,6 +297,16 @@ function useComponentOptions(doc: ArchDoc) {
   );
 }
 
+function Participant({ doc, path }: { doc: ArchDoc; path: string[] }) {
+  const component = findComponent(doc, path);
+  return (
+    <span className="flex min-w-0 items-center gap-2 font-medium [overflow-wrap:anywhere]">
+      {component && <Glyph tag={component.type} color={resolveColor(component.color)} icon={component.icon} size={17} className="shrink-0" />}
+      {component?.name ?? pathToString(path)}
+    </span>
+  );
+}
+
 function ComponentSelect({
   doc,
   value,
@@ -247,9 +322,10 @@ function ComponentSelect({
 }) {
   const options = useComponentOptions(doc);
   const c = findComponent(doc, value);
+  if (disabled && c) return <Participant doc={doc} path={value} />;
   return (
     <div className="flex items-center gap-2">
-      {c && <Glyph tag={c.type} color={c.color} icon={c.icon} size={16} className="shrink-0" />}
+      {c && <Glyph tag={c.type} color={resolveColor(c.color)} icon={c.icon} size={16} className="shrink-0" />}
       <select
         aria-label={label}
         disabled={disabled}
@@ -320,7 +396,7 @@ function MessageForm({
         </PropertyRow>
         <PropertyRow label="Type">
           {readOnly ? (
-            <span className="mono text-sm">{step.type ?? "—"}</span>
+            <span className="text-sm">{step.type ?? "—"}</span>
           ) : (
             <CommitInput
               mono
@@ -335,16 +411,13 @@ function MessageForm({
       <Section title="Connection">
         {conn ? (
           <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2">
-            <code className="mono truncate text-sm">
-              {pathToString(conn.source)} {conn.arrow} {pathToString(conn.target)}
-              {conn.type ? <span className="text-ink-3"> @{conn.type}</span> : null}
-              {conn.label ? <span className="text-ink-2"> : “{conn.label}”</span> : null}
-            </code>
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-sm text-accent">
-                <Icon.CheckCircle className="h-3.5 w-3.5" />
-                {step.arrow === "-->" ? "Answers along this connection" : "Travels on this connection"}
-              </span>
+            <div className="font-medium">
+              {findComponent(doc, conn.source)?.name ?? pathToString(conn.source)}
+              <span className="mx-2 text-ink-3">{conn.arrow === "<->" ? "↔" : conn.arrow === "--" ? "—" : "→"}</span>
+              {findComponent(doc, conn.target)?.name ?? pathToString(conn.target)}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm text-ink-2">{[conn.type?.toUpperCase(), conn.label].filter(Boolean).join(" · ")}</span>
               <Button size="sm" variant="ghost" onClick={() => onShowConnection(connectionKey(conn))}>
                 Show on architecture
               </Button>
@@ -512,7 +585,7 @@ function SequenceDetails({
         </PropertyRow>
         <PropertyRow label="ID">
           {readOnly ? (
-            <span className="mono text-sm">{sequence.id}</span>
+            <span className="text-sm">{sequence.id}</span>
           ) : (
             <CommitInput
               key={`id-${sequence.id}`}
@@ -548,7 +621,7 @@ function SequenceDetails({
                   className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-surface-2"
                   style={{ paddingLeft: 6 + m.depth * 14 }}
                 >
-                  <span className="mono w-4 shrink-0 text-right text-xs tabular-nums text-ink-3">{m.number}</span>
+                  <span className="w-4 shrink-0 text-right text-xs tabular-nums text-ink-3">{m.number}</span>
                   <span className="min-w-0 flex-1 truncate">
                     {nameOf(doc, m.step.from)} {m.step.arrow === "-->" ? "⇢" : m.step.arrow === "~>" ? "↝" : "→"}{" "}
                     {nameOf(doc, m.step.to)}
@@ -566,9 +639,9 @@ function SequenceDetails({
             const c = findComponent(doc, p);
             return (
               <li key={pathToString(p)} className="flex items-center gap-2 text-sm">
-                {c ? <Glyph tag={c.type} color={c.color} icon={c.icon} size={16} /> : <Icon.Warning className="h-4 w-4 text-danger" />}
+                {c ? <Glyph tag={c.type} color={resolveColor(c.color)} icon={c.icon} size={16} /> : <Icon.Warning className="h-4 w-4 text-danger" />}
                 <span className="min-w-0 flex-1 truncate">{c?.name ?? pathToString(p)}</span>
-                <span className="mono text-xs text-ink-3">{pathToString(p)}</span>
+                <span className="text-xs text-ink-3">{pathToString(p)}</span>
               </li>
             );
           })}

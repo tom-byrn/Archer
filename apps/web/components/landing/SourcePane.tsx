@@ -83,7 +83,7 @@ export function SourcePane({
   // that end up out of sight are brought to the middle.
   const focusKey = keyOf(focus);
   const markedKey = keyOf(marked);
-  const shown = useRef({ focus: focusKey, marked: markedKey });
+  const shown = useRef({ focus: "", marked: "" });
   useEffect(() => {
     const el = scroller.current;
     const was = shown.current;

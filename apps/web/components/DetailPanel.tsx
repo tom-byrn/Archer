@@ -179,7 +179,7 @@ function SourcesField({
   const remove = (i: number) => onChange(sources.filter((_, j) => j !== i));
   const code = useSourceViewer(repo);
   return (
-    <PropertyRow label={sources.length > 1 ? "Sources" : "Source"} align="start">
+    <PropertyRow label="Source files" align="start">
       <div className="flex flex-col gap-1.5">
         {code.viewer}
         {sources.map((src, i) => {
@@ -259,7 +259,7 @@ function PayloadCard({
   return (
     <div className="mt-2 overflow-hidden rounded-md border border-line first:mt-0">
       <div className="flex h-7 items-center gap-1.5 border-b border-line bg-surface-2 pl-2.5 pr-1">
-        <span className="mono min-w-0 flex-1 truncate text-sm font-semibold">{name}</span>
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{name}</span>
         <Segmented
           mono
           value={fmt}
@@ -381,9 +381,9 @@ function PayloadsSection({
 /** A read-only property, its label lined up with the form's (PropertyRow). */
 function ReadRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[88px_1fr] items-start gap-x-3 py-1">
-      <dt className="min-w-0 truncate text-sm leading-5 text-ink-2">{label}</dt>
-      <dd className="min-w-0 text-base text-ink">{children}</dd>
+    <div className="grid gap-1.5 border-b border-line py-3 last:border-0">
+      <dt className="min-w-0 text-base font-semibold leading-5 text-ink">{label}</dt>
+      <dd className="min-w-0 text-base leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }
@@ -402,7 +402,7 @@ function PayloadReadout({ payload }: { payload: PayloadNode }) {
   return (
     <div className="mt-2 overflow-hidden rounded-md border border-line first:mt-0">
       <div className="flex h-7 items-center gap-1.5 border-b border-line bg-surface-2 pl-2.5 pr-1.5">
-        <span className="mono min-w-0 flex-1 truncate text-sm font-semibold">{payload.name}</span>
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{payload.name}</span>
         <Chip>{format}</Chip>
       </div>
       <div className="bg-[var(--code-bg)]" style={{ maxHeight: 280, overflow: "auto" }}>
@@ -473,15 +473,15 @@ export function ComponentDetails({
     <>
       {code.viewer}
       <Section title="Component">
-        <dl>
+        <dl className={node.shape ? "grid grid-cols-2 gap-x-3 [&>div:nth-child(n+3)]:col-span-full" : undefined}>
           <ReadRow label="Type">
             {node.type === undefined ? (
               <span className="text-ink-3">Untyped</span>
             ) : (
               <span className="flex min-w-0 items-center gap-1.5">
-                <Glyph tag={node.type} color={custom?.color} glyph={custom?.glyph} size={14} className="shrink-0" />
+                <Glyph tag={node.type} color={resolveColor(node.color) ?? custom?.color} glyph={custom?.glyph} size={14} className="shrink-0" />
                 {typeName && <span className="truncate">{typeName}</span>}
-                <span className="mono truncate text-xs text-ink-3">@{node.type}</span>
+                <span className="truncate text-xs text-ink-3">@{node.type}</span>
               </span>
             )}
           </ReadRow>
@@ -493,7 +493,7 @@ export function ComponentDetails({
                   <span className="truncate">{SHAPE_INFO[node.shape].name}</span>
                 ) : (
                   <span className="truncate text-ink-3">
-                    <span className="mono">{node.shape}</span> (unknown, drawn as a box)
+                    <span className="font-medium">{node.shape}</span> (unknown, drawn as a box)
                   </span>
                 )}
               </span>
@@ -507,19 +507,19 @@ export function ComponentDetails({
             )}
           </ReadRow>
           {sources.length > 0 && (
-            <ReadRow label={sources.length > 1 ? "Sources" : "Source"}>
+            <ReadRow label="Source files">
               <ul className="flex flex-col gap-1">
                 {sources.map((src, i) => {
                   const href = sourceHref(src, repo);
                   return (
-                    <li key={`${i}:${src}`}>
+                    <li key={`${i}:${src}`} className="rounded-lg border border-line bg-surface-2 px-3 py-2">
                       {code.canView(src) ? (
                         <span className="flex items-start gap-1">
                           <button
                             type="button"
                             onClick={() => code.view(src)}
                             title="View code"
-                            className="mono min-w-0 break-all text-left text-sm text-accent hover:underline"
+                            className="min-w-0 break-all text-left text-sm text-accent hover:underline"
                           >
                             <Icon.Code className="mr-1 inline h-3 w-3 align-[-1px]" />
                             {src}
@@ -542,13 +542,13 @@ export function ComponentDetails({
                           href={href}
                           target="_blank"
                           rel="noreferrer"
-                          className="mono break-all text-sm text-accent hover:underline"
+                          className="break-all text-sm text-accent hover:underline"
                         >
                           {src}
                           <Icon.External className="ml-1 inline h-3 w-3 align-middle" />
                         </a>
                       ) : (
-                        <span className="mono break-all text-sm">{src}</span>
+                        <span className="break-all text-sm">{src}</span>
                       )}
                     </li>
                   );
@@ -575,8 +575,8 @@ export function ComponentDetails({
           )}
         </dl>
       </Section>
-      {trace && <TraceSection {...trace} />}
       {connections && <ConnectionsReadout {...connections} library={library} />}
+      {trace && <TraceSection {...trace} />}
       {connections && <ComponentSequences doc={connections.doc} path={connections.path} />}
       <PayloadReadouts payloads={node.payloads} />
     </>
@@ -657,9 +657,9 @@ function ConnectionRow({
               <span className="truncate">{farNode.name ?? farNode.id}</span>
             </>
           ) : (
-            <span className="mono truncate text-sm">{farKey}</span>
+            <span className="truncate text-sm">{farKey}</span>
           )}
-          {conn.type && <span className="mono ml-auto shrink-0 pl-2 text-xs text-ink-3">@{conn.type}</span>}
+          {conn.type && <span className="ml-auto shrink-0 pl-2 text-xs text-ink-3">@{conn.type}</span>}
         </span>
         {detail.length > 0 && (
           <span className="block truncate text-xs leading-4 text-ink-3">{detail.join(" · ")}</span>
@@ -672,7 +672,7 @@ function ConnectionRow({
       )}
     </>
   );
-  const row = "flex w-full items-start gap-2 rounded-md px-1.5 py-1 text-left text-base text-ink";
+  const row = "flex w-full items-start gap-2 rounded-lg px-1.5 py-2.5 text-left text-base text-ink";
   const title = `${label}: ${pathToString(conn.source)} ${conn.arrow} ${pathToString(conn.target)}`;
   return onClick ? (
     <li>
@@ -779,7 +779,7 @@ export function PlaneDetails({
             <span className="flex min-w-0 items-center gap-1.5">
               <Glyph tag={plane.type} color={custom?.color} glyph={custom?.glyph} size={14} className="shrink-0" />
               {typeName && <span className="truncate">{typeName}</span>}
-              <span className="mono truncate text-xs text-ink-3">@{plane.type}</span>
+              <span className="truncate text-xs text-ink-3">@{plane.type}</span>
             </span>
           )}
         </ReadRow>
@@ -844,7 +844,7 @@ function Endpoint({
 }) {
   const key = pathToString(path);
   const node = findComponent(doc, path);
-  if (!node) return <span className="mono break-all text-sm">{key}</span>;
+  if (!node) return <span className="break-all text-sm">{key}</span>;
   const custom = library.items.find((t) => t.tag === node.type);
   const name = node.name ?? node.id;
   return (
@@ -863,7 +863,7 @@ function Endpoint({
         className="shrink-0"
       />
       <span className="truncate">{name}</span>
-      {key !== name && <span className="mono truncate text-xs text-ink-3">{key}</span>}
+      {key !== name && <span className="truncate text-xs text-ink-3">{key}</span>}
     </button>
   );
 }
@@ -892,11 +892,11 @@ function ConnectionDetails({
           </ReadRow>
           <ReadRow label="Direction">
             {ARROW_NAMES[conn.arrow]}
-            <span className="mono pl-1.5 text-sm text-ink-3">{conn.arrow}</span>
+            <span className="pl-1.5 text-sm text-ink-3">{conn.arrow}</span>
           </ReadRow>
           <ReadRow label="Type">
             {conn.type ? (
-              <span className="mono text-sm">{conn.type}</span>
+              <span className="text-sm">{conn.type}</span>
             ) : (
               <span className="text-ink-3">Untyped</span>
             )}
@@ -1031,22 +1031,22 @@ function ComponentInspector({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2.5 border-b border-line px-3">
+      <div className="flex min-h-16 shrink-0 items-center gap-2.5 border-b border-line px-4 py-3">
         {(node.type !== undefined || isIcon(node.icon)) && (
           <GlyphSwatch
             tag={node.type}
             color={own ?? custom?.color}
             glyph={custom?.glyph}
             icon={node.icon}
-            box={24}
-            size={15}
+            box={34}
+            size={20}
             background={`${accent}1a`}
             className="rounded-sm"
           />
         )}
         <div className="min-w-0 flex-1 leading-tight" title={node.name ?? node.id}>
-          <div className="truncate text-base font-semibold">{node.name ?? node.id}</div>
-          <div className="mono truncate text-xs text-ink-3">{path}</div>
+          <div className="break-words text-lg font-semibold">{node.name ?? node.id}</div>
+          <div className="truncate text-xs text-ink-3">{path}</div>
         </div>
         {actions.length > 0 && (
           <Menu
@@ -1068,7 +1068,7 @@ function ComponentInspector({
         {node.use !== undefined && files && (
           <div className="m-3 mb-0 rounded-md border border-line bg-surface-2 p-2.5">
             <div className="text-xs font-medium uppercase tracking-wide text-ink-3">Stored in</div>
-            <div className="mono mt-1 flex items-center gap-1.5 break-all text-sm text-ink">
+            <div className="mt-1 flex items-center gap-1.5 break-all text-sm text-ink">
               <Icon.File className="h-3.5 w-3.5 shrink-0 text-accent" />
               {files.fileOf(segments)}
             </div>
@@ -1302,7 +1302,7 @@ function PlaneInspector({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2.5 border-b border-line px-3">
+      <div className="flex min-h-16 shrink-0 items-center gap-2.5 border-b border-line px-4 py-3">
         {plane.type === undefined ? (
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-surface-2 text-ink-2">
             <Icon.Plane className="h-3.5 w-3.5" />
@@ -1312,15 +1312,15 @@ function PlaneInspector({
             tag={plane.type}
             color={custom?.color}
             glyph={custom?.glyph}
-            box={24}
-            size={15}
+            box={34}
+            size={20}
             background={`${accent}1a`}
             className="rounded-sm"
           />
         )}
         <div className="min-w-0 flex-1 leading-tight" title={plane.name ?? plane.id}>
           <div className="truncate text-base font-semibold">{plane.name ?? plane.id}</div>
-          <div className="mono truncate text-xs text-ink-3">plane · {path}</div>
+          <div className="truncate text-xs text-ink-3">plane · {path}</div>
         </div>
         {actions.length > 0 && (
           <Menu
@@ -1450,11 +1450,11 @@ function ConnectionInspector({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3">
-        <span className="mono min-w-0 flex-1 truncate text-sm font-semibold">
-          {pathToString(conn.source)}
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4">
+        <span className="min-w-0 flex-1 truncate text-base font-semibold">
+          {findComponent(doc, conn.source)?.name ?? pathToString(conn.source)}
           <span className="px-1.5 text-ink-3">{conn.arrow === "<->" ? "↔" : conn.arrow === "--" ? "—" : "→"}</span>
-          {pathToString(conn.target)}
+          {findComponent(doc, conn.target)?.name ?? pathToString(conn.target)}
         </span>
         {!readOnly && (
           <>
@@ -1591,7 +1591,7 @@ function MultiInspector({
   ].filter(Boolean);
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3">
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4">
         <span className="min-w-0 flex-1 truncate text-base font-semibold">
           {parts.join(", ")} selected
         </span>
@@ -1644,7 +1644,7 @@ function MultiInspector({
                     <Glyph tag={c.type} size={14} />
                   )}
                   <span className="min-w-0 flex-1 truncate text-sm text-ink">{c.name}</span>
-                  <span className="mono shrink-0 truncate text-xs text-ink-3">{c.path}</span>
+                  <span className="shrink-0 truncate text-xs text-ink-3">{c.path}</span>
                 </button>
               ))}
             </div>
@@ -1702,7 +1702,7 @@ function DockToggle() {
 }
 
 const DockedPanel = ({ children }: { children: ReactNode }) => (
-  <SidePanel resizable defaultWidth={480}>
+  <SidePanel resizable defaultWidth={372}>
     {children}
   </SidePanel>
 );

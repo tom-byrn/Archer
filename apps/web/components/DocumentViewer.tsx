@@ -325,7 +325,7 @@ function DocumentView({
             openRef.kind === "sequence" ? (
               <div className="relative min-h-0 flex-1 overflow-auto bg-ground" style={{ backgroundImage: "radial-gradient(var(--dot) 1px, transparent 1px)", backgroundSize: "20px 20px" }}>
                 <div className="inline-block min-w-full px-10 pb-16 pt-8">
-                  <SequenceDiagram className="mx-auto" doc={derived.doc} sequence={openRef.node as SequenceNode} selected={viewSel} onSelect={setViewSel} />
+                  <SequenceDiagram spacious className="mx-auto" doc={derived.doc} sequence={openRef.node as SequenceNode} selected={viewSel} onSelect={setViewSel} />
                 </div>
               </div>
             ) : (

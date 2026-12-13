@@ -44,7 +44,7 @@ export function SiteFrame({
     >
       {backdrop}
       {/* Flex column so the side rules run to the bottom on short pages. */}
-      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col border-x border-line">
+      <div className="site-column mx-auto flex w-full max-w-6xl flex-1 flex-col border-x border-line">
         <header className="landing-joints flex h-14 items-center gap-5 border-b border-line px-5 sm:px-10">
           {header ?? (
             <>

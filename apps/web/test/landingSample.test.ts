@@ -64,12 +64,12 @@ describe("landing sample", () => {
     }
   });
 
-  // On a 1440px-wide screen the sandbox's canvas is about 688 × 528. Its view
+  // On a 1440px-wide screen the sandbox's canvas is about 690 × 528 with Source open. Its view
   // stage keeps 16px around a diagram and 60px under it for the toolbar
   // (components/landing/SandboxView.tsx). The code pane beside it takes 380px,
   // enough for the sample's longest line plus a scrollbar.
   it("draws each view at 75% or more on a desktop", () => {
-    const box = { w: 688 - 32, h: 528 - 16 - 60 };
+    const box = { w: 690 - 32, h: 528 - 16 - 60 };
     const sizes: Record<string, { width: number; height: number }> = {};
     for (const s of doc.sequences) sizes[s.id] = layoutSequence(s);
     for (const f of doc.flows) sizes[f.id] = layoutFlow(f);

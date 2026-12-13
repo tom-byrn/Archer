@@ -4,16 +4,19 @@ export const AI_SUPPORT_AGENT = `arch "AI Support Agent" v0.2
 
 component widget "Chat Widget" @chat_ui {
   shape browser
+  color sky
   desc "Embedded in the app and the help center. Streams replies as they're written."
 }
 
 component guardrails "Guardrails" @guardrails {
   shape shield
+  color slate
   desc "Checks every turn both ways: prompt injection coming in, PII and off-policy promises going out."
 }
 
 component agent "Support Agent" @agent {
   shape robot
+  color blue
   desc "Answers from the help center, and looks up orders and issues refunds through MCP tools."
   src "services/agent"
   instructions markdown ${FENCE}
@@ -29,16 +32,20 @@ component llm "Claude" @anthropic {
 
 component memory "Conversations" @memory {
   shape cylinder
+  color cyan
   desc "Every conversation, plus a running summary per customer so the next chat picks up where the last one left off."
 }
 
 component evals "Evals" @evals {
   shape gauge
+  color rose
   desc "Nightly: grades a sample of yesterday's conversations for accuracy, tone and policy."
 }
 
 plane tools "MCP Servers" {
   component orders "Orders" @mcp {
+    shape server
+    color blue
     desc "Read-only lookups against the order service."
     tools table ${FENCE}
     | tool        | does                          |
@@ -48,6 +55,7 @@ plane tools "MCP Servers" {
     ${FENCE}
   }
   component refunds "Refunds" @mcp {
+    shape server
     color amber
     desc "Refunds up to $50 inside the return window. Anything bigger waits for a person."
     tools table ${FENCE}
@@ -67,6 +75,7 @@ component team "Support Team" @human_review {
 
 component knowledge "Knowledge Base" @knowledge_base {
   shape book
+  color sky
   component ingest "Ingestion" @worker {
     shape gear
     desc "Re-chunks and re-embeds a help-center article whenever it's published or edited."
@@ -103,6 +112,15 @@ knowledge.retriever -> knowledge.vectors @sql : "similarity"
 refunds -> team @event : "needs approval"
 widget -> guardrails @http : "chat"
 
+sequence refund "Refund request" {
+  widget -> guardrails @http : "Send message"
+  guardrails -> agent @http : "Validate request"
+  agent -> refunds @mcp : "Create refund"
+  refunds --> agent : "Return confirmation"
+  agent --> guardrails : "Check reply"
+  guardrails --> widget : "Stream reply"
+}
+
 layout {
   agent: { at: [15, 8], size: [4, 3] }
   evals: { at: [28, 15], size: [4, 3] }
@@ -116,7 +134,7 @@ layout {
   memory: { at: [21, 15], size: [4, 3] }
   orders: { at: [1, 2], size: [4, 3] }
   refunds: { at: [9, 2], size: [4, 3] }
-  team: { at: [27, 2], size: [4, 3] }
+  team: { at: [26, 2], size: [6, 3] }
   tools: { at: [10, 0], size: [14, 6] }
   widget: { at: [1, 8], size: [4, 3] }
 }

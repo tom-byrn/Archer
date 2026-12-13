@@ -310,18 +310,25 @@ const BUILDERS: Record<Shape, Builder> = {
   }),
 
   server: (x, y, w, h) => {
-    // A rack: the label in the top unit, two more units with status lights below.
-    const unit = clamp(h * 0.17, 5, 16);
-    const rules = [y + h - 2 * unit, y + h - unit];
-    const led = clamp(unit * 0.14, 1, 2);
-    const ledX = x + w - clamp(w * 0.08, 5, 12);
+    // Three separate chassis with ventilation slots and paired status LEDs.
+    const unit = clamp(h * 0.19, 4, 21);
+    const gap = Math.min(4, unit * 0.2);
+    const rows = [y + h - 2 * unit, y + h - unit];
+    const radius = Math.min(6, unit / 4);
+    const led = Math.min(unit * 0.12, w / 30);
+    const lights = x + w - led * 5;
     return {
-      parts: [roundedRect(x, y, w, h, 6)],
-      details: rules.map((ry) => `M${pt(x, ry)}H${r2(x + w)}`).join(""),
-      dots: rules
-        .flatMap((ry) => [dot(ledX, ry + unit / 2, led), dot(ledX - led * 3.2, ry + unit / 2, led)])
-        .join(""),
-      content: { x: x + 8, y: y + 4, w: w - 16, h: rules[0]! - y - 6 },
+      parts: [
+        roundedRect(x, y, w, h - 2 * unit - gap, radius),
+        ...rows.map(top => roundedRect(x, top, w, unit - gap, radius)),
+      ],
+      details: rows.map(top => Array.from({ length: Math.floor(w * 0.45 / 5) }, (_, i) =>
+        `M${pt(x + w * 0.07 + i * 5, top + unit * 0.24)}v${r2(unit * 0.34)}`
+      ).join("")).join(""),
+      dots: rows.flatMap(top => [lights, lights - led * 3.5].map(cx =>
+        dot(cx, top + (unit - gap) / 2, led)
+      )).join(""),
+      content: { x: x + 8, y: y + 3, w: w - 16, h: h - 2 * unit - gap - 6 },
       anchors: NO_ANCHORS,
     };
   },

@@ -1,16 +1,3 @@
-/* Landing page. Colors come from the tokens in globals.css; this file only
-   holds what utilities can't express: the page color, the headline setting,
-   the dither fallback, the one load sequence, the cards' dotted panels, the
-   sandbox's tabs and view fade, and the source pane's changed-line flash,
-   spotlight and marked lines. */
-
-/* The landing sits on its own page color (black in dark mode). Setting --bg
-   carries it to everything filled with the page color: the diamond joints,
-   the text on primary buttons and on the inverse agents panel. */
-.landing-page {
-  --bg: var(--landing-bg);
-}
-
 .landing-headline {
   font-family: var(--font-newsreader), Georgia, "Times New Roman", serif;
   font-weight: 500;
@@ -19,28 +6,106 @@
   text-wrap: balance;
 }
 
-/* --landing-fade at the top of the box fading into the page over
-   --dither-length of it (grey to black in dark mode). The dithered version is
-   drawn over it by Dither; this smooth one covers first paint. The middle stop
-   follows the shader's curve. */
-.landing-dither {
-  background: linear-gradient(
-    180deg,
-    var(--landing-fade) 0%,
-    color-mix(in srgb, var(--landing-fade) 30%, var(--landing-bg))
-      calc(var(--dither-length) * 0.53),
-    var(--landing-bg) var(--dither-length)
-  );
+/* The public demo shares the editor palette. Leave the documentation shell alone. */
+.landing-page .site-column {
+  border-inline: none;
 }
-
-.landing-wordmark {
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-size: clamp(72px, 26.5vw, 340px);
-  line-height: 0.74;
-  letter-spacing: -0.04em;
-  color: color-mix(in srgb, var(--ink) 11%, transparent);
-  user-select: none;
+.landing-page .landing-joints::before,
+.landing-page .landing-joints::after {
+  display: none;
+}
+.landing-page header.landing-joints {
+  height: 68px;
+  gap: 12px;
+}
+.landing-page header nav a {
+  font-size: 13px;
+  font-weight: 500;
+}
+.landing-page .landing-headline {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -.05em;
+  font-size: clamp(32px, 4vw, 44px);
+  line-height: 1.1;
+}
+.landing-page h1.landing-headline {
+  max-width: 13em;
+  font-size: clamp(36px, 7.8vw, 72px);
+  line-height: 1.02;
+  letter-spacing: -.065em;
+}
+.landing-hero::before,
+.landing-traces {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+}
+.landing-hero::before {
+  content: "";
+  width: 100vw;
+  height: 90%;
+  background: radial-gradient(ellipse at 50% 10%, var(--bg) 26%, transparent 65%),
+    radial-gradient(circle, var(--dot) .8px, transparent 1px) center / 24px 24px;
+  mask-image: linear-gradient(transparent, black 16%, black 57%, transparent);
+}
+.landing-traces {
+  width: clamp(1160px, 100vw, 1540px);
+  color: color-mix(in srgb, var(--ink-3) 34%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 16%, black 84%, transparent);
+}
+.landing-announcement {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 100px;
+  background: var(--surface);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: var(--shadow-sm);
+}
+.landing-announcement:hover {
+  border-color: var(--line-2);
+  color: var(--ink);
+}
+.landing-actions > :is(button,a) {
+  height: 44px;
+  border-radius: 10px;
+  padding-inline: 20px;
+  font-size: 14px;
+}
+.landing-sandbox {
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+}
+.landing-stage {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+}
+@media (min-width: 1024px) {
+  .landing-stage {
+    grid-template-columns: 220px minmax(0,1fr);
+  }
+  .landing-stage.show-source {
+    grid-template-columns: 380px minmax(0,1fr);
+  }
+}
+@media (max-width: 900px) {
+  .landing-traces { display: none; }
+}
+@media (max-width: 639px) {
+  .landing-page header.landing-joints { padding-inline: 14px; gap: 4px; }
+  .landing-page header .ml-auto { gap: 2px; }
+  .landing-actions > :is(button,a) { padding-inline: 12px; font-size: 13px; }
+  .landing-sandbox { border-radius: 12px; }
 }
 
 .landing-source-line {
@@ -160,13 +225,6 @@
   color: var(--bg);
 }
 
-/* Connectors read as ink on the landing canvas, and go all the way to black
-   (white in dark mode) under the pointer. */
-.landing-canvas {
-  --edge: var(--ink);
-  --edge-strong: #000;
-}
-
 /* A catalog glyph on its tinted tile (illustrations.tsx). The tile carries
    the type's color for both themes inline; picking one here keeps it right
    from the first paint. */
@@ -223,9 +281,6 @@
   height: 46%;
 }
 
-:root[data-theme="dark"] .landing-canvas {
-  --edge-strong: #fff;
-}
 :root[data-theme="dark"] .landing-inverse {
   --bg: var(--ink);
   border-color: var(--line);
@@ -234,4 +289,13 @@
 :root[data-theme="dark"] .landing-type-tile,
 :root[data-theme="dark"] .landing-glyph-tile {
   --type: var(--type-dark);
+}
+.landing-wordmark {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(72px, 26.5vw, 340px);
+  line-height: 0.74;
+  letter-spacing: -0.04em;
+  color: color-mix(in srgb, var(--ink) 11%, transparent);
+  user-select: none;
 }

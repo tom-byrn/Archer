@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { CSSProperties } from "react";
 import { ImageResponse } from "next/og";
-import { autoLayout, canvasAt, layoutMap, parse, pathToString, shapeOf } from "@archer/lang";
+import { autoLayout, canvasAt, layoutMap, parse, pathToString, resolveColor, shapeOf } from "@archer/lang";
 import { GLYPHS, GLYPH_VIEWBOX, lookupType } from "@archer/catalog";
 import { HEADLINE, PREVIEW_LEDE } from "@/lib/landingCopy";
 import { LANDING_SAMPLE } from "@/lib/landingSample";
@@ -11,7 +11,7 @@ import { displayColor, mix } from "@/lib/svg";
 
 /**
  * The link preview: the landing page's first screen. Same words, same faces
- * (Newsreader headline, Playfair wordmark, Inter body) and the sandbox's
+ * (Playfair wordmark, Inter headline and body) and the sandbox's
  * starting diagram drawn the way the canvas draws it (components/nodes.tsx).
  */
 
@@ -20,41 +20,31 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 // Literal colors: the dark-theme tokens from globals.css (no CSS variables here).
-const GROUND = "#121315";
-const SURFACE = "#161719";
-const INK = "#ecebe7";
-const INK_2 = "#a5a19a";
-const INK_3 = "#6d6963";
-const LINE = "#26292d";
-const LINE_2 = "#383c42";
+const GROUND = "#101114";
+const SURFACE = "#16171a";
+const INK = "#f2f4f7";
+const INK_2 = "#c2c6ce";
+const INK_3 = "#969daa";
+const LINE = "#292c32";
+const LINE_2 = "#40444c";
 // An untyped plane: --surface-2 at half strength over the canvas ground.
 const PLANE = "#17181b";
-// Connectors read as ink on the landing canvas (`.landing-canvas` in landing.css).
-const EDGE = INK;
 
-const NEWSREADER = "Newsreader";
 const PLAYFAIR = "Playfair Display";
 const INTER = "Inter";
-const MONO = "Geist Mono";
 
-// Static instances of the site's Google Fonts (Newsreader at opsz 72, the
-// headline's optical size); Satori cannot read variable axes or woff2. Read
-// from the source tree: the image is rendered at build time, in apps/web.
+// Static instances of the site's fonts for Satori.
 const font = (file: string) => readFile(join(process.cwd(), "app/welcome/fonts", file));
 const loadFonts = async () => {
-  const [newsreader, playfair, inter, interSemibold, mono] = await Promise.all([
-    font("Newsreader-500-opsz72.ttf"),
+  const [playfair, inter, interSemibold] = await Promise.all([
     font("PlayfairDisplay-700.ttf"),
     font("Inter-400.ttf"),
     font("Inter-600.ttf"),
-    font("GeistMono-400.ttf"),
   ]);
   return [
-    { name: NEWSREADER, data: newsreader, weight: 500 as const, style: "normal" as const },
     { name: PLAYFAIR, data: playfair, weight: 700 as const, style: "normal" as const },
     { name: INTER, data: inter, weight: 400 as const, style: "normal" as const },
     { name: INTER, data: interSemibold, weight: 600 as const, style: "normal" as const },
-    { name: MONO, data: mono, weight: 400 as const, style: "normal" as const },
   ];
 };
 
@@ -92,6 +82,7 @@ interface Region {
   h: number;
 }
 interface Edge {
+  color: string;
   d: string;
   head: string;
   chip: { x: number; y: number; protocol?: string; label?: string } | null;
@@ -175,13 +166,13 @@ const diagram = () => {
     const [sw, sh] = layout.get(c.id)?.size ?? [4, 3];
     const type = lookupType(c.type);
     const typed = c.type !== undefined;
-    const color = displayColor(type?.color ?? "#8a8479", true);
+    const color = displayColor(resolveColor(c.color) ?? type?.color ?? "#8a8479", true);
     const shape = shapeOf(c);
     const geo = shape === "box" ? undefined : shapeGeometry(shape, sw * CANVAS_CELL, sh * CANVAS_CELL);
     return {
       id: c.id,
       name: c.name ?? c.id,
-      type: c.type ?? "component",
+      type: type?.name ?? c.type ?? "component",
       x: ax * CELL,
       y: ay * CELL,
       w: sw * CELL,
@@ -211,7 +202,7 @@ const diagram = () => {
       c.type !== undefined || c.label !== undefined
         ? { x: mid[0], y: mid[1], protocol: c.type, label: c.label }
         : null;
-    edges.push({ d, head, chip });
+    edges.push({ d, head, chip, color: t.color });
   }
   const all = [...regions, ...boxes];
   const width = Math.max(...all.map((b) => b.x + b.w));
@@ -237,7 +228,7 @@ const NAME: CSSProperties = {
   textOverflow: "ellipsis",
 };
 const TAG: CSSProperties = {
-  fontFamily: MONO,
+  fontFamily: INTER,
   fontSize: 9,
   lineHeight: 1.15,
   color: INK_3,
@@ -401,7 +392,7 @@ function Chip({ chip }: { chip: NonNullable<Edge["chip"]> }) {
         }}
       >
         {chip.protocol !== undefined && (
-          <span style={{ fontFamily: MONO, color: INK_2 }}>{chip.protocol}</span>
+          <span style={{ fontFamily: INTER, color: INK_2 }}>{chip.protocol}</span>
         )}
         {chip.protocol !== undefined && chip.label !== undefined && (
           <span style={{ fontFamily: INTER, color: INK_3 }}>·</span>
@@ -429,7 +420,8 @@ function Sandbox({ width, height }: { width: number; height: number }) {
         height,
         border: `1px solid ${LINE_2}`,
         background: SURFACE,
-        boxShadow: "0 12px 40px rgba(0, 0, 0, 0.5)",
+        borderRadius: 14,
+        overflow: "hidden",
       }}
     >
       <div
@@ -439,12 +431,12 @@ function Sandbox({ width, height }: { width: number; height: number }) {
           height: header,
           padding: "0 14px",
           borderBottom: `1px solid ${LINE}`,
-          fontFamily: MONO,
+          fontFamily: INTER,
           fontSize: 12,
           color: INK_2,
         }}
       >
-        architecture.arch
+        Architecture
       </div>
       <div
         style={{
@@ -468,10 +460,10 @@ function Sandbox({ width, height }: { width: number; height: number }) {
             style={{ position: "absolute", left: 0, top: 0 }}
           >
             {edges.map((e, i) => (
-              <path key={i} d={e.d} fill="none" stroke={EDGE} strokeWidth={1.5} />
+              <path key={i} d={e.d} fill="none" stroke={e.color} strokeWidth={1.5} />
             ))}
             {edges.map((e, i) => (
-              <polygon key={i} points={e.head} fill={EDGE} />
+              <polygon key={i} points={e.head} fill={e.color} />
             ))}
           </svg>
           {edges.map((e, i) => e.chip && <Chip key={i} chip={e.chip} />)}
@@ -483,24 +475,8 @@ function Sandbox({ width, height }: { width: number; height: number }) {
 
 /* ---------------------------------------------------------------- Page */
 
-/** Diamond where a rule crosses the column's side rule (`.landing-joints`). */
-const Joint = ({ left, top }: { left: number; top: number }) => (
-  <div
-    style={{
-      position: "absolute",
-      left: left - 4.5,
-      top: top - 4.5,
-      width: 8,
-      height: 8,
-      transform: "rotate(45deg)",
-      border: `1px solid ${LINE_2}`,
-      background: "#000",
-    }}
-  />
-);
-
 export default async function OpengraphImage() {
-  const { width, height } = size;
+  const { width } = size;
   const col = { left: 40, right: width - 40 };
   const header = 88;
   // Clear of the right rule, with room between it and the headline.
@@ -513,22 +489,14 @@ export default async function OpengraphImage() {
           display: "flex",
           width: "100%",
           height: "100%",
-          backgroundColor: "#000",
-          backgroundImage:
-            "radial-gradient(ellipse 70% 65% at 50% 45%, #181818 0%, #0a0a0a 60%, #000 100%)",
+          backgroundColor: "#101113",
           color: INK,
           fontFamily: INTER,
         }}
       >
-        {/* The landing's ruled column. */}
-        <div style={{ position: "absolute", left: col.left, top: 0, width: 1, height, background: LINE }} />
-        <div style={{ position: "absolute", left: col.right, top: 0, width: 1, height, background: LINE }} />
         <div
           style={{ position: "absolute", left: col.left, top: header, width: col.right - col.left, height: 1, background: LINE }}
         />
-        <Joint left={col.left} top={header} />
-        <Joint left={col.right} top={header} />
-
         {/* Header: wordmark and nav. */}
         <div
           style={{
@@ -574,11 +542,11 @@ export default async function OpengraphImage() {
         >
           <div
             style={{
-              fontFamily: NEWSREADER,
-              fontWeight: 500,
-              fontSize: 62,
+              fontFamily: INTER,
+              fontWeight: 600,
+              fontSize: 60,
               lineHeight: 1.03,
-              letterSpacing: "-0.012em",
+              letterSpacing: "-0.055em",
               color: INK,
             }}
           >

@@ -12,16 +12,26 @@ const BODY = `arch "Acme" v0.2
 component web "Web app" @vercel.nextjs {
   shape browser
 }
-component auth "Auth" @clerk
+component auth "Auth" @clerk {
+  shape shield
+  color amber
+}
 
 plane backend "Backend" {
-  component api "API" @vercel.functions
+  component api "API" @vercel.functions {
+    shape server
+    color blue
+  }
   component db "Postgres" @supabase.postgres {
     shape cylinder
+    color cyan
   }
 }
 
-component billing "Billing" @stripe
+component billing "Billing" @stripe {
+  shape cloud
+  color rose
+}
 
 web -> api @http
 web -> auth @http : "sign in"

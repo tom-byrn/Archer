@@ -122,3 +122,28 @@ a.z -> b
     ]);
   });
 });
+
+describe("shared ports", () => {
+  it("orders the ports by their destinations, independent of declaration order", () => {
+    const { edges } = toFlow(parse(`arch "Ports" v0.2
+component api "API"
+component upper "Upper" {
+  color blue
+}
+component lower "Lower"
+
+api -> lower @http
+api -> upper @http
+
+layout {
+  api: { at: [0, 3], size: [4, 3] }
+  upper: { at: [12, 0], size: [4, 3] }
+  lower: { at: [12, 6], size: [4, 3] }
+}
+`).doc);
+    expect(edges[0]?.sourceHandle).toEqual(edges[1]?.sourceHandle);
+    expect(edges[0]?.data?.sourceOffset).toBeGreaterThan(0);
+    expect(edges[1]?.data?.sourceOffset).toBeLessThan(0);
+    expect(edges[1]?.data?.tint).toBe("#3b82f6");
+  });
+});

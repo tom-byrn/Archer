@@ -111,6 +111,7 @@ import {
 import { FeedbackDialog } from "./FeedbackDialog";
 import { EditorTour } from "./Tour";
 import { LogoProvider } from "./logos";
+import { Explorer } from "./Explorer";
 import { Palette } from "./Palette";
 import { SequenceNavContext, type SequenceNav } from "./InSequences";
 import { SequenceInspector } from "./SequenceInspector";
@@ -382,6 +383,23 @@ export function Editor(props: EditorProps) {
   );
 }
 
+// Save the suggested shape on creation so exports and every reader agree.
+// An explicit shape (including box) always wins.
+function suggestedShape(tag?: string): Shape | undefined {
+  if (tag === "mcp") return "server";
+  if (tag === "browser" || tag === "chat_ui") return "browser";
+  if (tag === "agent") return "robot";
+  if (tag === "guardrails") return "shield";
+  if (tag === "knowledge_base") return "book";
+  switch (lookupType(tag)?.glyph) {
+    case "server": return "server";
+    case "database": return "cylinder";
+    case "queue": return "queue";
+    case "user": return "person";
+    default: return undefined;
+  }
+}
+
 function EditorView({ initialSource, library, session, tour }: EditorProps) {
   // Everything that saves, shares or exports checks `stored`; a sandbox has none of it.
   const stored = session.kind === "document" ? session : null;
@@ -464,8 +482,8 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
     },
     [rootFile],
   );
-  // The component palette (left sidebar) starts closed every time the editor
-  // opens, so the canvas gets the whole width until it's asked for.
+  // The Explorer and the add palette share the desktop sidebar.
+  const [exploring, setExploring] = useState(true);
   const [componentsOpen, setComponentsOpen] = useState(false);
   const [palette, setPalette] = useState<PaletteMode | null>(null);
   const [menu, setMenu] = useState<{ target: ContextTarget; at: { x: number; y: number } } | null>(
@@ -567,6 +585,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       if (!first) return;
       setView({ kind: "architecture" });
       setFocus([]);
+      setSel(NONE);
       setStepSel(null);
       setPlayback(null);
       setFlowPlay({ id, path: [first], playing: true });
@@ -590,6 +609,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
         const i = step === undefined ? 0 : Math.max(0, sequenceMessages(seq).findIndex((x) => x.number === step));
         setView({ kind: "architecture" });
         setFocus([]);
+        setSel(NONE);
         setStepSel(null);
         setFlowPlay(null);
         setPlayback({ id, step: i, playing: true });
@@ -761,7 +781,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       onDropType: (tag, pos, shape) => {
         const added = mutateWith((d) => {
           const target = resolveDropTarget(d, pos, { base: liveFocus, nest: true });
-          const r = addComponent(d, target.scope, { type: tag, shape, plane: target.plane, at: target.at });
+          const r = addComponent(d, target.scope, { type: tag, shape: shape ?? suggestedShape(tag), plane: target.plane, at: target.at });
           return { doc: r.doc, value: target.at ? null : target.scope };
         });
         if (added) notify(`Added inside ${nameOf(added)}`);
@@ -858,7 +878,10 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   const pickerOpened = useCallback(() => setPickerFor(null), []);
 
   /** Select a component that was just made (edit mode: its form opens to name it). */
-  const selectNew = useCallback((path: string) => setSel(only(path)), []);
+  const selectNew = useCallback((path: string) => {
+    setSel(only(path));
+    setReveal((r) => ({ paths: [path], nonce: (r?.nonce ?? 0) + 1 }));
+  }, []);
 
   const addFromPalette = useCallback(
     (tag: string | undefined, shape?: Shape) => {
@@ -867,8 +890,8 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       const path = mutateWith((d) => {
         const target = point ? resolveDropTarget(d, point, { base: liveFocus }) : null;
         const r = target
-          ? addComponent(d, target.scope, { type: tag, shape, plane: target.plane, at: target.at })
-          : addComponent(d, liveFocus, { type: tag, shape });
+          ? addComponent(d, target.scope, { type: tag, shape: shape ?? suggestedShape(tag), plane: target.plane, at: target.at })
+          : addComponent(d, liveFocus, { type: tag, shape: shape ?? suggestedShape(tag) });
         return { doc: r.doc, value: r.path.join(".") };
       });
       if (path) selectNew(path);
@@ -1379,6 +1402,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
 
   /** Find / go to: open the canvas it's on, select it, and pan to it. */
   const goTo = (path: string) => {
+    if (liveView.kind !== "architecture") goToView({ kind: "architecture" });
     const scope = path.split(".").slice(0, -1);
     if (scope.join(".") !== liveFocus.join(".")) setFocus(scope);
     setDiffView(null);
@@ -1822,8 +1846,19 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
 
   return (
     <SequenceNavContext.Provider value={sequenceNav}>
-    <div className="flex h-dvh flex-col overscroll-none bg-bg">
-      <header className="flex h-10 shrink-0 items-center gap-1 border-b border-line bg-surface px-2">
+    <div className="arch-editor flex h-dvh flex-col overscroll-none bg-bg">
+      <header className="flex h-11 md:h-14 shrink-0 items-center gap-1 border-b border-line bg-surface px-2 md:px-4">
+        {!codeOpen && !panel && (
+          <span className="hidden lg:contents">
+            <IconButton label="Toggle explorer" active={exploring && !componentsOpen}
+              onClick={() => {
+                setExploring(!exploring || componentsOpen);
+                setComponentsOpen(false);
+              }}>
+              <Icon.Sidebar />
+            </IconButton>
+          </span>
+        )}
         <Link
           href={back.href}
           className="flex h-7 shrink-0 items-center gap-2 rounded-md px-1.5 transition-colors hover:bg-surface-2"
@@ -1850,7 +1885,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
           onChange={goToView}
           onNew={editable ? () => setNewView("sequence") : undefined}
         />
-        {!stored && <Chip className="ml-1 shrink-0">Sandbox</Chip>}
+        {!stored && <span className="hidden md:contents"><Chip className="ml-1 shrink-0">Sandbox</Chip></span>}
         <IconButton
           label={
             derived.valid
@@ -2010,6 +2045,11 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       </header>
 
       <div className="flex min-h-0 flex-1">
+        {exploring && !codeOpen && !panel && !(editable && componentsOpen && liveView.kind === "architecture") && (
+          <Explorer doc={derived.doc} view={liveView} library={library} selected={selectedPath}
+            onGo={goTo} onView={goToView} onSearch={() => openPalette("find")}
+            onLibrary={editable && liveView.kind === "architecture" ? toggleComponents : undefined} />
+        )}
         <Palette
           open={editable && componentsOpen && liveView.kind === "architecture"}
           onAdd={addFromPalette}
@@ -2374,7 +2414,10 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
             editing={editing}
             readOnly={!editable}
             mutate={mutate}
-            onSelect={setSelection}
+            onSelect={(next) => {
+              if (next && next.kind !== "connection" && !editing && !diff) goTo(next.path);
+              else setSelection(next);
+            }}
             spotlight={spotlit}
             onSpotlight={(key) =>
               setSpotlight(key === null || selectedPath === null ? null : { path: selectedPath, key })

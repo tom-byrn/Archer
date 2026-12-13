@@ -49,7 +49,7 @@ export type SandboxSelection =
   | { kind: "node"; name: string; type?: string }
   | { kind: "edge"; name: string; type?: string };
 
-/** Floating bar over the sandbox canvas: retype the selected box, or retype/delete the selected arrow. */
+/** Toolbar below the sandbox canvas: retype the selected box, or retype/delete the selected arrow. */
 export function SandboxInspector({
   selection,
   onSetType,
@@ -60,11 +60,11 @@ export function SandboxInspector({
   onDelete?: () => void;
 }) {
   return (
-    <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex justify-center">
-      <div className="pointer-events-auto flex max-w-full items-start gap-2 rounded-md border border-line-2 bg-surface px-2 py-1.5 shadow-md">
-        <span className="mono flex h-6 shrink-0 items-center text-xs text-ink-3">{selection.name}</span>
-        <span className="mt-1 h-4 w-px shrink-0 bg-line" />
-        <div className="flex flex-wrap gap-0.5">
+    <div className="shrink-0 border-t border-line bg-surface px-3 py-2">
+      <div className="flex flex-wrap items-start gap-2 md:flex-nowrap">
+        <span className="flex h-6 shrink-0 items-center px-1 text-sm font-medium text-ink">{selection.name}</span>
+        <span className="mt-1 hidden h-4 w-px shrink-0 bg-line md:block" />
+        <div className="flex flex-1 flex-wrap gap-0.5 max-md:order-last max-md:min-w-full">
           {selection.kind === "node"
             ? SANDBOX_TYPES.map((tag) => (
                 <Option key={tag} active={selection.type === tag} onClick={() => onSetType(tag)}>
@@ -74,14 +74,14 @@ export function SandboxInspector({
               ))
             : SANDBOX_CONNECTION_TYPES.map((t) => (
                 <Option key={t} active={selection.type === t} onClick={() => onSetType(t)}>
-                  <span className="mono">{t}</span>
+                  <span className="uppercase">{t}</span>
                 </Option>
               ))}
         </div>
         {onDelete && (
           <>
-            <span className="mt-1 h-4 w-px shrink-0 bg-line" />
-            <IconButton label="Delete arrow" size="sm" onClick={onDelete} className="shrink-0">
+            <span className="mt-1 hidden h-4 w-px shrink-0 bg-line md:block" />
+            <IconButton label="Delete arrow" size="sm" onClick={onDelete} className="ml-auto shrink-0">
               <Icon.Trash />
             </IconButton>
           </>

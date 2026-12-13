@@ -23,9 +23,8 @@ const STEPS: { title: string; body: string; visual: ReactNode }[] = [
 export function HowItWorks() {
   return (
     <Section id="how">
-      <SectionHeader eyebrow="How it works" title="Your agent maps the code. You review the diagram.">
-        Archer works with the coding agent you already use, and the diagram starts from the code you
-        have.
+      <SectionHeader eyebrow="How it works" title="From repository to diagram.">
+        Give your coding agent the setup prompt. It maps your repository and you review each change on the canvas.
       </SectionHeader>
       <div className="grid gap-x-6 gap-y-12 pt-12 sm:pt-16 lg:grid-cols-3">
         {STEPS.map((step) => (

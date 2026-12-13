@@ -578,3 +578,47 @@ button.arch-nested:hover {
     max-height: 16px;
   }
 }
+
+/* Colour follows the destination. Weight and contrast also identify a route. */
+.arch-editor .arch-shape {
+  filter: drop-shadow(0 3px 4px #0001);
+}
+.arch-editor .arch-node-shape.arch-shape-typed:not([class*="arch-diff"]) {
+  --shape-fill: color-mix(in srgb, var(--shape-accent) 9%, var(--surface));
+}
+.arch-editor .arch-shape-dot {
+  fill: var(--shape-accent, var(--shape-stroke));
+}
+.arch-editor .arch-node-label {
+  letter-spacing: -.02em;
+  font-size: 14px;
+}
+.arch-editor .arch-node-label + div {
+  margin-top: 4px;
+}
+.arch-editor .react-flow__edge .arch-edge-path:not([class*="arch-edge-diff"]) {
+  stroke: var(--route, var(--edge));
+  stroke-width: 1.8;
+}
+.arch-editor .react-flow__edge .arch-edge-arrow:not([class*="arch-edge-diff"]) {
+  fill: var(--route, var(--edge));
+}
+.arch-editor .react-flow__edge:is(.selected, :hover) .arch-edge-path,
+.arch-editor .react-flow__edge .arch-edge-path.arch-edge-highlighted {
+  stroke-width: 3.5;
+}
+.arch-editor .arch-edge-chip:not([class*="arch-edge-diff"]) {
+  color: color-mix(in srgb, var(--route, var(--ink)) 62%, var(--ink));
+  border-color: color-mix(in srgb, var(--route, var(--ink-3)) 44%, var(--line));
+  box-shadow: var(--shadow-sm);
+}
+.arch-editor .arch-focused .react-flow__node.dim {
+  opacity: .33;
+}
+.arch-editor .arch-focused .react-flow__edge.dim {
+  opacity: .14;
+}
+.arch-editor .arch-focused .arch-edge-chip.dim {
+  opacity: 0;
+  pointer-events: none;
+}

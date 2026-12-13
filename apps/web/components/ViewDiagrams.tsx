@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useRef, useState } from "react";
-import { findComponent, type ArchDoc, type FlowNode, type MachineNode, type ModelNode } from "@archer/lang";
+import { resolveColor, findComponent, type ArchDoc, type FlowNode, type MachineNode, type ModelNode } from "@archer/lang";
 import {
   ENTITY_HEAD,
   FIELD_ROW,
@@ -166,7 +166,7 @@ function EdgeLabels({ routes, selected, onSelect }: { routes: RoutedEdge[]; sele
             type="button"
             onClick={() => onSelect?.(edgeKey(r.index))}
             className={cx(
-              "absolute -translate-y-1/2 whitespace-nowrap rounded-sm bg-ground px-1 text-xs",
+              "absolute -translate-y-1/2 whitespace-nowrap rounded-md border border-line bg-surface px-2 py-0.5 text-xs shadow-sm",
               selected === edgeKey(r.index) ? "font-semibold text-accent" : "text-ink-2",
             )}
             style={{ left: r.label.x, top: r.label.y }}
@@ -225,7 +225,7 @@ export function FlowDiagram({ doc, flow, selected, onSelect, className, placed, 
               <span className="text-ink-3">No lane</span>
             ) : (
               <>
-                {c && <Glyph tag={c.type} color={c.color} icon={c.icon} size={18} className="shrink-0" />}
+                {c && <Glyph tag={c.type} color={resolveColor(c.color)} icon={c.icon} size={18} className="shrink-0" />}
                 <span className={cx("min-w-0 truncate font-medium", c ? "text-ink" : "text-danger")}>{c?.name ?? key}</span>
               </>
             )}
@@ -272,7 +272,7 @@ export function FlowDiagram({ doc, flow, selected, onSelect, className, placed, 
             type="button"
             {...bound}
             className={cx(
-              "absolute flex items-center justify-center rounded-lg border bg-surface px-3 text-center text-sm leading-tight text-ink shadow-sm",
+              "absolute flex items-center justify-center rounded-xl border bg-surface px-3 text-center text-sm font-medium leading-tight text-ink shadow-md",
               on ? "border-accent ring-1 ring-accent" : "border-line-2",
             )}
             style={{ ...bound.style, left: b.x, top: b.y, width: b.w, height: b.h }}
@@ -315,7 +315,7 @@ export function StatesDiagram({ doc, machine, selected, onSelect, className, pla
       {machine.of && (
         <div className="absolute left-8 top-2 flex items-center gap-1.5 text-xs text-ink-3">
           States of
-          {of && <Glyph tag={of.type} color={of.color} icon={of.icon} size={14} />}
+          {of && <Glyph tag={of.type} color={resolveColor(of.color)} icon={of.icon} size={14} />}
           <span className={of ? "text-ink-2" : "text-danger"}>{of?.name ?? machine.of.join(".")}</span>
         </div>
       )}
@@ -330,7 +330,7 @@ export function StatesDiagram({ doc, machine, selected, onSelect, className, pla
             type="button"
             {...bound}
             className={cx(
-              "absolute flex items-center justify-center rounded-full bg-surface px-4 text-sm font-medium text-ink shadow-sm",
+              "absolute flex items-center justify-center rounded-full bg-surface px-4 text-sm font-semibold text-ink shadow-md",
               s.final ? "border-[3px] border-double" : "border",
               on ? "border-accent ring-1 ring-accent" : "border-line-2",
               current === s.id && "bg-accent-soft",
@@ -378,7 +378,7 @@ export function ModelDiagram({ doc, model, selected, onSelect, className, placed
       {model.on && (
         <div className="absolute left-8 top-2 flex items-center gap-1.5 text-xs text-ink-3">
           Model of
-          {on && <Glyph tag={on.type} color={on.color} icon={on.icon} size={14} />}
+          {on && <Glyph tag={on.type} color={resolveColor(on.color)} icon={on.icon} size={14} />}
           <span className={on ? "text-ink-2" : "text-danger"}>{on?.name ?? model.on.join(".")}</span>
         </div>
       )}
@@ -392,28 +392,28 @@ export function ModelDiagram({ doc, model, selected, onSelect, className, placed
             type="button"
             {...bound}
             className={cx(
-              "absolute flex flex-col overflow-hidden rounded-lg border bg-surface text-left shadow-sm",
+              "absolute flex flex-col overflow-hidden rounded-xl border bg-surface text-left shadow-md",
               sel ? "border-accent ring-1 ring-accent" : "border-line-2",
             )}
             style={{ ...bound.style, left: b.x, top: b.y, width: b.w, height: b.h }}
           >
             <span className="flex shrink-0 items-center gap-2 border-b border-line bg-surface-2 px-3 text-sm font-semibold text-ink" style={{ height: ENTITY_HEAD }}>
               <span className="truncate">{e.name ?? e.id}</span>
-              {e.name !== undefined && <span className="mono ml-auto text-xs font-normal text-ink-3">{e.id}</span>}
+              {e.name !== undefined && <span className="ml-auto text-xs font-normal text-ink-3">{e.id}</span>}
             </span>
             {e.fields.length === 0 ? (
               <span className="px-3 text-xs text-ink-3" style={{ lineHeight: `${FIELD_ROW}px` }}>No fields</span>
             ) : (
               e.fields.map((f) => (
                 <span key={f.name} className="flex items-center gap-2 px-3 text-xs" style={{ height: FIELD_ROW }}>
-                  <span className={cx("mono min-w-0 truncate", f.pk ? "font-semibold text-ink" : "text-ink")}>
+                  <span className={cx("min-w-0 truncate", f.pk ? "font-semibold text-ink" : "text-ink")}>
                     {f.name}
                     {f.optional && <span className="text-ink-3">?</span>}
                   </span>
-                  {f.pk && <span className="rounded-xs bg-accent-soft px-1 text-xs text-accent">PK</span>}
-                  {f.ref && <span className="rounded-xs bg-surface-3 px-1 text-xs text-ink-2">FK</span>}
-                  {f.unique && !f.pk && <span className="rounded-xs bg-surface-3 px-1 text-xs text-ink-2">UQ</span>}
-                  <span className="mono ml-auto shrink-0 text-ink-3">{f.type}</span>
+                  {f.pk && <span className="rounded-md bg-accent-soft px-1.5 text-xs font-medium text-accent">PK</span>}
+                  {f.ref && <span className="rounded-md bg-surface-3 px-1.5 text-xs text-ink-2">FK</span>}
+                  {f.unique && !f.pk && <span className="rounded-md bg-surface-3 px-1.5 text-xs text-ink-2">UQ</span>}
+                  <span className="ml-auto shrink-0 text-ink-3">{f.type}</span>
                 </span>
               ))
             )}

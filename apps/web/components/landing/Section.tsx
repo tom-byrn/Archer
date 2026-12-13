@@ -5,7 +5,7 @@ import { Icon, cx } from "../ui";
 /** One band of the landing page: a ruled row of the column, with the page's section rhythm. */
 export function Section({ id, children }: { id?: string; children: ReactNode }) {
   return (
-    <section id={id} className="landing-joints border-b border-line px-5 py-16 sm:px-10 sm:py-24 lg:py-28">
+    <section id={id} className="landing-joints border-b border-line px-5 py-14 sm:px-10 sm:py-20">
       {children}
     </section>
   );
@@ -40,7 +40,7 @@ export function SectionHeader({
     >
       <div>
         {eyebrow && (
-          <p className={cx("pb-3 text-base font-medium", inverse ? "text-bg/60" : "text-ink-3")}>
+          <p className={cx("eyebrow pb-3", inverse ? "text-bg/60" : "text-ink-3")}>
             {eyebrow}
           </p>
         )}
@@ -106,12 +106,12 @@ export function Card({
       {/* Illustrations only: the words under them carry the meaning. */}
       <div
         aria-hidden
-        className="landing-panel flex items-center justify-center overflow-hidden rounded-lg border border-line px-5 py-8 sm:px-6 sm:py-10"
+        className="landing-panel flex items-center justify-center overflow-hidden rounded-xl border border-line px-5 py-8 sm:px-6 sm:py-10"
       >
         <div className={cx("w-full", !wide && "max-w-[440px]")}>{visual}</div>
       </div>
       <div>
-        <h3 className="text-lg font-semibold text-ink">{title}</h3>
+        <h3 className="text-[17px] font-semibold text-ink">{title}</h3>
         <p className="max-w-[60ch] pt-1.5 text-lg text-ink-2">{children}</p>
       </div>
     </div>

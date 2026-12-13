@@ -1,14 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { newsreader } from "@/lib/fonts";
 import { HEADLINE } from "@/lib/landingCopy";
 import { ThemeToggle } from "../ThemeToggle";
-import { buttonCls, cx } from "../ui";
+import { buttonCls } from "../ui";
 import { Agents } from "./Agents";
 import { ClientStrip } from "./ClientLogos";
 import { Closing } from "./Closing";
-import { DitherBackdrop } from "./Dither";
 import { Faq } from "./Faq";
 import { Features } from "./Features";
 import { Hero } from "./Hero";
@@ -43,6 +41,7 @@ const FOOTER_COLUMNS: { title: string; links: [label: string, href: string][] }[
 ];
 
 const NAV: [label: string, href: string][] = [
+  ["Live demo", "#sandbox"],
   ["Product", "#product"],
   ["How it works", "#how"],
   ["Agents", "#agents"],
@@ -53,9 +52,9 @@ const NAV: [label: string, href: string][] = [
 const header = (
   <>
     <Link href="/" className="flex items-center gap-2.5 rounded-sm">
-      <span className="font-display text-[19px] leading-none text-ink">Archer</span>
+      <span className="font-display text-[22px] leading-none text-ink">Archer</span>
     </Link>
-    <nav className="hidden items-center gap-6 pl-4 md:flex">
+    <nav className="hidden items-center gap-7 pl-5 md:flex">
       {NAV.map(([label, href]) => (
         <Link key={href} href={href} className={siteNavLinkCls}>
           {label}
@@ -64,7 +63,7 @@ const header = (
     </nav>
     <div className="ml-auto flex items-center gap-2">
       <ThemeToggle />
-      <Link href="/sign-in" className={buttonCls("secondary")}>
+      <Link href="/sign-in" className={buttonCls("ghost")}>
         Sign in
       </Link>
       <Link href="/sign-up" className={buttonCls("primary")}>
@@ -77,7 +76,7 @@ const header = (
 const footerNav = (
   <div className="grid grid-cols-2 gap-x-10 gap-y-8 px-5 py-10 sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))] sm:px-10 sm:py-12">
     <div className="col-span-2 sm:col-span-1">
-      <span className="font-display text-[19px] leading-none text-ink">Archer</span>
+      <span className="font-display text-[22px] leading-none text-ink">Archer</span>
       <p className="max-w-[30ch] pt-3 text-base text-ink-3">{HEADLINE}</p>
     </div>
     {FOOTER_COLUMNS.map((column) => (
@@ -100,15 +99,9 @@ const footerNav = (
 export function Landing() {
   return (
     <SiteFrame
-      className={cx(newsreader.variable, "landing-page")}
-      backdrop={<DitherBackdrop />}
+      className="landing-page arch-editor"
       header={header}
       footerNav={footerNav}
-      footerExtra={
-        <div className="overflow-hidden px-5 pt-4 sm:px-10" aria-hidden>
-          <div className="landing-wordmark">Archer</div>
-        </div>
-      }
     >
       <Hero />
       <ClientStrip />

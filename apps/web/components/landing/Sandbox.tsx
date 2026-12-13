@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Link from "next/link";
+import { useCallback, useMemo, useState } from "react";
+import { ComponentTree } from "../Explorer";
 import {
   addConnection,
   autoLayout,
@@ -24,7 +24,7 @@ import {
 import { lookupType } from "@archer/catalog";
 import { ArchCanvas, type CanvasCallbacks } from "../ArchCanvas";
 import { FlowPlaybackBar, PlaybackBar } from "../PlaybackBar";
-import { Button, Icon, buttonCls } from "../ui";
+import { Icon, cx } from "../ui";
 import { LANDING_SAMPLE, LANDING_SAMPLE_NARROW } from "@/lib/landingSample";
 import { resolveDropTarget } from "@/lib/dropTarget";
 import {
@@ -41,7 +41,7 @@ import { deriveDoc, useArchDoc } from "@/lib/useArchDoc";
 import { useIsDark } from "@/lib/useIsDark";
 import { SandboxInspector, type SandboxSelection } from "./SandboxInspector";
 import { sandboxTabs } from "@/lib/sandboxTabs";
-import { SandboxTabs } from "./SandboxTabs";
+import { SandboxHeader } from "./SandboxTabs";
 import { SandboxView } from "./SandboxView";
 import { SourcePane } from "./SourcePane";
 
@@ -79,6 +79,7 @@ export default function Sandbox() {
   );
   const { source, setSource, mutate } = useArchDoc(initial);
   const isDark = useIsDark();
+  const [showSource, setShowSource] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<number | null>(null);
   // Bumped on reset so the canvas remounts and fits the view again.
@@ -109,16 +110,16 @@ export default function Sandbox() {
   const playMotion = useMemo(() => (playStep ? playbackMotion(doc, playStep) : null), [doc, playStep]);
   const playNodes = useMemo(() => (playStep ? playbackSpotlight(playStep) : null), [playStep]);
 
-  const flow = useMemo(() => {
-    const f = toFlow(derived.laidOut, { resolveType, isDark });
-    // Keep the clicked arrow highlighted across edits (edges are re-derived each time).
-    const edges = f.edges.map((e) =>
-      (e.data as { index?: number } | undefined)?.index === selectedEdge
-        ? { ...e, selected: true }
-        : e,
-    );
-    return { nodes: f.nodes, edges };
-  }, [derived, isDark, selectedEdge]);
+  const flow = useMemo(
+    () => toFlow(derived.laidOut, { resolveType, isDark }),
+    [derived, isDark],
+  );
+  const edgeKey = flow.edges.find(e => e.data?.index === selectedEdge)?.data?.key;
+  const canvasSelection = useMemo(() => ({
+    nodes: selected ? [selected] : [],
+    edges: edgeKey ? [edgeKey] : [],
+  }), [selected, edgeKey]);
+  const nameOf = useCallback((path: string[]) => findComponent(doc, path)?.name ?? pathToString(path), [doc]);
 
   // What the inspector edits; null once the selection no longer resolves.
   const selection: SandboxSelection | null = useMemo(() => {
@@ -131,13 +132,13 @@ export default function Sandbox() {
       return conn
         ? {
             kind: "edge",
-            name: `${pathToString(conn.source)} ${conn.arrow} ${pathToString(conn.target)}`,
+            name: `${nameOf(conn.source)} → ${nameOf(conn.target)}`,
             type: conn.type,
           }
         : null;
     }
     return null;
-  }, [doc, selected, selectedEdge]);
+  }, [doc, selected, selectedEdge, nameOf]);
 
   // The code pane follows: the block of the view open (or playing) stays lit,
   // and the lines of what's selected or playing are picked out.
@@ -248,37 +249,51 @@ export default function Sandbox() {
   );
 
   return (
-    <div className="overflow-hidden border border-line-2 bg-surface shadow-md">
-      <div className="flex h-11 items-stretch border-b border-line">
-        <SandboxTabs tabs={tabs} active={open?.node.id ?? null} onChange={goTo} />
-        <div className="flex shrink-0 items-center gap-1 pl-1 pr-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<Icon.Reset />}
-            aria-label="Reset"
-            title="Back to the sample as it was"
-            disabled={source === initial}
-            onClick={() => {
-              setSource(initial);
-              setSelected(null);
-              setSelectedEdge(null);
-              setViewSel(null);
-              setSim(null);
-              stopPlaying();
-              setEpoch((e) => e + 1);
-            }}
-          >
-            <span className="hidden sm:inline">Reset</span>
-          </Button>
-          <Link href="/language/examples" className={buttonCls("ghost", "sm")} aria-label="See more examples">
-            <span className="hidden sm:inline">See more</span>
-            <Icon.ArrowRight className="size-3.5" />
-          </Link>
-        </div>
-      </div>
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="landing-canvas relative h-[440px] overflow-hidden bg-ground sm:h-[528px]">
+    <div className="landing-sandbox">
+      <SandboxHeader
+        tabs={tabs}
+        active={open?.node.id ?? null}
+        onChange={goTo}
+        showSource={showSource}
+        onSource={() => setShowSource(!showSource)}
+        onReset={source === initial ? undefined : () => {
+          setSource(initial);
+          goTo(viewId);
+          setEpoch(e => e + 1);
+        }}
+      />
+      <div className={cx("landing-stage", showSource && "show-source")}>
+        {showSource ? (
+          <SourcePane
+            source={source}
+            title="architecture.arch"
+            focus={focus}
+            marked={marked}
+            className="h-[220px] border-b border-line lg:h-[528px] lg:border-r lg:border-b-0"
+          />
+        ) : (
+          <aside aria-label="Explorer" className="hidden h-[528px] overflow-y-auto border-r border-line px-3 py-5 lg:block">
+            <h2 className="eyebrow mx-2 mb-2">Explorer</h2>
+            <ComponentTree doc={doc} selected={selected} onGo={path => {
+              goTo(null);
+              setSelected(path);
+            }} />
+            <h2 className="eyebrow mt-4 mb-2 border-t border-line px-2 pt-5">Connections</h2>
+            {doc.connections.map((conn, index) => (
+              <button type="button" key={index} aria-pressed={selectedEdge === index}
+                className="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-ink-2 hover:bg-surface-2 aria-pressed:bg-surface-3 aria-pressed:text-ink"
+                onClick={() => {
+                  goTo(null);
+                  setSelectedEdge(index);
+                }}>
+                {nameOf(conn.source)}
+                <Icon.ArrowRight className="size-3.5 text-ink-3" />
+                {nameOf(conn.target)}
+              </button>
+            ))}
+          </aside>
+        )}
+        <div className="relative h-[420px] overflow-hidden bg-ground sm:h-[528px]">
           {open ? (
             <SandboxView
               key={open.node.id}
@@ -292,20 +307,22 @@ export default function Sandbox() {
               onSim={setSim}
             />
           ) : (
-            <div key="architecture" className="landing-view absolute inset-0">
-              <ArchCanvas
-                key={epoch}
-                nodes={flow.nodes}
-                edges={flow.edges}
-                title="Acme"
-                callbacks={callbacks}
-                isDark={isDark}
-                selectedPath={selected}
-                spotlightNodes={playNodes}
-                playback={playMotion}
-                embedded
-                fitBottom={playStep ? PLAYBACK_BAR : 0}
-              />
+            <div key="architecture" className="landing-view absolute inset-0 flex flex-col">
+              <div className="min-h-0 flex-1">
+                <ArchCanvas
+                  key={epoch}
+                  nodes={flow.nodes}
+                  edges={flow.edges}
+                  title="Acme"
+                  callbacks={callbacks}
+                  isDark={isDark}
+                  selection={canvasSelection}
+                  spotlightNodes={playNodes}
+                  playback={playMotion}
+                  embedded
+                  fitBottom={playStep ? PLAYBACK_BAR : 0}
+                />
+              </div>
               {playingFlow && flowPlay ? (
                 <FlowPlaybackBar
                   doc={doc}
@@ -363,13 +380,6 @@ export default function Sandbox() {
             </div>
           )}
         </div>
-        <SourcePane
-          source={source}
-          title="architecture.arch"
-          focus={focus}
-          marked={marked}
-          className="max-h-[220px] border-t border-line lg:max-h-[528px] lg:border-l lg:border-t-0"
-        />
       </div>
     </div>
   );
