@@ -1038,6 +1038,8 @@ export const Icon = {
   SelectAll: (p: IconProps) => <SelectionAllIcon {...UI} {...p} />,
   Swap: (p: IconProps) => <ArrowsLeftRightIcon {...UI} {...p} />,
   Sidebar: (p: IconProps) => <SidebarSimpleIcon {...UI} {...p} />,
+  /** The right-hand panel (a view's inspector), shown or hidden. */
+  SidebarRight: (p: IconProps) => <SidebarSimpleIcon {...UI} mirrored {...p} />,
   /** Pop a docked panel out into a floating window. */
   Float: (p: IconProps) => <PictureInPictureIcon {...UI} {...p} />,
   Shapes: (p: IconProps) => <ShapesIcon {...UI} {...p} />,
