@@ -86,7 +86,7 @@ function DocCard({
         href={`/documents/${doc._id}`}
         className="block overflow-hidden rounded-2xl border border-line bg-surface transition-colors hover:border-[var(--edge)] focus-visible:border-[var(--edge)]"
       >
-        <div className="landing-panel aspect-[16/9] border-b border-line p-4">
+        <div className="aspect-[16/9] bg-ground border-b border-line p-4">
           <DocPreview source={doc.source} />
         </div>
         <div className="py-4 pr-12 pl-4">
@@ -638,7 +638,7 @@ function Dashboard() {
               </p>
               {canEdit && <div className="mt-6">{createButtons}</div>}
             </div>
-            <div className="landing-panel aspect-[16/9] min-w-0 rounded-xl p-3" aria-hidden>
+            <div className="aspect-[16/9] bg-ground min-w-0 rounded-xl p-3" aria-hidden>
               <DocPreview source={ACME_SAAS} />
             </div>
           </div>
