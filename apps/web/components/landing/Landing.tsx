@@ -4,7 +4,7 @@ import { LogoProvider } from "../logos";
 import { ArcherLogo } from "@/components/ArcherLogo";
 import Link from "next/link";
 import { HEADLINE } from "@/lib/landingCopy";
-import { ThemeToggle } from "../ThemeToggle";
+import { DarkSurface } from "../DarkSurface";
 import { buttonCls } from "../ui";
 import { Agents } from "./Agents";
 import { ClientStrip } from "./ClientLogos";
@@ -64,7 +64,6 @@ const header = (
       ))}
     </nav>
     <div className="ml-auto flex items-center gap-2">
-      <ThemeToggle />
       <Link href="/sign-in" className={buttonCls("ghost")}>
         Sign in
       </Link>
@@ -100,20 +99,22 @@ const footerNav = (
 
 export function Landing() {
   return (
-    <LogoProvider>
-      <SiteFrame
-        className="landing-page arch-editor"
-        header={header}
-        footerNav={footerNav}
-      >
-        <Hero />
-        <ClientStrip />
-        <HowItWorks />
-        <Features />
-        <Agents />
-        <Faq />
-        <Closing />
-      </SiteFrame>
-    </LogoProvider>
+    <DarkSurface>
+      <LogoProvider>
+        <SiteFrame
+          className="landing-page arch-editor"
+          header={header}
+          footerNav={footerNav}
+        >
+          <Hero />
+          <ClientStrip />
+          <HowItWorks />
+          <Features />
+          <Agents />
+          <Faq />
+          <Closing />
+        </SiteFrame>
+      </LogoProvider>
+    </DarkSurface>
   );
 }

@@ -1,0 +1,146 @@
+.docs-page {
+  --docs-blue: color-mix(in srgb, var(--viz-1) 76%, var(--ink));
+  --docs-wash: color-mix(in srgb, var(--viz-1) 11%, var(--bg));
+  --docs-pad: clamp(20px, 4vw, 40px);
+}
+.docs-page :is(h1, h2, h3, h4, section)[id] { scroll-margin-top: 85px; }
+.docs-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  gap: 6px;
+  padding: 12px var(--docs-pad);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.docs-tabs a {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 550;
+  padding: 9px 13px;
+  color: var(--ink-2);
+  border-radius: 9px;
+}
+.docs-tabs a:hover { background: var(--surface-2); color: var(--ink); }
+.docs-tabs a[aria-current] { background: var(--docs-wash); color: var(--docs-blue); }
+.docs-banner {
+  position: relative;
+  padding: 40px var(--docs-pad);
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+}
+.docs-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(var(--dot) 1px, transparent 1px) center / 20px 20px;
+  mask-image: linear-gradient(90deg, transparent 25%, black 70%, transparent);
+}
+.docs-banner p, .docs-toc p {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--docs-blue);
+}
+.docs-banner h1 {
+  position: relative;
+  font-size: clamp(32px, 4vw, 48px);
+  font-weight: 600;
+  letter-spacing: -.055em;
+  line-height: 1.1;
+  margin-top: 9px;
+}
+.docs-drawing {
+  position: absolute;
+  width: 35%;
+  right: 3%;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--edge);
+  mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
+}
+.docs-layout {
+  display: grid;
+  padding: 36px var(--docs-pad) 84px;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  align-items: start;
+  gap: clamp(36px, 6vw, 88px);
+}
+.docs-toc {
+  position: sticky;
+  top: 98px;
+  max-height: calc(100dvh - 130px);
+  overflow: auto;
+  font-size: 13px;
+}
+.docs-toc p { color: var(--ink-3); font-size: 11px; }
+.docs-toc ul { margin-top: 12px; }
+.docs-toc a {
+  display: block;
+  border-left: 2px solid var(--line);
+  padding: 6px 12px;
+  color: var(--ink-2);
+}
+.docs-toc a:hover { color: var(--ink); border-color: var(--edge); }
+.docs-toc a[aria-current] { color: var(--docs-blue); border-color: currentColor; font-weight: 550; }
+
+.spec { font-size: 15px; line-height: 1.72; color: var(--ink-2); overflow-wrap: anywhere; }
+.spec :is(h2,h3,h4,strong,th) { color: var(--ink); font-weight: 600; }
+.spec :is(h2,h3,h4) { line-height: 1.3; letter-spacing: -.035em; margin: 30px 0 12px; }
+.spec h2 { font-size: 26px; border-top: 1px solid var(--line); margin-top: 40px; padding-top: 30px; }
+.spec h3 { font-size: 20px; }
+.spec h4 { font-size: 17px; }
+.spec :is(p, ol, ul, .spec-table, .spec-code, dl) { margin-bottom: 18px; }
+.spec > div:first-child > p:first-child { font-size: 17px; }
+.spec li { margin: 0 0 10px 24px; padding-left: 4px; list-style: disc; }
+.spec ol > li { list-style: decimal; }
+.spec li::marker { color: var(--docs-blue); font-weight: 600; }
+.spec a { color: var(--docs-blue); font-weight: 500; }
+.spec :is(h2,h3,h4) a { color: inherit; font-weight: inherit; }
+.spec a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.spec code { font: .88em/1.65 var(--font-mono); color: var(--ink); background: var(--surface-2); border-radius: 5px; padding: 2px 5px; }
+.spec a code { color: inherit; }
+.spec :is(h2,h3,h4) code { background: transparent; padding: 0; font-size: .94em; font-weight: 550; }
+.spec-code, .spec-table { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.spec-code > div, .spec th { background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.spec-code > div { display: flex; align-items: center; justify-content: space-between; padding: 5px 8px 5px 18px; font-size: 12px; font-weight: 550; }
+.spec-code > div span { text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+.spec-copy { padding: 3px 9px; border-radius: 6px; cursor: pointer; }
+.spec-copy:hover { background: var(--surface-3); color: var(--ink); }
+.spec pre { overflow-x: auto; padding: 16px 18px; background: var(--ground); line-height: 1.5; }
+.spec pre code { color: var(--code-fg); background: none; padding: 0; }
+.spec-table { overflow-x: auto; }
+.spec table { width: 100%; font-size: 14px; text-align: left; overflow-wrap: normal; }
+.spec th, .spec td { padding: 10px 14px; vertical-align: top; }
+.spec td:not(:first-child) code { overflow-wrap: anywhere; }
+.spec tr + tr, .spec-params > div { border-top: 1px solid var(--line); }
+.spec-tool { margin: 24px 0; border-radius: 16px; border: 1px solid var(--line); padding: clamp(16px, 3vw, 28px); background: var(--surface); }
+.spec-tool h4 { margin: 0 0 6px; color: var(--docs-blue); font-size: 20px; }
+.spec-tool > :last-child { margin-bottom: 0; }
+.spec .spec-caption { margin-bottom: 10px; font-size: 13px; font-weight: 550; }
+.spec-params > div { padding: 12px 0; }
+.spec-params dd { font-size: 14px; margin-top: 5px; }
+.spec-type, .spec-required { color: var(--ink-3); font-size: 12px; }
+.spec-required { margin-left: 8px; color: var(--docs-blue); }
+.docs-examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; margin-top: 28px; }
+.docs-examples a { display: flex; gap: 14px; height: 100%; padding: 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+.docs-examples a:hover { border-color: var(--docs-blue); }
+.docs-examples span { color: var(--docs-blue); background: var(--docs-wash); padding: 5px 8px; border-radius: 7px; align-self: flex-start; font-size: 12px; font-weight: 550; }
+.docs-examples strong { font-size: 15px; font-weight: 550; }
+.docs-examples p { margin-top: 5px; font-size: 13px; color: var(--ink-3); }
+@media (max-width: 1023px) {
+  .docs-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-top: 24px; }
+  .docs-toc { position: static; grid-row: 1; background: var(--surface); padding: 14px; border-radius: 10px; border: 1px solid var(--line); }
+  .docs-toc summary { cursor: pointer; font-weight: 550; }
+}
+@media (max-width: 639px) {
+  .docs-drawing { display: none; }
+  .docs-tabs { display: grid; grid-template-columns: auto auto; gap: 2px; padding: 8px 12px; }
+  .docs-tabs a { font-size: 12px; padding: 8px; }
+  .docs-banner { padding-block: 28px; }
+  .docs-page :is(h1,h2,h3,h4,section)[id] { scroll-margin-top: 105px; }
+}

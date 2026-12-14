@@ -1,7 +1,9 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react";
 import { THEME_EVENT, readThemeChoice, type ThemeChoice } from "./theme";
+
+export const ForceDark = createContext(false);
 
 const subscribeToTheme = (onChange: () => void) => {
   const observer = new MutationObserver(onChange);
@@ -14,11 +16,13 @@ const subscribeToTheme = (onChange: () => void) => {
  * until they make one (lib/theme.ts). SSR-safe; starts light, corrects on mount.
  */
 export function useIsDark(): boolean {
-  return useSyncExternalStore(
+  const forced = useContext(ForceDark);
+  const dark = useSyncExternalStore(
     subscribeToTheme,
     () => document.documentElement.getAttribute("data-theme") === "dark",
     () => false,
   );
+  return forced || dark;
 }
 
 const subscribeToChoice = (onChange: () => void) => {

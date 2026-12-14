@@ -1,5 +1,6 @@
 "use client";
 
+import { DarkSurface } from "./DarkSurface";
 import dynamic from "next/dynamic";
 import { Loading } from "loading-dev";
 import { useLocalLibrary } from "@/lib/userLibrary";
@@ -31,5 +32,6 @@ export function SandboxEditor({
   back: { href: string; label: string };
 }) {
   const library = useLocalLibrary();
-  return <Editor initialSource={source} library={library} session={{ kind: "sandbox", back, previewHref }} />;
+  const editor = <Editor initialSource={source} library={library} session={{ kind: "sandbox", back, previewHref }} />;
+  return previewHref ? <DarkSurface>{editor}</DarkSurface> : editor;
 }

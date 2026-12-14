@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -174,6 +175,7 @@ export interface ArchCanvasProps {
    * wheel scrolls the page instead of zooming, no controls, no deleting.
    */
   embedded?: boolean;
+  inspecting?: boolean;
   /**
    * Room (px) to keep clear under the diagram for a bar laid over the
    * canvas's bottom edge (the sandbox's playback). When it changes the
@@ -277,6 +279,7 @@ function CanvasInner({
   apiRef,
   readOnly = false,
   embedded = false,
+  inspecting = false,
   fitBottom = 0,
 }: ArchCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<ArchNode>(derivedNodes);
@@ -438,24 +441,24 @@ function CanvasInner({
     return () => clearTimeout(t);
   }, [embedded, initialized, canvasSize, reveal, singleNode, route, getNodes, boundsOf, getViewport, setViewport, onRevealed]);
 
-  // The embedded canvas cannot pan. Refit the whole diagram when its
-  // sidebar, inspector or viewport changes size, including during playback.
-  const fitSize = embedded ? canvasSize : null;
-  const fitted = useRef({ size: fitSize, bottom: 0 });
-  useEffect(() => {
-    if (!initialized || (fitted.current.size === fitSize && fitted.current.bottom === fitBottom)) return;
-    const t = setTimeout(() => {
-      fitted.current = { size: fitSize, bottom: fitBottom };
-      const h = wrapper.current?.clientHeight ?? 0;
-      // A padding of 0.2 is a twelfth of each side; the bar's room replaces that at the bottom.
-      void fitView({
-        padding: { x: 0.2, top: 0.2, bottom: `${Math.max(Math.round(h / 12), fitBottom + 12)}px` },
-        maxZoom: 1,
-        duration: 300,
-      });
-    }, 60);
-    return () => clearTimeout(t);
-  }, [fitSize, fitBottom, initialized, fitView]);
+  // Keep the flow surface full width behind the sliding sidebar. Fit to
+  // the unobscured area in one motion, with the same easing as the panel.
+  useLayoutEffect(() => {
+    const canvas = wrapper.current;
+    if (!embedded || !initialized || !canvas?.parentElement) return;
+    const width = canvas.parentElement.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
+    const padding = fitBottom
+      ? { x: 0.2, top: 0.2, bottom: `${Math.max(Math.round(height / 12), fitBottom + 12)}px` as const }
+      : 0.2;
+    const next = getViewportForBounds(boundsOf(getNodes()), width, height, 0.15, 1, padding);
+    void setViewport(next, {
+      duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320,
+      interpolate: "linear",
+      ease: (t) => 1 - (1 - t) ** 3,
+    });
+  }, [embedded, initialized, inspecting, canvasSize, fitBottom, boundsOf, getNodes, setViewport]);
 
   // Hover highlighting: the hovered node/edge and what it connects stay lit
   // (lit edges show their label chips); everything else fades.
@@ -740,6 +743,7 @@ function CanvasInner({
       <OpenContext.Provider value={embedded ? null : callbacks.onDrillIn}>
         <ReactFlow
           ref={wrapper}
+          style={embedded ? { minWidth: "calc(100% + var(--preview-inset, 0px))" } : undefined}
           className={playback ? "arch-playing" : route ? "arch-focused" : undefined}
           nodes={stableNodes}
           edges={stableEdges}

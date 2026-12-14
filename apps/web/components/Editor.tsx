@@ -465,6 +465,12 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   const [view, setView] = useState<EditorView>({ kind: "architecture" });
   /** The selected step of the open sequence (its address key). */
   const [stepSel, setStepSel] = useState<string | null>(null);
+  /** A view's inspector (sequence, flow, state machine, data model) is shown; hiding it widens the diagram. */
+  const [viewPanel, setViewPanel] = useState(true);
+  // Picking something in a view brings its inspector back, like the architecture's does.
+  useEffect(() => {
+    if (stepSel !== null) setViewPanel(true);
+  }, [stepSel]);
   /** A sequence playing on the architecture: which, and the index of the message it's on. */
   const [playback, setPlayback] = useState<SequencePlayback | null>(null);
   /** A flow playing on the architecture: the nodes stepped through so far. */
@@ -548,6 +554,16 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
         : openRef?.kind === "entities"
           ? { kind: "entities" as const, node: derived.doc.models.find((m) => m.id === openRef.node.id)! }
           : undefined;
+  /** An open view has an inspector on the right (not on the landing page's embedded editor). */
+  const viewInspector = !preview && !!(openSequence || openGraph);
+  const viewPanelShown = viewPanel && !(panel && stored);
+  const toggleViewPanel = () => {
+    // The activity panel takes the same column: asking for the view's panel closes it.
+    if (panel && stored) {
+      setPanel(null);
+      setViewPanel(true);
+    } else setViewPanel((open) => !open);
+  };
   // A view that stopped resolving (deleted, renamed in the code) falls back to
   // the architecture; one whose kind changed in the code follows it.
   const liveView: EditorView = openRef ? { kind: openRef.kind, id: openRef.node.id } : { kind: "architecture" };
@@ -1786,6 +1802,9 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       : []),
     { id: "fit", label: "Zoom to fit", keywords: "fit view", icon: <Icon.FitView />, run: () => canvasApi.current?.fitView() },
     { id: "code", label: codeOpen ? "Hide code" : "Show code (.arch)", icon: <Icon.Code />, run: toggleCode },
+    ...(viewInspector
+      ? [{ id: "view-panel", label: viewPanelShown ? "Hide view panel" : "Show view panel", keywords: "inspector sidebar details collapse expand", icon: <Icon.SidebarRight />, run: toggleViewPanel }]
+      : []),
     ...(editable
       ? [{ id: "components", label: componentsOpen ? "Hide components sidebar" : "Show components sidebar", keywords: "palette catalog types library", icon: <Icon.Sidebar />, run: toggleComponents }]
       : []),
@@ -1857,6 +1876,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
         }
       : null;
 
+  const inspecting = !!preview && !openRef && !!(liveSelection || multi);
   const unseen = activity.unseenRevisions;
   const latestAgent = unseen[0];
   const viewingRevisionId = diffView?.kind === "revision" ? diffView.id : null;
@@ -1977,6 +1997,16 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               <span className="hidden sm:inline">Open in editor</span><Icon.External className="size-4" />
             </a>
           ) : <EditModeButton on={editMode} onToggle={toggleEditMode} />}
+          {viewInspector && (
+            <IconButton
+              label={viewPanelShown ? "Hide view panel" : "Show view panel"}
+              active={viewPanelShown}
+              aria-expanded={viewPanelShown}
+              onClick={toggleViewPanel}
+            >
+              <Icon.SidebarRight />
+            </IconButton>
+          )}
           {stored && (
             <IconButton label="Assistant" onClick={() => setAgentOpen((o) => !o)} active={agentOpen}>
               <Icon.Sparkle />
@@ -2088,7 +2118,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1">
+      <div className={cx("flex min-h-0 flex-1", preview && "preview-body relative overflow-hidden")}>
         {exploring && !codeOpen && !panel && !(editable && componentsOpen && liveView.kind === "architecture") && (
           <Explorer showKinds={!!preview} doc={derived.doc} view={liveView} library={library} selected={selectedPath}
             onGo={goTo} onView={goToView} onSearch={() => openPalette("find")}
@@ -2138,7 +2168,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
           onFileChange={setCodeFile}
           validateOptions={checkOptions}
         />
-        <main className="relative flex min-w-0 flex-1 flex-col">
+        <main className={cx("relative flex min-w-0 flex-1 flex-col", inspecting && "preview-inspecting")}>
           {preview && openRef ? (
             <SandboxView
               key={openRef.node.id}
@@ -2374,6 +2404,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               spotlightNodes={litNodes}
               playback={playMotion}
               embedded={!!preview}
+              inspecting={inspecting}
               fitBottom={preview && playStep ? 104 : 0}
             />
             {liveTrace && (
@@ -2436,7 +2467,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
             }}
             onClose={() => setAgentOpen(false)}
           />
-        ) : preview && openRef ? null : openSequence && !(panel && stored) ? (
+        ) : preview && openRef ? null : openRef && !(panel && stored) && !viewPanel ? null : openSequence && !(panel && stored) ? (
           <SequenceInspector
             key={openSequence.id}
             doc={derived.doc}
@@ -2482,6 +2513,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
           />
         ) : (
           <DetailPanel
+            sidebarOnly={!!preview}
             doc={derived.laidOut}
             selection={liveSelection}
             multi={multi}

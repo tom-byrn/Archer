@@ -6,10 +6,10 @@ import { readDoc, renderDocs } from "@/lib/docs";
 export const metadata = { title: "CLI · Archer" };
 
 export default function CliDocsPage() {
-  const { html, toc } = renderDocs(readDoc("cli"));
+  const { html, toc, titleId } = renderDocs(readDoc("cli"));
   return (
-    <SiteFrame>
-      <DocsNav active="cli" />
+    <SiteFrame className="docs-page arch-editor">
+      <DocsNav titleId={titleId} active="cli" />
       <DocsArticle toc={toc}>
         <div dangerouslySetInnerHTML={{ __html: html }} />
       </DocsArticle>

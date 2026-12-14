@@ -1707,7 +1707,14 @@ const DockedPanel = ({ children }: { children: ReactNode }) => (
   </SidePanel>
 );
 
+const PreviewSidebar = ({ children }: { children?: ReactNode }) => (
+  <aside className="arch-inspector preview-sidebar absolute inset-y-0 right-0 z-30 flex flex-col border-l border-line bg-surface [&_.overflow-y-auto]:overscroll-contain">
+    {children}
+  </aside>
+);
+
 export function DetailPanel({
+  sidebarOnly = false,
   doc,
   selection,
   multi = null,
@@ -1727,6 +1734,7 @@ export function DetailPanel({
 }: {
   doc: ArchDoc;
   selection: Selection;
+  sidebarOnly?: boolean;
   /** Several things selected (selection is then null). */
   multi?: MultiSelection | null;
   /** The selection shows its form (the editor's edit mode). Otherwise it reads. */
@@ -1754,16 +1762,17 @@ export function DetailPanel({
   /** The files the document is kept in (spec §2.2): where a component's inside is, and moving it. */
   files?: FileActions;
 }) {
-  const dock = useFloating();
-  if (selection === null && multi === null) return null;
+  const preference = useFloating();
+  const dock = sidebarOnly ? null : preference;
+  if (!sidebarOnly && selection === null && multi === null) return null;
   const form = editing && !readOnly;
   // Desktop: a right-hand column, or a floating window. Phones: a bottom sheet over the canvas.
-  const Shell = dock.floating ? FloatingPanel : DockedPanel;
+  const Shell = !dock ? PreviewSidebar : dock.floating ? FloatingPanel : DockedPanel;
   return (
     <DockContext.Provider value={dock}>
       <Shell>
       {selection === null ? (
-        <MultiInspector multi={multi!} onSelect={onSelect} onClose={() => onSelect(null)} />
+        multi && <MultiInspector multi={multi} onSelect={onSelect} onClose={() => onSelect(null)} />
       ) : selection.kind === "plane" ? (
         <PlaneInspector
           key={selection.path}

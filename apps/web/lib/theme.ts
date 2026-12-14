@@ -1,6 +1,6 @@
 /**
- * The color theme. Viewers pick System, Light or Dark (a toggle in the landing
- * and docs headers, all three in the account menu). The choice is per browser,
+ * The color theme. Viewers pick System, Light or Dark (a toggle in the
+ * docs header, all three in the account menu). The choice is per browser,
  * in localStorage; "system" is stored as no entry at all. THEME_SCRIPT, inline
  * in app/layout.tsx, resolves it to <html data-theme="light|dark"> before the
  * first paint and keeps that current, and everything themed keys on it: the
