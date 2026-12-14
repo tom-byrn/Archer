@@ -11,7 +11,9 @@
     "./examples": "./src/examples.ts",
     "./languageSpec": "./src/languageSpec.ts",
     "./reference": "./src/reference.ts",
-    "./remote": "./src/remote.ts"
+    "./remote": "./src/remote.ts",
+    "./local": "./src/local.ts",
+    "./guide": "./src/guide.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -23,7 +25,8 @@
     "@modelcontextprotocol/sdk": "^1.12.0",
     "convex": "^1.45.0",
     "tsx": "^4.19.0",
-    "zod": "^3.24.0"
+    "zod": "^3.24.0",
+    "zod-to-json-schema": "^3.25.2"
   },
   "devDependencies": {
     "@types/node": "^26.4.0",
