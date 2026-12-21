@@ -725,9 +725,8 @@ and follows `->`, `-->` and `~>` from node to node. Where several arrows lead on
 decision or a fork, the reader picks one. Ties are never followed and notes are never
 visited.
 
-The editor plays a flow on the flow itself, and can show the same walk on the
-architecture canvas: the component doing the current step is lit, and so is the
-connection that carried the last hand-off. This is why hand-offs travel on connections.
+The editor plays a flow on the flow itself: the node the walk is on is outlined, the
+way it came stays lit, and the rest fades.
 
 #### How a flow is drawn
 

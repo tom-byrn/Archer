@@ -115,7 +115,7 @@ Router + React Flow + Convex).
   to the box, a data model shrunk to fit); a flow plays there through
   `lib/playback.ts`, shared with the editor, and the code pane lights the
   open view's block and what's selected or playing (`lib/sourceLines.ts`).
-  The sample (`lib/landingSample.ts`) keeps one view of each kind, plays
+  The sample (`lib/landingSample.ts`) keeps one view of each kind, hands off
   along its connections and fits a desktop sandbox
   (`test/landingSample.test.ts`). Absolute URLs come from `lib/site.ts`
   (`NEXT_PUBLIC_SITE_URL`, default `https://tryarcher.dev`). Outside the
@@ -361,16 +361,20 @@ Router + React Flow + Convex).
   boxes and spread along a node's side. Editing, all behind `editable`: drag
   (the whole flow is then pinned: `placeViewNodes`), pull an arrow from a
   handle onto a node (new arrow) or onto empty canvas (new joined step),
-  double-click to rename or to add a step, `+`/Tab for the next step,
+  double-click to rename or to add a step, Tab for the next step,
   Delete, and the toolbar (Step, Decision, State, End, Note, Group, Tidy,
-  Play). The selection is one string the editor keeps (`lib/viewKeys.ts`:
+  Play). Nothing is drawn on a node to add from it. The selection is one
+  string the editor keeps (`lib/viewKeys.ts`:
   `n:<id>[,<id>…]`, `e:<index>`, `g:<id>`); `FlowInspector` edits what it
   names. Playing (`PlaybackBar.tsx`'s `FlowPlayBar`, rules in
-  `lib/playback.ts`) walks the flow node by node, stops at a fork for a
-  choice, and runs on the flow's own canvas or, through "On the
-  architecture", on `ArchCanvas` (the hand-off's connection lit through
-  `playback`, the rest faded through `spotlightNodes`); the editor owns the
-  walk (`flowPlay`). Data models: `ViewCanvas` + `ViewDiagrams` (geometry
+  `lib/playback.ts`) walks the flow node by node on the flow's own canvas
+  only, never on `ArchCanvas`: one fixed-width bar (back, play, next, the
+  current step, close) and, at a fork, a "Which way?" list above it; the
+  editor owns the walk (`flowPlay`). Playing shows with colour and opacity
+  alone: an outline on the current node, the arrow it came along filling
+  in, the rest faded. No node scales, bounces, lifts or glows. Who takes
+  part is a legend in the canvas's top-left corner; pressing a name
+  spotlights its nodes. Data models: `ViewCanvas` + `ViewDiagrams` (geometry
   `lib/graphLayout.ts`) and `ViewInspector`. A dragged node of either kind
   is kept in the layout block as `view <id> { <node>: { at: [x, y] } }`
   (top-left in 20px cells, `VIEW_CELL`; `ArchDoc.viewLayout`). Outside the

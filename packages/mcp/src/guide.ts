@@ -334,8 +334,7 @@ The full language specification is at the end of this guide. Key habits:
   checkout, a cache miss, the life of an order. It is the one view for
   behavior, and often the first thing a human opens: every node is a card
   with the icon and color of the component that does it, and the flow
-  plays one step at a time, on its own diagram or on the architecture
-  canvas. Agents read it as a test scenario:
+  plays one step at a time. Agents read it as a test scenario:
 
       flow checkout "Check out" {
         start pay "Shopper clicks Pay" in web

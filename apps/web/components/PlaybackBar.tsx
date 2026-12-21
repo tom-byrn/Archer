@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { flowNext, flowNodeName, flowNodeOf, type FlowNode } from "@archer/lang";
-import { choiceLabel, STEP_MS } from "@/lib/playback";
-import { Button, Icon, IconButton, cx } from "./ui";
+import { STEP_MS } from "@/lib/playback";
+import { Icon, IconButton, Kbd, SwapIcon, cx } from "./ui";
 
 /**
- * Plays a flow: a bar at the bottom of whichever canvas the walk is shown on
- * (the flow's own, or the architecture). A node with one way on moves on by
- * itself; where several lead on (a decision, a fork) it waits for you to
- * pick. ← and → step by hand.
+ * Plays a flow, at the bottom of its canvas: back, play or pause, next, and
+ * the step the walk is on. It keeps one size, whatever the step is called. A
+ * node with one way on moves on by itself; where several lead on (a decision,
+ * a fork) the ways are listed above the bar and it waits for one to be
+ * picked. ← and → step by hand, space pauses, 1–9 pick a way.
  */
 export function FlowPlayBar({
   flow,
@@ -17,8 +18,7 @@ export function FlowPlayBar({
   playing,
   onWalk,
   onClose,
-  switchLabel,
-  onSwitch,
+  mark,
   actorName,
   compact,
 }: {
@@ -33,11 +33,10 @@ export function FlowPlayBar({
    */
   onWalk: (walk: { path: string[]; playing: boolean }) => void;
   onClose: () => void;
-  /** Take the walk to the other canvas ("On the architecture", "Open the flow"). */
-  switchLabel?: string;
-  onSwitch?: () => void;
-  /** The name of the component doing the current node. */
-  actorName?: string;
+  /** A node's icon, as its card draws it. */
+  mark: (id: string) => ReactNode;
+  /** The name of the component that does a node. */
+  actorName: (id: string) => string | undefined;
   /** The landing sandbox: no keyboard, no hints. */
   compact?: boolean;
 }) {
@@ -45,6 +44,7 @@ export function FlowPlayBar({
   const node = flowNodeOf(flow, id);
   const next = node ? flowNext(flow, id) : [];
   const only = next.length === 1 ? next[0]!.edge.to : undefined;
+  const fork = next.length > 1;
 
   useEffect(() => {
     if (!playing) return;
@@ -63,7 +63,10 @@ export function FlowPlayBar({
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === "ArrowLeft" && path.length > 1) onWalk({ path: path.slice(0, -1), playing: false });
+      const ways = flowNext(flow, id);
+      const way = /^[1-9]$/.test(e.key) && ways.length > 1 ? ways[Number(e.key) - 1] : undefined;
+      if (way) onWalk({ path: [...path, way.edge.to], playing: true });
+      else if (e.key === "ArrowLeft" && path.length > 1) onWalk({ path: path.slice(0, -1), playing: false });
       else if (e.key === "ArrowRight" && only !== undefined) onWalk({ path: [...path, only], playing: false });
       else if (e.key === " " && only !== undefined) onWalk({ path, playing: !playing });
       else return;
@@ -71,62 +74,77 @@ export function FlowPlayBar({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [compact, path, only, playing, onWalk]);
+  }, [compact, flow, id, path, only, playing, onWalk]);
 
   if (!node) return null;
   const done = next.length === 0;
+  const running = playing && only !== undefined;
+  const actor = actorName(id);
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center p-3">
+    <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex flex-col items-center gap-2 px-14">
+      {fork && (
+        <div
+          role="group"
+          aria-label="Which way?"
+          className="pointer-events-auto w-[360px] max-w-full rounded-lg border border-line bg-surface p-1 shadow-md"
+        >
+          <p className="px-2 pb-1 pt-1 text-xs font-medium text-ink-3">Which way?</p>
+          {next.map((n, i) => {
+            const to = flowNodeOf(flow, n.edge.to);
+            return (
+              <button
+                key={n.index}
+                type="button"
+                onClick={() => onWalk({ path: [...path, n.edge.to], playing: true })}
+                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-ink transition-colors hover:bg-surface-2"
+              >
+                {mark(n.edge.to)}
+                <span className="min-w-0 flex-1 truncate">{to ? flowNodeName(to) : n.edge.to}</span>
+                {n.edge.label && (
+                  <span className="max-w-[40%] shrink-0 truncate rounded-full border border-line px-2 text-xs leading-5 text-ink-2">
+                    {n.edge.label}
+                  </span>
+                )}
+                {!compact && i < 9 && <Kbd>{i + 1}</Kbd>}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div
         role="toolbar"
         aria-label="Playback"
-        className="pointer-events-auto flex max-w-full items-center gap-2 rounded-xl border border-line bg-surface py-1.5 pl-1.5 pr-2 shadow-md"
+        className="pointer-events-auto flex w-[360px] max-w-full items-center gap-0.5 rounded-lg border border-line bg-surface p-1 shadow-md"
       >
-        <IconButton label="Back to the start" disabled={path.length <= 1} onClick={() => onWalk({ path: path.slice(0, 1), playing: false })}>
-          <Icon.Restart />
-        </IconButton>
-        <IconButton label="Back (←)" disabled={path.length <= 1} onClick={() => onWalk({ path: path.slice(0, -1), playing: false })}>
+        <IconButton size="sm" label="Back (←)" disabled={path.length <= 1} onClick={() => onWalk({ path: path.slice(0, -1), playing: false })}>
           <Icon.ChevronLeft />
         </IconButton>
         <button
           type="button"
-          aria-label={done ? "Play again" : playing ? "Pause" : "Play"}
-          onClick={() => {
-            if (done) onWalk({ path: path.slice(0, 1), playing: true });
-            else onWalk({ path, playing: !playing });
-          }}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink transition-colors hover:bg-accent-hover"
+          aria-label={done ? "Play again" : running ? "Pause" : "Play"}
+          title={done ? "Play again" : running ? "Pause (space)" : "Play (space)"}
+          disabled={fork}
+          onClick={() => onWalk(done ? { path: path.slice(0, 1), playing: true } : { path, playing: !playing })}
+          className={cx(
+            "flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent text-accent-ink transition-colors hover:bg-accent-hover",
+            "disabled:cursor-not-allowed disabled:bg-surface-3 disabled:text-ink-3 [&_svg]:h-3.5 [&_svg]:w-3.5",
+          )}
         >
-          {done ? <Icon.Restart className="h-3.5 w-3.5" /> : playing && only !== undefined ? <Icon.Pause className="h-3.5 w-3.5" /> : <Icon.Play className="h-3.5 w-3.5" />}
+          {done ? <Icon.Restart /> : <SwapIcon swapped={running} from={<Icon.Play />} to={<Icon.Pause />} />}
         </button>
-        <IconButton label="Next (→)" disabled={only === undefined} onClick={() => { if (only !== undefined) onWalk({ path: [...path, only], playing: false }); }}>
+        <IconButton size="sm" label="Next (→)" disabled={only === undefined} onClick={() => { if (only !== undefined) onWalk({ path: [...path, only], playing: false }); }}>
           <Icon.ChevronRight />
         </IconButton>
-        <span className="mx-0.5 h-5 w-px shrink-0 bg-line" />
-        <div className="flex min-w-0 flex-col px-1 leading-tight">
-          <span className="truncate text-sm font-medium text-ink">
-            <span className="tabular-nums text-ink-3">{path.length} · </span>
-            {flowNodeName(node)}
-          </span>
-          <span className="truncate text-xs text-ink-3">
-            {next.length > 1 ? "Which way?" : done ? (node.node === "end" ? "The flow ends here" : "Nothing follows") : actorName ?? flow.name ?? flow.id}
-          </span>
+        <span className="mx-1 h-4 w-px shrink-0 bg-line" />
+        <div className="flex min-w-0 flex-1 items-center gap-2 px-1" aria-live="polite">
+          {mark(id)}
+          <span className="min-w-0 truncate text-sm font-medium text-ink">{flowNodeName(node)}</span>
+          {(done || actor) && (
+            <span className="ml-auto max-w-[40%] shrink-0 truncate pl-1 text-xs text-ink-3">{done ? "End" : actor}</span>
+          )}
         </div>
-        {next.length > 1 && (
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {next.map((n) => (
-              <Button key={n.index} size="sm" variant="secondary" className={cx("max-w-[220px]")} onClick={() => onWalk({ path: [...path, n.edge.to], playing: true })}>
-                <span className="truncate">{choiceLabel(flow, n)}</span>
-              </Button>
-            ))}
-          </div>
-        )}
-        {onSwitch && switchLabel && (
-          <Button size="sm" variant="ghost" className="shrink-0" onClick={onSwitch}>
-            {switchLabel}
-          </Button>
-        )}
-        <IconButton label="Stop playing (esc)" onClick={onClose}>
+        <span className="mx-1 h-4 w-px shrink-0 bg-line" />
+        <IconButton size="sm" label={compact ? "Stop playing" : "Stop playing (esc)"} onClick={onClose}>
           <Icon.Close />
         </IconButton>
       </div>

@@ -333,7 +333,7 @@ orders.tracker -> orders.db @writes
     slug: "flows",
     title: "Link Shortener",
     summary:
-      "Connections say who talks to whom; a flow says what happens, step by step, for one scenario. Each node names the component that does it (`in api`), so a flow can't drift from the architecture, and every hand-off between two components travels on a connection (W307 warns when one doesn't). `->` is a call, `-->` its reply and `~>` a message nobody waits on. A `decision` asks a question and its arrows' labels are the answers; an arrow back to an earlier node is a loop; a `group` frames the steps of a cache miss; a `note` is tied with `--` to the node it's about. The editor draws each flow as cards and arrows and plays it one step at a time, on the flow itself or on the architecture canvas.",
+      "Connections say who talks to whom; a flow says what happens, step by step, for one scenario. Each node names the component that does it (`in api`), so a flow can't drift from the architecture, and every hand-off between two components travels on a connection (W307 warns when one doesn't). `->` is a call, `-->` its reply and `~>` a message nobody waits on. A `decision` asks a question and its arrows' labels are the answers; an arrow back to an earlier node is a loop; a `group` frames the steps of a cache miss; a `note` is tied with `--` to the node it's about. The editor draws each flow as cards and arrows and plays it one step at a time.",
     features: ["flows", "steps and decisions", "calls, replies and async", "groups", "notes"],
     source: `arch "Link Shortener" v0.2
 

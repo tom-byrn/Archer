@@ -2,8 +2,7 @@
  * The document the landing-page sandbox starts from: small enough to read at
  * a glance, with one view of each kind (spec §6) over the same components:
  * a flow that uses every kind of node and arrow a checkout needs, and a data
- * model. Every hand-off in the flow travels along a connection, so it lights
- * its path when played on the architecture.
+ * model. Every hand-off in the flow travels along a connection.
  */
 const BODY = `arch "Acme Store" v0.2
 

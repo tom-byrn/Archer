@@ -117,11 +117,10 @@ import { Palette } from "./Palette";
 import { ViewNavContext, type ViewNav } from "./InFlows";
 import { FlowCanvas } from "./FlowCanvas";
 import { FlowInspector } from "./FlowInspector";
-import { FlowPlayBar } from "./PlaybackBar";
 import { NewViewDialog, ViewSwitcher, type EditorView, type NewViewRequest } from "./ViewSwitcher";
 import { VIEW_ICONS } from "./viewKinds";
 import { ViewCanvas } from "./ViewCanvas";
-import { playbackMotion, playbackSpotlight, type FlowPlayback, type PlaybackStep } from "@/lib/playback";
+import type { FlowPlayback } from "@/lib/playback";
 import type { LinkState, TraceDirection } from "@/lib/deepLink";
 import { reach, reachCount, withHolders } from "@/lib/reach";
 import { linkReveal, linkTo, useDeepLink } from "@/lib/useDeepLink";
@@ -446,7 +445,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   /**
    * What the selected component reaches, what reaches it, or both, lit on
    * the canvas (lib/reach.ts). Ends when the selection moves to something
-   * else, on Esc, and when playback starts.
+   * else and on Esc.
    */
   const [trace, setTrace] = useState<Trace | null>(null);
   const [focus, setFocus] = useState<string[]>([]);
@@ -460,10 +459,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   useEffect(() => {
     if (stepSel !== null) setViewPanel(true);
   }, [stepSel]);
-  /**
-   * A flow playing: the nodes stepped through so far. It shows on the flow's
-   * own canvas while that is open, and on the architecture otherwise.
-   */
+  /** A flow playing, on its own canvas: the nodes stepped through so far. */
   const [flowPlay, setFlowPlay] = useState<FlowPlayback | null>(null);
   /** "New view…" is open, starting on this kind. */
   const [newView, setNewView] = useState<ViewKind | null>(null);
@@ -546,21 +542,6 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   // A view that stopped resolving (deleted, renamed in the code) falls back to
   // the architecture; one whose kind changed in the code follows it.
   const liveView: EditorView = openRef ? { kind: openRef.kind, id: openRef.node.id } : { kind: "architecture" };
-  /** The flow playing on the architecture (while its own canvas is open, it plays there). */
-  const playingFlow =
-    flowPlay && liveView.kind === "architecture" ? derived.doc.flows.find((f) => f.id === flowPlay.id) : undefined;
-  const playStep = useMemo(
-    (): PlaybackStep | null => (playingFlow && flowPlay ? { flow: playingFlow, path: flowPlay.path } : null),
-    [playingFlow, flowPlay],
-  );
-  /** What the canvas shows for it: the connection that fills in and the component it reaches. */
-  const playMotion = useMemo(
-    () => (playStep ? playbackMotion(derived.doc, playStep) : null),
-    [playStep, derived.doc],
-  );
-  /** While playing: the two components and everything they sit in, so the rest fades. */
-  const playNodes = useMemo(() => (playStep ? playbackSpotlight(playStep) : null), [playStep]);
-
   const goToView = useCallback((next: EditorView) => {
     if (preview) setSel(NONE);
     setView(next);
@@ -579,14 +560,6 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
     },
     [derived.doc.flows],
   );
-  /** Take a walk to the architecture canvas: the components and connections it passes light there. */
-  const playOnArchitecture = useCallback((id: string, path: string[]) => {
-    setView({ kind: "architecture" });
-    setFocus([]);
-    setSel(NONE);
-    setStepSel(null);
-    setFlowPlay({ id, path, playing: true });
-  }, []);
   const viewNav: ViewNav = useMemo(
     () => ({
       open: (id, key) => {
@@ -854,8 +827,8 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   useEffect(() => {
     if (pickerFor !== null && pickerFor.path !== selectedId) setPickerFor(null);
     if (spotlight !== null && spotlight.path !== selectedId) setSpotlight(null);
-    if (trace !== null && (trace.path !== selectedId || playStep !== null)) setTrace(null);
-  }, [pickerFor, spotlight, trace, selectedId, playStep]);
+    if (trace !== null && trace.path !== selectedId) setTrace(null);
+  }, [pickerFor, spotlight, trace, selectedId]);
   /** The one component selected, if that's what is. */
   const single = liveSelection?.kind === "component" ? liveSelection.path : null;
   const pickerOpened = useCallback(() => setPickerFor(null), []);
@@ -1109,9 +1082,9 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   // Lit only while the list it was picked from shows (the form doesn't list connections).
   const spotlit = spotlight !== null && spotlight.path === selectedPath && !editing ? spotlight.key : null;
   // The trace shows on the architecture canvas of the document itself (not
-  // over a diff), from the component still selected, with nothing playing.
+  // over a diff), from the component still selected.
   const liveTrace =
-    trace !== null && trace.path === single && playStep === null && diff === null && liveView.kind === "architecture"
+    trace !== null && trace.path === single && diff === null && liveView.kind === "architecture"
       ? trace
       : null;
   const traced = useMemo(
@@ -1135,13 +1108,12 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   };
   /** Connections the canvas draws picked out: the trace's, and the one picked in the inspector's list. */
   const litEdges = useMemo((): ReadonlySet<string> | null => {
-    if (playMotion) return null;
     if (!traced) return spotlit ? new Set([spotlit]) : null;
     return spotlit ? new Set([...traced.connections, spotlit]) : traced.connections;
-  }, [playMotion, traced, spotlit]);
+  }, [traced, spotlit]);
   const litNodes = useMemo(
-    () => playNodes ?? (traced ? withHolders(traced.components) : null),
-    [playNodes, traced],
+    () => (traced ? withHolders(traced.components) : null),
+    [traced],
   );
 
   // Where the reader is, kept in the URL's hash: a view, or a canvas with
@@ -2121,7 +2093,6 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               resolveType={resolveType}
               walk={openFlow && flowPlay?.id === openFlow.id ? flowPlay : null}
               onWalk={(w) => setFlowPlay(w && openFlow ? { id: openFlow.id, ...w } : null)}
-              onShowOnArchitecture={openFlow ? (path) => playOnArchitecture(openFlow.id, path) : undefined}
             />
           ) : openFlow ? (
             <FlowCanvas
@@ -2135,7 +2106,6 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               resolveType={resolveType}
               walk={flowPlay?.id === openFlow.id ? flowPlay : null}
               onWalk={(w) => setFlowPlay(w ? { id: openFlow.id, ...w } : null)}
-              onShowOnArchitecture={(path) => playOnArchitecture(openFlow.id, path)}
             />
           ) : openModel ? (
             <ViewCanvas
@@ -2348,10 +2318,8 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               readOnly={!editable}
               highlightedEdges={litEdges}
               spotlightNodes={litNodes}
-              playback={playMotion}
               embedded={!!preview}
               inspecting={inspecting}
-              fitBottom={preview && playStep ? 104 : 0}
             />
             {liveTrace && (
               <TraceBar
@@ -2360,23 +2328,6 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
                 found={found}
                 link={() => linkTo(hash)}
                 onClose={() => setTrace(null)}
-              />
-            )}
-            {playingFlow && flowPlay && (
-              <FlowPlayBar
-                flow={playingFlow}
-                path={flowPlay.path}
-                playing={flowPlay.playing}
-                onWalk={(w) => setFlowPlay((p) => (p ? { ...p, ...w } : p))}
-                actorName={playMotion ? nameOf(playMotion.to.split(".")) : undefined}
-                switchLabel="Open the flow"
-                onSwitch={() => {
-                  // The walk carries on, on the flow's own canvas.
-                  setView({ kind: "flow", id: playingFlow.id });
-                  setStepSel(null);
-                }}
-                onClose={() => setFlowPlay(null)}
-                compact={!!preview}
               />
             )}
           </div>

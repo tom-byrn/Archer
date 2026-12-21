@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   allViews,
   autoLayout,
+  edgeHandoff,
   format,
   parse,
   pathToString,
@@ -17,7 +18,7 @@ import { flowBounds, layoutFlow, routeFlow } from "../lib/flowLayout";
 import { layoutModel } from "../lib/graphLayout";
 import { LANDING_SAMPLE, LANDING_SAMPLE_NARROW } from "../lib/landingSample";
 import { sandboxTabs } from "../lib/sandboxTabs";
-import { playbackMotion, playbackSpotlight } from "../lib/playback";
+import { walkEdges } from "../lib/playback";
 import { spanLines, viewItemLines, viewLines } from "../lib/sourceLines";
 
 const doc = parse(LANDING_SAMPLE).doc;
@@ -53,17 +54,17 @@ describe("landing sample", () => {
     expect(new Set(flow.edges.map((e) => e.arrow))).toEqual(new Set(["->", "-->"]));
   });
 
-  // Played on the architecture, every hand-off between two components should
-  // be seen travelling along a connection.
-  it("plays along its connections", () => {
+  // Every hand-off between two components travels on a connection, so the
+  // sample draws no warning arrows (W307).
+  it("hands off along its connections", () => {
     for (const flow of doc.flows) {
       const actor = (id: string) => flow.nodes.find((n) => n.id === id)?.actor;
       for (const e of flow.edges) {
         const [from, to] = [actor(e.from), actor(e.to)];
         if (!from || !to || pathToString(from) === pathToString(to)) continue;
         if (flow.nodes.find((n) => n.id === e.to)?.node === "end") continue;
-        const motion = playbackMotion(doc, { flow, path: [e.from, e.to] });
-        expect(motion?.edge, `${flow.id}: ${e.from} -> ${e.to}`).toBeTruthy();
+        const handoff = edgeHandoff(doc.connections, flow, e);
+        expect(handoff?.connection, `${flow.id}: ${e.from} -> ${e.to}`).toBeGreaterThanOrEqual(0);
       }
     }
   });
@@ -100,16 +101,14 @@ describe("playback", () => {
     expect(flowStart(flow)).toBe("begin");
   });
 
-  it("fills a reply's connection against its direction", () => {
-    // `charge --> paid` goes from Billing back to the API, on `api -> billing`.
-    const motion = playbackMotion(doc, { flow, path: ["charge", "paid"] });
-    expect(motion).toMatchObject({ from: "billing", to: "api", reverse: true });
-    expect(motion?.edge).toMatch(/^api\|->\|billing\|/);
-  });
-
-  it("lights the two components of the step it is on", () => {
-    expect([...playbackSpotlight({ flow, path: ["begin", "cart"] })].sort()).toEqual(["api", "web"]);
-    expect([...playbackSpotlight({ flow, path: ["begin"] })]).toEqual(["web"]);
+  it("knows the arrows a walk has been along", () => {
+    const at = (from: string, to: string) => flow.edges.findIndex((e) => e.from === from && e.to === to);
+    expect(walkEdges(flow, ["begin", "cart", "charge", "paid"])).toEqual([
+      at("begin", "cart"),
+      at("cart", "charge"),
+      at("charge", "paid"),
+    ]);
+    expect(walkEdges(flow, ["begin"])).toEqual([]);
   });
 });
 

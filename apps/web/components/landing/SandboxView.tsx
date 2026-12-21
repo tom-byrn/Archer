@@ -34,7 +34,6 @@ export function SandboxView({
   resolveType,
   walk,
   onWalk,
-  onShowOnArchitecture,
 }: {
   doc: ArchDoc;
   view: ViewRef;
@@ -45,8 +44,6 @@ export function SandboxView({
   /** The flow's walk, when it is playing. */
   walk?: FlowWalk | null;
   onWalk?: (walk: FlowWalk | null) => void;
-  /** Carry the walk on over the architecture. */
-  onShowOnArchitecture?: (path: string[]) => void;
 }) {
   const id = view.node.id;
   const placed = useMemo(() => viewPositions(doc, id), [doc, id]);
@@ -64,7 +61,6 @@ export function SandboxView({
           resolveType={resolveType}
           walk={walk}
           onWalk={onWalk}
-          onShowOnArchitecture={onShowOnArchitecture}
         />
       </div>
     );

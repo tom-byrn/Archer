@@ -116,13 +116,15 @@ function flowNodeSvg(c: Ctx, n: FlowNodeDecl, b: Box, look: NodeLook, number: nu
     case "start":
     case "end": {
       const start = n.node === "start";
-      const fg = start ? P.ground : P.ink;
-      if (start) s += `<rect x="${b.x - 3}" y="${b.y - 3}" width="${b.w + 6}" height="${b.h + 6}" rx="${b.h / 2 + 3}" fill="${color}" fill-opacity="0.3"/>`;
-      s += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.h / 2}" fill="${start ? P.ink : P.surface}" stroke="${start ? P.ink : P.ink2}" stroke-width="1.5"/>`;
+      const fg = start ? (n.color !== undefined ? "#ffffff" : P.ground) : P.ink;
+      const cap = start
+        ? { fill: n.color !== undefined ? color : P.ink, stroke: n.color !== undefined ? color : P.ink }
+        : { fill: mix(color, P.surface, 0.1), stroke: mix(color, P.ink2, 0.8) };
+      s += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.h / 2}" fill="${cap.fill}" stroke="${cap.stroke}" stroke-width="1.5"/>`;
       const shown = fit(label, b.w - 48, 7.2);
       const tw = shown.length * 7.2;
       const x = b.x + (b.w - tw - 22) / 2;
-      s += markSvg(c, n, start && n.color === undefined ? {} : look, n.color !== undefined ? color : fg, 15, x, b.y + b.h / 2 - 7.5);
+      s += markSvg(c, n, { icon: look.icon }, start ? fg : cap.stroke, 15, x, b.y + b.h / 2 - 7.5);
       s += text(x + 22, b.y + b.h / 2 + 4.5, shown, 13, fg, ` font-weight="600"`);
       break;
     }
@@ -136,13 +138,12 @@ function flowNodeSvg(c: Ctx, n: FlowNodeDecl, b: Box, look: NodeLook, number: nu
     }
     case "decision": {
       const t = DECISION_TIP;
-      s += `<path d="M${b.x + t} ${b.y + 1} H${b.x + b.w - t} L${b.x + b.w - 1} ${b.y + b.h / 2} L${b.x + b.w - t} ${b.y + b.h - 1} H${b.x + t} L${b.x + 1} ${b.y + b.h / 2} Z" fill="${mix(color, P.surface, 0.09)}" stroke="${mix(color, P.line2, 0.55)}" stroke-width="1.5" stroke-linejoin="round"/>`;
+      s += `<path d="M${b.x + t} ${b.y + 1} H${b.x + b.w - t} L${b.x + b.w - 1} ${b.y + b.h / 2} L${b.x + b.w - t} ${b.y + b.h - 1} H${b.x + t} L${b.x + 1} ${b.y + b.h / 2} Z" fill="${mix(color, P.surface, 0.09)}" stroke="${mix(color, P.line2, 0.55)}" stroke-width="1.25" stroke-linejoin="round"/>`;
       content(b.x + 26, 30, 15, 0.18, 16, 26);
       break;
     }
     case "state": {
-      s += `<rect x="${b.x - 4}" y="${b.y - 4}" width="${b.w + 8}" height="${b.h + 8}" rx="${b.h / 2 + 4}" fill="${color}" fill-opacity="0.12"/>`;
-      s += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.h / 2}" fill="${mix(color, P.surface, 0.1)}" stroke="${mix(color, P.line2, 0.6)}" stroke-width="1.5"/>`;
+      s += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.h / 2}" fill="${mix(color, P.surface, 0.1)}" stroke="${mix(color, P.line2, 0.55)}"/>`;
       content(b.x + 12, 36, 18, 0.2, 18, 18);
       break;
     }

@@ -31,7 +31,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import { GLYPH_VIEWBOX } from "@archer/catalog";
-import { isIcon } from "@archer/catalog/icons";
+import { iconMarkup, isIcon } from "@archer/catalog/icons";
 import {
   addFlowEdge,
   addFlowGroup,
@@ -115,8 +115,6 @@ export interface FlowCanvasProps {
   /** The walk being played, when whoever renders the canvas keeps it (the editor); else the canvas keeps its own. */
   walk?: FlowWalk | null;
   onWalk?: (walk: FlowWalk | null) => void;
-  /** Take the walk to the architecture canvas. */
-  onShowOnArchitecture?: (path: string[]) => void;
 }
 
 type StepNode = Node<{ decl: FlowNodeDecl; look: NodeLook }, "flowNode">;
@@ -133,9 +131,6 @@ interface View {
   editing: string | null;
   commitName: (id: string, name: string) => void;
   cancelEdit: () => void;
-  addAfter: (id: string) => void;
-  /** The one selected node, which offers "+". */
-  single: string | null;
   numbers: ReadonlyMap<string, number>;
   /** Faded: another component is spotlit. */
   dim: (decl: FlowNodeDecl) => boolean;
@@ -176,13 +171,34 @@ const DEFAULT_NAMES: Record<FlowNodeKind, string | undefined> = {
 /* ------------------------------------------------------------------ Nodes */
 
 /** A node's icon: its own, else its component's (a step, a state), else its kind's mark. */
-function Mark({ decl, look, size }: { decl: FlowNodeDecl; look: NodeLook; size: number }) {
+function Mark({ decl, look, size, plain }: { decl: FlowNodeDecl; look: NodeLook; size: number; plain?: boolean }) {
+  // On a start or an end the icon takes the colour the capsule gives it.
+  if (plain)
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox={GLYPH_VIEWBOX}
+        aria-hidden
+        dangerouslySetInnerHTML={{ __html: iconMarkup(look.icon) ?? kindMarkup(decl.node) }}
+      />
+    );
   if (isIcon(look.icon)) return <Glyph icon={look.icon} color={look.color} size={size} />;
   const a = look.actor;
   if (a && (a.tag !== undefined || a.icon !== undefined) && (decl.node === "step" || decl.node === "state"))
     return <Glyph tag={a.tag} glyph={a.glyph} icon={a.icon} color={look.color ?? a.color} size={size} />;
   return (
     <svg width={size} height={size} viewBox={GLYPH_VIEWBOX} aria-hidden dangerouslySetInnerHTML={{ __html: kindMarkup(decl.node) }} />
+  );
+}
+
+/** A node's icon on a small tile of its colour: the card, in a line of text. */
+function MiniMark({ decl, look }: { decl: FlowNodeDecl; look: NodeLook }) {
+  const color = displayColor(look.color, useIsDark());
+  return (
+    <span className="flow-tile flow-tile-mini" style={color ? ({ "--c": color } as CSSProperties) : undefined}>
+      <Mark decl={decl} look={look} size={13} />
+    </span>
   );
 }
 
@@ -249,7 +265,7 @@ const FlowNodeView = memo(function FlowNodeView({ id, data }: NodeProps<StepNode
     case "end":
       body = (
         <div className={cx("flow-node flow-cap", decl.node === "start" ? "flow-start" : "flow-end", decl.color !== undefined && "flow-colored")}>
-          <Mark decl={decl} look={decl.node === "start" && decl.color === undefined ? {} : look} size={15} />
+          <Mark decl={decl} look={look} size={15} plain />
           {editing ? name : <span>{name}</span>}
         </div>
       );
@@ -306,20 +322,6 @@ const FlowNodeView = memo(function FlowNodeView({ id, data }: NodeProps<StepNode
     >
       {body}
       {number !== undefined && decl.node !== "start" && decl.node !== "end" && <span className="flow-number">{number}</span>}
-      {v.editable && v.single === id && !editing && decl.node !== "end" && decl.node !== "note" && (
-        <button
-          type="button"
-          className="flow-add nodrag nopan"
-          title="Add the next step (Tab)"
-          aria-label="Add the next step"
-          onClick={(e) => {
-            e.stopPropagation();
-            v.addAfter(id);
-          }}
-        >
-          <Icon.Plus className="h-3 w-3" />
-        </button>
-      )}
       {SIDES.map(([side, position]) => (
         <Handle key={side} id={side} type="source" position={position} className="arch-handle" isConnectable={v.editable} />
       ))}
@@ -374,10 +376,7 @@ const FlowEdgeView = memo(function FlowEdgeView({ data, selected }: EdgeProps<FE
         <path className="flow-edge-line" d={route.d} />
         {head && (edge.arrow === "-->" ? <polyline className="flow-edge-head" points={points} /> : <polygon className="flow-edge-head" points={points} />)}
         {travelling && (
-          <g key={travelling} aria-hidden>
-            <path className="flow-trail" d={route.d} pathLength={1} />
-            <circle className="flow-token" r={5} style={{ offsetPath: `path("${route.d}")` }} />
-          </g>
+          <path key={travelling} className="flow-trail" d={route.d} pathLength={1} aria-hidden />
         )}
         {warned && <title>No connection between these two components carries this (W307)</title>}
       </g>
@@ -460,7 +459,6 @@ function Inner({
   embedded,
   walk: walkProp,
   onWalk,
-  onShowOnArchitecture,
 }: FlowCanvasProps) {
   const editable = !readOnly && mutateWith !== undefined;
   const rf = useReactFlow<FNode, FEdge>();
@@ -531,21 +529,6 @@ function Inner({
     setEditing(null);
     setWalk({ path: [first], playing: true });
   };
-  // Keep the node the walk is on in view.
-  useEffect(() => {
-    if (!now || embedded) return;
-    const b = boxes.get(now);
-    const el = wrapper.current;
-    if (!b || !el) return;
-    const { x, y, zoom } = rf.getViewport();
-    const left = b.x * zoom + x;
-    const top = b.y * zoom + y;
-    const margin = 90;
-    if (left < margin || top < margin || left + b.w * zoom > el.clientWidth - margin || top + b.h * zoom > el.clientHeight - margin - 60)
-      void rf.setCenter(b.x + b.w / 2, b.y + b.h / 2, { zoom, duration: 450 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new step moves the view, not a new layout
-  }, [now]);
-
   /* ---- The cast: spotlight one component's part ---- */
   const [spot, setSpot] = useState<string | null>(null);
   const [hoverSpot, setHoverSpot] = useState<string | null>(null);
@@ -833,8 +816,6 @@ function Inner({
       editing,
       commitName,
       cancelEdit,
-      addAfter,
-      single: walk ? null : single,
       numbers,
       dim: (decl) => liveSpot !== null && actorOf(decl) !== liveSpot,
       been,
@@ -857,7 +838,7 @@ function Inner({
       } : null,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setWalk and rename are stable in effect; the rest is listed
-    [editable, editing, commitName, cancelEdit, addAfter, walk, single, numbers, liveSpot, been, now, path, nextUp, walked, nextEdges, flow],
+    [editable, editing, commitName, cancelEdit, numbers, liveSpot, been, now, path, nextUp, walked, nextEdges, flow],
   );
 
   // A flow opens where it starts, at a size that reads: all of it when it
@@ -865,7 +846,7 @@ function Inner({
   // can't be panned, so it always shows the whole flow, clear of its bar.
   const [inited, setInited] = useState(false);
   const opened = useRef(false);
-  const frame = useCallback(() => {
+  const frame = useCallback((glide?: { duration: number }) => {
     const el = wrapper.current;
     if (!el || layout.boxes.size === 0) return;
     const b = flowBounds(layout, routeFlow(flow, layout.boxes));
@@ -874,7 +855,7 @@ function Inner({
     if (w <= 0 || h <= 0) return;
     const fit = Math.min(w / b.w, h / b.h, 1);
     if (embedded || fit >= READABLE) {
-      void rf.setViewport({ x: side + (w - b.w * fit) / 2 - b.x * fit, y: top + (h - b.h * fit) / 2 - b.y * fit, zoom: fit });
+      void rf.setViewport({ x: side + (w - b.w * fit) / 2 - b.x * fit, y: top + (h - b.h * fit) / 2 - b.y * fit, zoom: fit }, glide);
       return;
     }
     const zoom = READABLE;
@@ -893,10 +874,63 @@ function Inner({
   useEffect(() => {
     const el = wrapper.current;
     if (!embedded || !inited || !el) return;
-    const ro = new ResizeObserver(frame);
+    const ro = new ResizeObserver(() => frame());
     ro.observe(el);
     return () => ro.disconnect();
   }, [embedded, inited, frame]);
+
+  // Keep the node the walk is on in view and, at a fork, the nodes to choose
+  // between: the bar sits over the foot of the canvas, a fork's choices above it.
+  const panned = useRef(false);
+  useEffect(() => {
+    const el = wrapper.current;
+    if (!el) return;
+    const glide = { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 400 };
+    const b = now ? boxes.get(now) : undefined;
+    const ways = now ? flowNext(flow, now).map((n) => boxes.get(n.edge.to)).filter((t) => t !== undefined) : [];
+    const fork = ways.length > 1;
+    if (!b || (embedded && !fork)) {
+      // The embedded canvas shows the whole flow again once the choice is made.
+      if (embedded && panned.current) frame(glide);
+      panned.current = false;
+      return;
+    }
+    const { x, y, zoom } = rf.getViewport();
+    const [w, h] = [el.clientWidth, el.clientHeight];
+    const [above, side] = [embedded ? 20 : 64, embedded ? 20 : 32];
+    const below = fork ? 105 + 32 * ways.length : embedded ? 76 : 140;
+    let r = { x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h };
+    if (fork) {
+      const all = [b, ...ways];
+      const u = {
+        x0: Math.min(...all.map((t) => t.x)),
+        y0: Math.min(...all.map((t) => t.y)),
+        x1: Math.max(...all.map((t) => t.x + t.w)),
+        y1: Math.max(...all.map((t) => t.y + t.h)),
+      };
+      // The choices too, when they fit; else the node alone.
+      if ((u.y1 - u.y0) * zoom <= h - above - below && (u.x1 - u.x0) * zoom <= w - side * 2) r = u;
+    }
+    const [rw, rh] = [(r.x1 - r.x0) * zoom, (r.y1 - r.y0) * zoom];
+    const [left, top] = [r.x0 * zoom + x, r.y0 * zoom + y];
+    const offX = left < side || left + rw > w - side;
+    const offY = top < above || top + rh > h - below;
+    if (!offX && !offY) return;
+    // In the editor the node goes a third of the way down, so the next few
+    // steps show too; the embedded canvas moves no further than it must.
+    const lowest = Math.max(above, h - below - rh);
+    const wanted = embedded ? top : h / 3 - (b.h * zoom) / 2 - (b.y - r.y0) * zoom;
+    panned.current = true;
+    void rf.setViewport(
+      {
+        x: offX ? (w - rw) / 2 - r.x0 * zoom : x,
+        y: offY ? Math.min(Math.max(wanted, above), lowest) - r.y0 * zoom : y,
+        zoom,
+      },
+      glide,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new step moves the view, not a new layout
+  }, [now]);
 
   const empty = flow.nodes.length === 0;
   const selDecl = flowNodeOf(flow, single ?? undefined);
@@ -999,8 +1033,12 @@ function Inner({
         )}
 
         {cast.length > 0 && !embedded && (
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex p-3" aria-label="Who takes part">
-            <div className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5">
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex p-3">
+            <div
+              role="toolbar"
+              aria-label="Who takes part"
+              className="pointer-events-auto flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-line bg-surface p-1 shadow-sm"
+            >
               {cast.map((a) => (
                 <CastChip key={a.key} actor={a} on={spot === a.key} onHover={setHoverSpot} onToggle={() => setSpot((s) => (s === a.key ? null : a.key))} />
               ))}
@@ -1016,13 +1054,14 @@ function Inner({
             onWalk={setWalk}
             onClose={() => setWalk(null)}
             compact={embedded}
-            actorName={(() => {
-              const d = flowNodeOf(flow, now ?? undefined);
+            mark={(id) => {
+              const d = flowNodeOf(flow, id);
+              return d ? <MiniMark decl={d} look={nodeLook(d, cast)} /> : null;
+            }}
+            actorName={(id) => {
+              const d = flowNodeOf(flow, id);
               return d ? nodeLook(d, cast).actor?.name : undefined;
-            })()}
-            {...(onShowOnArchitecture && cast.length > 0
-              ? { switchLabel: "On the architecture", onSwitch: () => onShowOnArchitecture(path) }
-              : {})}
+            }}
           />
         ) : (
           !empty && (
@@ -1068,7 +1107,7 @@ function Inner({
         )}
         {editable && selDecl && !walk && selDecl.node !== "end" && selDecl.node !== "note" && nodes.length === 1 && (
           <p className="pointer-events-none absolute inset-x-0 bottom-16 text-center text-xs text-ink-3">
-            Press + beside it for the next step, or pull an arrow out of its edge.
+            Press Tab for the next step, or pull an arrow out of its edge.
           </p>
         )}
       </div>
