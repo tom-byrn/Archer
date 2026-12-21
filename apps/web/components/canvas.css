@@ -376,7 +376,7 @@ button.arch-nested:hover {
 }
 
 /* ---- Playback ----
-   A sequence or flow playing on the canvas (ArchCanvas `playback`): the rest
+   A flow playing on the canvas (ArchCanvas `playback`): the rest
    fades further back, the step's connection fills with colour from the
    sender's end, its arrowheads follow, and once it's full the receiver is
    outlined. Colour only: nothing moves or grows. Steps with no connection

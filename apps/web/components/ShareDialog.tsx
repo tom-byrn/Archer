@@ -67,7 +67,7 @@ export function ShareDialog({
   documentId: Id<"documents">;
   workspaceId: string;
   publicSlug: string | null | undefined;
-  /** The view open in the editor (a sequence, flow…): its image embeds too. */
+  /** The view open in the editor (a flow, a data model): its image embeds too. */
   view?: { id: string; name: string } | null;
   /** Where the editor is (lib/deepLink.ts), for the links to here. */
   hash?: string;

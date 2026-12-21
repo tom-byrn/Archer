@@ -657,7 +657,16 @@ export function routeFlow(flow: FlowNode, boxes: ReadonlyMap<string, Box>): Flow
 
   // Lines, heads and chips.
   const chips: Box[] = [];
-  const nodeBoxes = all.map(([, b]) => b);
+  // A chip keeps off the nodes and off the groups' titles.
+  const nodeBoxes = [
+    ...all.map(([, b]) => b),
+    ...regions.map((g) => ({
+      x: g.box.x + 8,
+      y: g.box.y + 4,
+      w: Math.min(g.box.w - 16, textWidth((g.name ?? g.id).toUpperCase(), 11) * 1.15 + 20),
+      h: 28,
+    })),
+  ];
   const routes = routed.map((r): FlowRoute => {
     const e = flow.edges[r.index]!;
     const points = simplify(r.cand.pts);

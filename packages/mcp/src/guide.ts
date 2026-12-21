@@ -397,6 +397,10 @@ The full language specification is at the end of this guide. Key habits:
           paid -> shipped : "label printed"
         }
 
+  - **Write the main path's arrow first.** A flow is drawn top to bottom:
+    the first arrow out of a node carries straight on below it and the
+    others branch off to the right. Out of a decision, write the arrow
+    for the way things usually go first, then the exceptions.
   - **Frame a phase with a group**: \`group payment "Payment" { … }\` around
     the nodes of one phase, transaction or retry loop. One level only, and
     arrows are written after the nodes, never inside a group.

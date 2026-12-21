@@ -163,7 +163,7 @@ export function describeChanges(s: DiffSummary): string {
   return parts.length ? parts.join(", ") : "no architectural changes";
 }
 
-/** Total number of changed components, planes, connections and sequences. */
+/** Total number of changed components, planes, connections and views. */
 export const changeCount = (s: DiffSummary): number =>
   s.viewsAdded +
   s.viewsRemoved +
@@ -330,7 +330,7 @@ const VERB: Record<ChangeKind, string> = { added: "Added", changed: "Changed", r
 const ORDER: Record<ChangeKind, number> = { added: 0, changed: 1, removed: 2 };
 const byKind = <T extends { kind: ChangeKind }>(list: readonly T[]): T[] =>
   [...list].sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
-const VIEW_NOUN = { sequence: "sequence", flow: "flow", states: "state machine", entities: "data model" } as const;
+const VIEW_NOUN = { flow: "flow", entities: "data model" } as const;
 /** Most changes listed: a comment has a size limit, and a long list says little. */
 const MAX_LINES = 50;
 

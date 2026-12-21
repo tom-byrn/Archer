@@ -735,9 +735,12 @@ connection that carried the last hand-off. This is why hand-offs travel on conne
 - Each node is a card with its name and the component that does it, carrying that
   component's icon and color. Who does what is visible on every card, so a flow needs no
   lanes. An \`icon\` or \`color\` in the node's body replaces the component's.
-- A flow is arranged automatically, reading from its start onward, with each group drawn
-  as a titled region around its nodes. A node someone dragged keeps its place in the
-  \`layout\` block (§7).
+- A flow is arranged automatically and reads top to bottom from its start. The first
+  arrow written out of a node carries straight on below it; its other arrows branch off
+  to the right. So write the arrow of the main path first, and the alternatives after
+  it. Each group is drawn as a titled region around its nodes, and a note sits beside
+  the node it is tied to. A node someone dragged keeps its place in the \`layout\` block
+  (§7).
 - Canonical form keeps flows in document order. In each, the nodes come first in the
   order written (a group where its first node is, with its nodes inside), then a blank
   line, then the arrows in the order written. Nothing in a flow is sorted.

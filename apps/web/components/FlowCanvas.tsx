@@ -59,6 +59,7 @@ import {
 import {
   DECISION_TIP,
   FLOW_CELL,
+  flowBounds,
   flowLabel,
   flowNodeSize,
   groupBoxes,
@@ -149,6 +150,19 @@ interface View {
 }
 
 const ViewCtx = createContext<View | null>(null);
+
+/** The least a flow is zoomed to when it opens: its cards still read. */
+const READABLE = 0.8;
+
+/** A name as an id: snake_case, at most a few words. */
+const slug = (name: string): string =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^[_0-9]+|_+$/g, "")
+    .split("_")
+    .slice(0, 4)
+    .join("_");
 
 const DEFAULT_NAMES: Record<FlowNodeKind, string | undefined> = {
   start: "Start",
@@ -554,14 +568,28 @@ function Inner({
     (id: string, value: string) => {
       setEditing(null);
       const name = value.trim();
-      mutateWith?.((d) => ({
-        doc: isGroupId(id)
-          ? setFlowGroup(d, flowId, id.slice(GROUP_PREFIX.length), { name: name === "" ? null : name })
-          : setFlowNode(d, flowId, id, { name: name === "" ? null : name }),
-        value: null,
+      if (isGroupId(id)) {
+        mutateWith?.((d) => ({ doc: setFlowGroup(d, flowId, id.slice(GROUP_PREFIX.length), { name: name === "" ? null : name }), value: null }));
+        return;
+      }
+      // A node still called what it was made as ("New step", id new_step)
+      // takes its id from its first real name, so the code reads like the canvas.
+      const node = flowNodeOf(flow, id);
+      const made = node?.name !== undefined && node.name === DEFAULT_NAMES[node.node] && new RegExp(`^${slug(node.name)}(_\\d+)?$`).test(id);
+      const seed = slug(name);
+      let next = id;
+      if (made && seed !== "" && name !== node.name) {
+        const taken = new Set([...flow.nodes.map((n) => n.id), ...flow.groups.map((g) => g.id)]);
+        next = seed;
+        for (let i = 2; taken.has(next); i++) next = `${seed}_${i}`;
+      }
+      const done = mutateWith?.((d) => ({
+        doc: setFlowNode(d, flowId, id, { name: name === "" ? null : name, ...(next !== id ? { id: next } : {}) }),
+        value: next,
       }));
+      if (done !== undefined && done !== id) select(nodeKey(done));
     },
-    [mutateWith, flowId],
+    [mutateWith, flow, flowId, select],
   );
   const cancelEdit = useCallback(() => setEditing(null), []);
 
@@ -822,12 +850,43 @@ function Inner({
     [editable, editing, commitName, cancelEdit, addAfter, walk, single, numbers, liveSpot, been, now, path, nextUp, walked, nextEdges, flow],
   );
 
-  // The embedded canvas can't be panned, so it always shows the whole flow.
+  // A flow opens where it starts, at a size that reads: all of it when it
+  // fits, else its top, with the rest a scroll away. The embedded canvas
+  // can't be panned, so it always shows the whole flow, clear of its bar.
+  const [inited, setInited] = useState(false);
+  const opened = useRef(false);
+  const frame = useCallback(() => {
+    const el = wrapper.current;
+    if (!el || layout.boxes.size === 0) return;
+    const b = flowBounds(layout, routeFlow(flow, layout.boxes));
+    const [top, side, bottom] = embedded ? [20, 20, 76] : [72, 40, 96];
+    const [w, h] = [el.clientWidth - side * 2, el.clientHeight - top - bottom];
+    if (w <= 0 || h <= 0) return;
+    const fit = Math.min(w / b.w, h / b.h, 1);
+    if (embedded || fit >= READABLE) {
+      void rf.setViewport({ x: side + (w - b.w * fit) / 2 - b.x * fit, y: top + (h - b.h * fit) / 2 - b.y * fit, zoom: fit });
+      return;
+    }
+    const zoom = READABLE;
+    const first = layout.boxes.get(flowStart(flow) ?? "") ?? [...layout.boxes.values()][0]!;
+    // Its start in the middle, unless that leaves the left of the canvas empty.
+    let x = el.clientWidth / 2 - (first.x + first.w / 2) * zoom;
+    if (b.w * zoom <= w) x = side + (w - b.w * zoom) / 2 - b.x * zoom;
+    else if (b.x * zoom + x > side) x = side - b.x * zoom;
+    void rf.setViewport({ x, y: top - b.y * zoom, zoom });
+  }, [embedded, layout, flow, rf]);
   useEffect(() => {
-    if (!embedded) return;
-    const t = setTimeout(() => void rf.fitView({ padding: 0.08, maxZoom: 1 }), 30);
-    return () => clearTimeout(t);
-  }, [embedded, layout, rf]);
+    if (!inited || (opened.current && !embedded)) return;
+    opened.current = true;
+    frame();
+  }, [inited, embedded, frame]);
+  useEffect(() => {
+    const el = wrapper.current;
+    if (!embedded || !inited || !el) return;
+    const ro = new ResizeObserver(frame);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [embedded, inited, frame]);
 
   const empty = flow.nodes.length === 0;
   const selDecl = flowNodeOf(flow, single ?? undefined);
@@ -892,8 +951,7 @@ function Inner({
           nodesConnectable={editable}
           elementsSelectable={!walk}
           edgesReconnectable={false}
-          fitView
-          fitViewOptions={{ padding: embedded ? 0.08 : 0.15, maxZoom: 1 }}
+          onInit={() => setInited(true)}
           minZoom={0.2}
           snapToGrid
           snapGrid={[FLOW_CELL, FLOW_CELL]}

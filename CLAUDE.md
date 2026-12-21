@@ -111,8 +111,8 @@ Router + React Flow + Convex).
   users get the dashboard at `/`. The sandbox is the real `ArchCanvas` in
   `embedded` mode on a local `useArchDoc` (no Convex), lazy-loaded so React
   Flow stays out of the first paint. Its tabs (`SandboxTabs`) open the
-  sample's views in the canvas's place (`SandboxView`: the editor's diagrams
-  shrunk to fit); sequences and flows play on its canvas through
+  sample's views in the canvas's place (`SandboxView`: the flow canvas fitted
+  to the box, a data model shrunk to fit); a flow plays there through
   `lib/playback.ts`, shared with the editor, and the code pane lights the
   open view's block and what's selected or playing (`lib/sourceLines.ts`).
   The sample (`lib/landingSample.ts`) keeps one view of each kind, plays
@@ -326,43 +326,61 @@ Router + React Flow + Convex).
   plane, not the reverse), so keep the two concepts apart. There is no
   support for older language versions: there are no users yet, so change the
   grammar freely.
-- Views (spec §6): diagrams over the same document, after the connections:
-  `sequence` (who calls whom, in order: `->` call, `-->` reply, `~>` async;
-  `alt`/`else`, `opt`, `loop`, `par`; `note over`), `flow` (activity
-  diagram: `start`/`step`/`decision`/`end` nodes `in` a component's lane),
-  `states` (a component's state machine, `of <path>`) and `entities` (a
-  store's data model, `on <path>`; one field per line, `-> entity.field`
-  references). The AST has `sequences`, `flows`, `machines`, `models`; all
-  views share one id namespace (`E002`), name components by path (`E101`),
-  and resolve their own edges and references (`E102`); `W307` warns on a
-  call no connection carries, `W308` on a state machine with no initial
-  state. Helpers: `packages/lang/src/views.ts` (all kinds) and
-  `sequence.ts`; edits are transforms in `transform.ts` (sequence steps by
-  index path, graph nodes by id, edges by index). Any transform that changes
-  component paths must call `remapViewPaths` beside its connection rewrite.
-  The formatter never reorders view contents; diff reports `views`, and merge
-  takes each view whole by id. In the editor a view is a place, not a tab:
-  the header's `ViewSwitcher` (after the title) moves between the
-  architecture and every view, and "New view…" (`NewViewDialog`) makes one.
-  Sequences: `SequenceView` + `SequenceDiagram` (geometry `lib/sequenceLayout.ts`),
-  `SequenceInspector`, and `PlaybackBar`, which plays one on the canvas (the
-  step's connection lit through `highlightedEdge`, others faded through
-  `spotlightNodes`). Flows, state machines, data models: `ViewCanvas` +
-  `ViewDiagrams` (geometry `lib/graphLayout.ts`: rank columns, flow lanes,
-  right-angled routes) and `ViewInspector`. Views are laid out
-  automatically; a dragged node of a flow, state machine or data model is
-  kept in the layout block as `view <id> { <node>: { at: [x, y] } }`
-  (`ArchDoc.viewLayout`, transforms `placeViewNode`/`clearViewLayout`; in a
-  flow only x counts, and dropping a node in another lane changes its
-  `in`). Flows play on the canvas too (`FlowPlaybackBar`, lighting the lanes'
-  components and the connection between them); a state machine has a
-  simulator in its own view (`StateSimulatorBar`). Outside the editor, views
-  draw through `lib/viewSvg.ts` (`renderViewSvg`, same geometry):
-  `/share/<slug>/image.svg?view=<id>`, MCP `render_project` with `view`, and
-  the editor's Export → Download SVG; the share viewer
-  (`DocumentViewer`) has the view switcher, read-only. "In sequences" / "In views" in the inspector
-  (`components/InSequences.tsx`) reach the editor through
-  `SequenceNavContext`, so they only show inside the editor.
+- Views (spec §6): two kinds, after the connections. A `flow` is the one
+  behavioural view: what a sequence diagram, an activity diagram and a state
+  machine would each say (there are no `sequence` or `states` blocks; they
+  are `E001`). Its nodes are `start`, `step`, `decision`, `state`, `end` and
+  `note`, each optionally `in <component path>` with a body of `icon`,
+  `color`, `desc`; its arrows join node ids (`->` then/call, `-->` reply,
+  `~>` async, `--` tie, each with an optional `@type` and `: "label"`); a
+  `group <id> "Name" { … }` frames some nodes (one level). `entities` is a
+  store's data model (`on <path>`; one field per line, `-> entity.field`
+  references). The AST has `flows` and `models`; views share one id
+  namespace (`E002`), name components by path (`E101`) and resolve their own
+  arrows and references (`E102`); `W307` warns on a hand-off between two
+  components that no connection carries (ties and arrows into an `end` are
+  exempt). Helpers: `packages/lang/src/flow.ts` (reading order, numbers,
+  `flowStart`, `edgeHandoff`) and `views.ts`; edits are transforms in
+  `transform.ts` (nodes and groups by id, arrows by index). Any transform
+  that changes component paths must call `remapViewPaths` beside its
+  connection rewrite. The formatter never reorders a view's contents; diff
+  reports `views`, and merge takes each view whole by id. In the editor a
+  view is a place, not a tab: the header's `ViewSwitcher` (after the title)
+  moves between the architecture and every view, and "New view…"
+  (`NewViewDialog`) makes one.
+- Flow canvas: `components/FlowCanvas.tsx` (React Flow, styles in
+  `flow.css`) draws a flow as cards, not UML and not swimlanes: every node
+  carries the icon and colour of the component that does it
+  (`lib/flowLook.ts`: the component's own colour, else its brand colour, else
+  one from `CAST_COLORS`, since the neutral slate and black brands would make
+  every card alike). Geometry is `lib/flowLayout.ts`, pure and shared with
+  the SVG renderer: with nothing placed a flow reads top to bottom, each
+  node's first arrow carrying straight on below it and the others branching
+  right (so the path written first is the spine), groups as titled regions,
+  notes beside what they are tied to; arrows are right-angled, go round the
+  boxes and spread along a node's side. Editing, all behind `editable`: drag
+  (the whole flow is then pinned: `placeViewNodes`), pull an arrow from a
+  handle onto a node (new arrow) or onto empty canvas (new joined step),
+  double-click to rename or to add a step, `+`/Tab for the next step,
+  Delete, and the toolbar (Step, Decision, State, End, Note, Group, Tidy,
+  Play). The selection is one string the editor keeps (`lib/viewKeys.ts`:
+  `n:<id>[,<id>…]`, `e:<index>`, `g:<id>`); `FlowInspector` edits what it
+  names. Playing (`PlaybackBar.tsx`'s `FlowPlayBar`, rules in
+  `lib/playback.ts`) walks the flow node by node, stops at a fork for a
+  choice, and runs on the flow's own canvas or, through "On the
+  architecture", on `ArchCanvas` (the hand-off's connection lit through
+  `playback`, the rest faded through `spotlightNodes`); the editor owns the
+  walk (`flowPlay`). Data models: `ViewCanvas` + `ViewDiagrams` (geometry
+  `lib/graphLayout.ts`) and `ViewInspector`. A dragged node of either kind
+  is kept in the layout block as `view <id> { <node>: { at: [x, y] } }`
+  (top-left in 20px cells, `VIEW_CELL`; `ArchDoc.viewLayout`). Outside the
+  editor, views draw through `lib/viewSvg.ts` (`renderViewSvg`, same
+  geometry and look): `/share/<slug>/image.svg?view=<id>`, MCP
+  `render_project` with `view`, and the editor's Export → Download SVG; the
+  share viewer (`DocumentViewer`) and the landing preview (`SandboxView`,
+  `embedded`) show the same canvas read-only. "In flows" / "In views" in the
+  inspector (`components/InFlows.tsx`) reach the editor through
+  `ViewNavContext`, so they only show inside the editor.
 - Admin dashboard: `/admin-dashboard` (linked from nowhere) is for one person,
   hard-coded in `lib/admin.ts` (`isAdmin`: verified email
   tombyrne788@gmail.com or verified GitHub login tom-byrn — a code change, not
@@ -402,7 +420,10 @@ Router + React Flow + Convex).
   transition, the new theme spreading from the button in a circle (CSS in
   `globals.css`); a plain switch without support or with reduced motion. Key
   CSS on `:root[data-theme="dark"]` and code on `useIsDark()`, never on
-  `prefers-color-scheme`. Build controls from `components/ui.tsx` (Button,
+  `prefers-color-scheme`. Never mark a card, node or panel with a coloured
+  stripe or darker band down one edge (the accent-bar look): carry a colour
+  with the icon, a tinted border and a tinted fill instead. Build controls
+  from `components/ui.tsx` (Button,
   IconButton, Input, Menu, Dialog, Section, PropertyRow, Chip, Icon). An icon
   that changes on click (copy → check) is a `SwapIcon`, which animates the
   swap; never a bare ternary between two icons. The button's label stays as

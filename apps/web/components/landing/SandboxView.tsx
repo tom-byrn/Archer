@@ -53,7 +53,7 @@ export function SandboxView({
 
   if (view.kind === "flow")
     return (
-      <div className="landing-view absolute inset-0">
+      <div className="landing-view absolute inset-0 flex flex-col">
         <FlowCanvas
           doc={doc}
           flow={view.node as FlowNode}

@@ -116,7 +116,7 @@ export interface CanvasApi {
 }
 
 /**
- * One step of a sequence or flow playing on the canvas, from `from` to `to`
+ * One step of a flow playing on the canvas, from `from` to `to`
  * (component paths) along the connection `edge` (its key; null when no
  * connection carries it), against the connection's direction when `reverse`.
  * The connection fills with colour from the sender's end, then the receiver
@@ -150,7 +150,7 @@ export interface ArchCanvasProps {
   highlightedEdges?: ReadonlySet<string> | null;
   /**
    * Keep these components (paths; the planes they sit on too) lit and fade
-   * the rest, while nothing is hovered: a sequence playing shows only its
+   * the rest, while nothing is hovered: a flow playing shows only its
    * participants, a trace what it reached. A context node stays lit when
    * its outside component does. Connections between lit nodes stay lit, or
    * only the highlighted ones when there are any.

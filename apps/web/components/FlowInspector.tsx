@@ -221,7 +221,7 @@ function NodeForm({
         </PropertyRow>
         <p className="pb-1 pl-[100px] text-xs text-ink-3">{FLOW_NODE_INFO[node.node].hint}.</p>
         <PropertyRow label="Name">
-          <NameInput value={node.name} placeholder={flowNodeName(node)} readOnly={readOnly} onCommit={(name) => set({ name })} />
+          <NameInput key={node.name ?? ""} value={node.name} placeholder={flowNodeName(node)} readOnly={readOnly} onCommit={(name) => set({ name })} />
         </PropertyRow>
         <PropertyRow label="ID">
           <IdInput
@@ -472,7 +472,7 @@ function GroupForm({ flow, group, mutate, readOnly, onSelect }: { flow: FlowNode
     <>
       <Section title="Group">
         <PropertyRow label="Name">
-          <NameInput value={group.name} placeholder={group.id} readOnly={readOnly} onCommit={(name) => mutate((d) => setFlowGroup(d, flow.id, group.id, { name }))} />
+          <NameInput key={group.name ?? ""} value={group.name} placeholder={group.id} readOnly={readOnly} onCommit={(name) => mutate((d) => setFlowGroup(d, flow.id, group.id, { name }))} />
         </PropertyRow>
         <PropertyRow label="ID">
           <IdInput

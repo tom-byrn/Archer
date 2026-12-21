@@ -4,7 +4,7 @@ import { EXAMPLES, findExample } from "@archer/mcp/examples";
 import { renderViewSvg } from "@/lib/viewSvg";
 
 /**
- * The docs examples' views (sequences, flows, state machines, data models),
+ * The docs examples' views (flows, data models),
  * drawn by the same renderer as `/share/<slug>/image.svg?view=<id>`:
  *   /language/examples/<slug>/views/<view>/light.svg   (or dark.svg)
  * Prerendered at build time, like the architecture images beside it.
