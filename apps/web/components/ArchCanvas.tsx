@@ -227,7 +227,7 @@ const isAdditive = (e: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }
   e.shiftKey || e.metaKey || e.ctrlKey;
 
 /** React Flow's zoom and fit-view buttons, drawn with the app's icons instead of its own. */
-function CanvasControls() {
+export function CanvasControls() {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   const maxZoomReached = useStore((s) => s.transform[2] >= s.maxZoom);
   const minZoomReached = useStore((s) => s.transform[2] <= s.minZoom);

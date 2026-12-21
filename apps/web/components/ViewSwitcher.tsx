@@ -49,7 +49,7 @@ export function ViewSwitcher({
         onSelect: () => onChange({ kind, id: v.node.id }),
       });
   }
-  if (onNew) items.push("separator", { label: "New view…", hint: "Sequence, flow, state machine or data model", icon: <Icon.Plus />, onSelect: onNew });
+  if (onNew) items.push("separator", { label: "New view…", hint: "A flow or a data model", icon: <Icon.Plus />, onSelect: onNew });
   const CurrentIcon = current ? VIEW_ICONS[current.kind] : Icon.Diagram;
   return (
     <Menu
@@ -63,7 +63,7 @@ export function ViewSwitcher({
           onClick={toggle}
           aria-expanded={open}
           aria-haspopup="menu"
-          title="Switch view: the architecture, or a sequence, flow, state machine or data model"
+          title="Switch view: the architecture, a flow or a data model"
           className={cx(
             "flex h-7 min-w-0 shrink items-center gap-1.5 rounded-md px-1.5 text-sm transition-colors hover:bg-surface-2",
             open && "bg-surface-2",
@@ -81,18 +81,16 @@ export function ViewSwitcher({
 }
 
 const KIND_BLURBS: Record<ViewKind, string> = {
-  sequence: "Calls between components, in order, for one scenario. Plays back on the architecture.",
-  flow: "The steps and decisions of a process, in one lane per component.",
-  states: "The states one component moves through, and the events that move it.",
+  flow: "What happens, in order, and who does it: steps, decisions, states and the hand-offs between components. Plays back.",
   entities: "The entities a store holds, their fields, and how they refer to each other.",
 };
 
 export interface NewViewRequest {
   kind: ViewKind;
   name: string;
-  /** A state machine's or data model's component. */
+  /** A data model's store. */
   subject?: string[];
-  /** A sequence: start from the selected components' connections. */
+  /** A flow: start from the selected components' connections. */
   fromSelection: boolean;
 }
 
@@ -102,13 +100,13 @@ export function NewViewDialog({
   onClose,
   doc,
   selected,
-  initialKind = "sequence",
+  initialKind = "flow",
   onCreate,
 }: {
   open: boolean;
   onClose: () => void;
   doc: ArchDoc;
-  /** Components selected on the canvas: they seed a sequence, or name a model's store. */
+  /** Components selected on the canvas: they seed a flow, or name a model's store. */
   selected: string[][];
   initialKind?: ViewKind;
   onCreate: (req: NewViewRequest) => void;
@@ -123,12 +121,12 @@ export function NewViewDialog({
     setName("");
     setSubject(selected.length === 1 ? selected[0] : undefined);
   }, [open, initialKind, selected]);
-  const seed = kind === "sequence" && selected.length >= 2;
+  const seed = kind === "flow" && selected.length >= 2;
   const submit = () =>
     onCreate({
       kind,
       name: name.trim() === "" ? `New ${VIEW_LABELS[kind].one}` : name.trim(),
-      ...(subject && (kind === "states" || kind === "entities") ? { subject } : {}),
+      ...(subject && kind === "entities" ? { subject } : {}),
       fromSelection: seed && fromSelection,
     });
   return (
@@ -140,7 +138,7 @@ export function NewViewDialog({
           submit();
         }}
       >
-        <p className="text-sm text-ink-2">A view draws part of this document another way. It only names components that already exist.</p>
+        <p className="text-sm text-ink-2">A view is another drawing over this document. It only names components that already exist.</p>
         <div role="radiogroup" aria-label="Kind of view" className="grid grid-cols-2 gap-2">
           {VIEW_KINDS.map((k) => {
             const KindIcon = VIEW_ICONS[k];
@@ -168,11 +166,11 @@ export function NewViewDialog({
         </div>
         <label className="flex flex-col gap-1">
           <span className="text-sm text-ink-2">Name</span>
-          <Input autoFocus value={name} placeholder={kind === "sequence" ? "e.g. Check out" : kind === "flow" ? "e.g. Publish a link" : kind === "states" ? "e.g. Order status" : "e.g. Orders schema"} onChange={(e) => setName(e.target.value)} />
+          <Input autoFocus value={name} placeholder={kind === "flow" ? "e.g. Place an order" : "e.g. Orders schema"} onChange={(e) => setName(e.target.value)} />
         </label>
-        {(kind === "states" || kind === "entities") && (
+        {kind === "entities" && (
           <label className="flex flex-col gap-1">
-            <span className="text-sm text-ink-2">{kind === "states" ? "The component whose states these are" : "The store it models"}</span>
+            <span className="text-sm text-ink-2">The store it models</span>
             <ComponentPicker doc={doc} label="Component" value={subject} onChange={(p) => setSubject(p ?? undefined)} />
           </label>
         )}

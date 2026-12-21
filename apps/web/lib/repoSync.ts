@@ -67,7 +67,7 @@ export function conflictLine(c: MergeConflict): string {
 export function planSync({ base, draft, head }: { base: string | null; draft: string; head: string }): SyncPlan {
   if (sameArchitecture(head, draft)) return { action: "adopt" }; // e.g. our own pull request merged
   if (base !== null && sameArchitecture(head, base)) return { action: "adopt" }; // only formatting/comments changed
-  const baseDoc = base !== null ? parse(base).doc : { ...parse(draft).doc, components: [], planes: [], connections: [], sequences: [], flows: [], machines: [], models: [], layout: [], viewLayout: [] };
+  const baseDoc = base !== null ? parse(base).doc : { ...parse(draft).doc, components: [], planes: [], connections: [], flows: [], models: [], layout: [], viewLayout: [] };
   const draftDoc = parse(draft).doc;
   if (base !== null && isEmptyDiff(diffDocs(baseDoc, draftDoc))) return { action: "fast-forward", source: head };
   const merged = mergeDocs(baseDoc, draftDoc, parse(head).doc);
@@ -92,7 +92,7 @@ export function resolveMerge({
 }): string {
   const draftDoc = parse(draft).doc;
   const headDoc = parse(head).doc;
-  const baseDoc = base !== null ? parse(base).doc : { ...draftDoc, components: [], planes: [], connections: [], sequences: [], flows: [], machines: [], models: [], layout: [], viewLayout: [] };
+  const baseDoc = base !== null ? parse(base).doc : { ...draftDoc, components: [], planes: [], connections: [], flows: [], models: [], layout: [], viewLayout: [] };
   const merged = prefer === "draft" ? mergeDocs(baseDoc, draftDoc, headDoc) : mergeDocs(baseDoc, headDoc, draftDoc);
   return format(merged.doc);
 }
@@ -226,7 +226,7 @@ export function publishBody(diff: DocDiff, editorUrl: string): string {
     const conn = c.connection;
     lines.push(`- \`${conn.source.join(".")} ${conn.arrow} ${conn.target.join(".")}\`: ${c.kind}`);
   }
-  for (const v of diff.views) lines.push(`- ${v.view === "sequence" ? "sequence" : v.view === "flow" ? "flow" : v.view === "states" ? "state machine" : "data model"} \`${v.id}\`: ${v.kind}`);
+  for (const v of diff.views) lines.push(`- ${v.view === "flow" ? "flow" : "data model"} \`${v.id}\`: ${v.kind}`);
   return [
     "Architecture changes published from Archer.",
     "",
@@ -241,7 +241,7 @@ export function publishBody(diff: DocDiff, editorUrl: string): string {
 /** How the webhook finds a document's walkthrough comment on a pull request again. */
 export const walkthroughMarker = (documentId: string): string => `<!-- archer:walkthrough ${documentId} -->`;
 
-const emptyLike = (d: ArchDoc): ArchDoc => ({ ...d, components: [], planes: [], connections: [], sequences: [], flows: [], machines: [], models: [], layout: [], viewLayout: [] });
+const emptyLike = (d: ArchDoc): ArchDoc => ({ ...d, components: [], planes: [], connections: [], flows: [], models: [], layout: [], viewLayout: [] });
 
 /** What `head` changes in `base` (null: the file is new). */
 export function fileDiff(base: string | null, head: string): DocDiff {

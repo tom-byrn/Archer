@@ -3,7 +3,7 @@ arch "Archer-Codebase" v0.2
 component dev "Developer" @user {
   shape person
   color sky
-  desc "Designs architecture on the canvas, plays sequences and flows, traces what reaches what, and shares links to exact places. Reviews what agents and commits changed (History, diff mode, PR walkthroughs) and publishes drafts back to the repository."
+  desc "Designs architecture on the canvas, plays flows step by step, traces what reaches what, and shares links to exact places. Reviews what agents and commits changed (History, diff mode, PR walkthroughs) and publishes drafts back to the repository."
 }
 
 component agent "Coding Agent" @anthropic {
@@ -88,7 +88,7 @@ component web "Web App" @vercel.nextjs {
       shape phone
       icon sidebar
       color indigo
-      desc "DetailPanel. In view mode: a component's type, shape, description, sources (View code opens them), payloads (markdown and tables rendered), connections (everything reaching it or its parts), Trace, In sequences / In views and Stored in; or a connection's ends, direction, type, label and payloads. In edit mode, the form: name, id, type, shape, icon (~570 Phosphor icons), color (18 named or any hex), description, sources and payload editors with live validation, through the shape, icon, color and type pickers."
+      desc "DetailPanel. In view mode: a component's type, shape, description, sources (View code opens them), payloads (markdown and tables rendered), connections (everything reaching it or its parts), Trace, In flows / In views and Stored in; or a connection's ends, direction, type, label and payloads. In edit mode, the form: name, id, type, shape, icon (~570 Phosphor icons), color (18 named or any hex), description, sources and payload editors with live validation, through the shape, icon, color and type pickers."
       src "apps/web/components/DetailPanel.tsx"
       src "apps/web/lib/connectionsOf.ts"
       src "apps/web/components/ShapePicker.tsx"
@@ -114,27 +114,26 @@ component web "Web App" @vercel.nextjs {
     component views "Views" {
       icon stack
       color indigo
-      desc "Sequences, flows, state machines and data models: a view is a place, not a tab. The header's view switcher moves between the architecture and every view; each kind has its diagram and inspector, and sequences and flows play on the canvas."
+      desc "Flows and data models: a view is a place, not a tab. The header's view switcher moves between the architecture and every view; each kind has its diagram and inspector, and a flow plays step by step, on itself or on the architecture canvas."
       component switcher "View Switcher" {
         icon list
         color indigo
-        desc "ViewSwitcher after the title (architecture plus every view, New view…), the view kinds' labels and icons, and the inspector's In sequences / In views lists, which reach the editor through SequenceNavContext."
+        desc "ViewSwitcher after the title (architecture plus every view, New view…), the view kinds' labels and icons, and the inspector's In flows / In views lists, which reach the editor through a context so they only show inside it."
         src "apps/web/components/ViewSwitcher.tsx"
         src "apps/web/components/viewKinds.ts"
-        src "apps/web/components/InSequences.tsx"
+        src "apps/web/components/InFlows.tsx"
       }
-      component sequences "Sequence Diagrams" {
-        icon arrows_left_right
+      component flows "Flows" {
+        icon flow_arrow
         color indigo
-        desc "SequenceView + SequenceDiagram (lifelines in order of first appearance, calls, replies, async calls, alt/opt/loop/par fragments, notes; geometry from sequenceLayout) and SequenceInspector, which edits steps by index path (insertStep, moveStep, wrapInFragment, setMessageMeta…) and adds the connection a call needs."
-        src "apps/web/components/SequenceView.tsx"
-        src "apps/web/components/SequenceDiagram.tsx"
-        src "apps/web/components/SequenceInspector.tsx"
+        desc "FlowCanvas draws a flow as cards joined by arrows: every node carries the icon and color of the component that does it, groups are titled regions, and the geometry comes from flowLayout. FlowInspector edits the selected node, arrow or group through the flow transforms (addFlowNode, setFlowNode, addFlowEdge, addFlowGroup…) and adds the connection a hand-off needs. A dragged node is kept as view <id> { node: { at } } in the layout block (placeViewNode)."
+        src "apps/web/components/FlowCanvas.tsx"
+        src "apps/web/components/FlowInspector.tsx"
       }
-      component graphs "Flows, States & Models" {
-        icon tree_structure
+      component models "Data Models" {
+        icon table
         color indigo
-        desc "ViewCanvas + ViewDiagrams (FlowDiagram with a lane per component, StatesDiagram, ModelDiagram; rank columns and right-angled routes from graphLayout) and ViewInspector. A dragged node is kept as view <id> { node: { at } } in the layout block (placeViewNode); in a flow only x counts, and dropping a node in another lane changes its in."
+        desc "ViewCanvas + ViewDiagrams (entity tables with their fields and crow's-foot references; sizes and right-angled routes from graphLayout) and ViewInspector. A dragged entity is kept as view <id> { entity: { at } } in the layout block (placeViewNode)."
         src "apps/web/components/ViewCanvas.tsx"
         src "apps/web/components/ViewDiagrams.tsx"
         src "apps/web/components/ViewInspector.tsx"
@@ -142,7 +141,7 @@ component web "Web App" @vercel.nextjs {
       component playback "Playback" {
         icon monitor_play
         color indigo
-        desc "PlaybackBar plays a sequence on the canvas (the step's connection lit, the rest faded), FlowPlaybackBar walks a flow lighting its lanes' components and the connection between them, and StateSimulatorBar steps a state machine in its own view. lib/playback.ts is shared with the landing sandbox."
+        desc "PlaybackBar walks a flow from its start, one step at a time, along ->, --> and ~>; where several arrows lead on, the reader picks. It plays on the flow itself, or on the architecture canvas, where the component doing the step is lit and so is the connection that carried the hand-off (edgeHandoff). lib/playback.ts is shared with the landing sandbox."
         src "apps/web/components/PlaybackBar.tsx"
         src "apps/web/lib/playback.ts"
       }
@@ -255,8 +254,9 @@ component web "Web App" @vercel.nextjs {
       shape hexagon
       icon flow_arrow
       color cyan
-      desc "sequenceLayout (lifelines, rows, fragments) and graphLayout (rank columns, flow lanes, state and entity sizes, right-angled routes), shared by the editor's view diagrams and viewSvg."
-      src "apps/web/lib/sequenceLayout.ts"
+      desc "flowLayout (a flow's cards, groups and right-angled arrows, arranged left to right by the layered engine on a 20px grid), flowLook (each node's icon and color, taken from its component) and graphLayout (entity tables and the routes between them), shared by the editor's view diagrams and viewSvg."
+      src "apps/web/lib/flowLayout.ts"
+      src "apps/web/lib/flowLook.ts"
       src "apps/web/lib/graphLayout.ts"
     }
     component svg "Architecture SVG" {
@@ -271,7 +271,7 @@ component web "Web App" @vercel.nextjs {
       shape document
       icon image
       color cyan
-      desc "renderViewSvg(source, view, options): a sequence, flow, state machine or data model drawn with the editor's geometry, for /share/<slug>/image.svg?view=, render_project with view, examples' per-view images and Export → Download SVG."
+      desc "renderViewSvg(source, view, options): a flow or a data model drawn with the editor's geometry, for /share/<slug>/image.svg?view=, render_project with view, examples' per-view images and Export → Download SVG."
       src "apps/web/lib/viewSvg.ts"
     }
   }
@@ -381,7 +381,7 @@ component lang "Language Core" {
     shape hexagon
     icon tree_structure
     color blue
-    desc "lex() then recursive descent to a typed AST: components, planes, imports and use, connections with payloads, the four view kinds and the layout block (with view groups). Positioned E001 diagnostics with statement-level recovery; E004 for a second shape, icon or color."
+    desc "lex() then recursive descent to a typed AST: components, planes, imports and use, connections with payloads, flows (nodes, groups and arrows), data models and the layout block (with view groups). Positioned E001 diagnostics with statement-level recovery, one of them for a sequence or states block, which flows replaced; E004 for a second shape, icon or color."
     src "packages/lang/src/lexer.ts"
     src "packages/lang/src/parser.ts"
   }
@@ -389,16 +389,16 @@ component lang "Language Core" {
     shape hexagon
     icon shield_check
     color blue
-    desc "validate(doc, { knownTypes, knownConnectionTypes, knownIcons }): E002/E003 identity, E101 resolution (connections, participants, lanes, of, on; nothing is auto-created), E102 view edges and references, E201 payload syntax, W301–W308 warnings. checkPayload validates one payload while it's typed; normalizeLayout drops layout entries for nothing (W303)."
+    desc "validate(doc, { knownTypes, knownConnectionTypes, knownIcons }): E002/E003 identity, E101 resolution (connections, a flow node's in, a data model's on; nothing is auto-created), E102 a flow's arrows and a model's references, E201 payload syntax, W301–W307 warnings (W307: a hand-off in a flow with no connection to travel on). checkPayload validates one payload while it's typed; normalizeLayout drops layout entries for nothing (W303)."
     src "packages/lang/src/validate.ts"
   }
   component views "View Model" {
     shape hexagon
     icon stack
     color blue
-    desc "views.ts: one namespace for sequences, flows, state machines and data models (allViews, findView, viewComponents, viewPositions, remapViewPaths). sequence.ts: steps by index path (stepAt, addressKey), sequenceRows, sequenceMessages, sequenceParticipants, and messageConnection, the connection a call travels on (W307, In sequences)."
+    desc "views.ts: one namespace for flows and data models (allViews, findView, viewComponents, viewPositions, remapViewPaths). flow.ts: reading a flow (flowStarts, flowNext, flowOrder, flowNumbers, flowActors, flowsWith) and edgeHandoff, the connection an arrow between two components travels on (W307, playback, In flows)."
     src "packages/lang/src/views.ts"
-    src "packages/lang/src/sequence.ts"
+    src "packages/lang/src/flow.ts"
   }
   component files "Several Files" {
     shape hexagon
@@ -443,7 +443,7 @@ component lang "Language Core" {
       shape hexagon
       icon magic_wand
       color blue
-      desc "transform.ts, about 80 pure AST edits behind every gesture: add/remove/rename/move/resize/reparent components and planes, setComponentMeta, payloads, connections and their endpoints, copy/paste fragments, duplicate, group on a plane, nest, componentToPlane, partial re-layout; sequences by index path (insertStep, moveStep, wrapInFragment, addBranch…), stepsFromConnections, graph views by id (addFlowNode, addState, addEntity, setEntityFields…), placeViewNode/clearViewLayout. Anything that changes paths calls remapViewPaths."
+      desc "transform.ts, about 50 pure AST edits behind every gesture: add/remove/rename/move/resize/reparent components and planes, setComponentMeta, payloads, connections and their endpoints, copy/paste fragments, duplicate, group on a plane, nest, componentToPlane, partial re-layout; flows by node id and arrow index (addFlowNode, insertFlowNode, setFlowNode, addFlowEdge, addFlowGroup…), addFlowFromConnections, data models (addEntity, setEntityFields…), placeViewNode/clearViewLayout. Anything that changes paths calls remapViewPaths."
       src "packages/lang/src/transform.ts"
     }
     component parts "Parts" {
@@ -740,7 +740,7 @@ lang.compare -> lang.views @depends
 lang.compare.merge -> lang.compare.diff @depends : "diffDocs per side"
 lang.edits -> lang.formatter @depends
 lang.edits -> lang.parser @depends
-lang.edits -> lang.views @depends : "remapViewPaths, step addresses"
+lang.edits -> lang.views @depends : "remapViewPaths, flow helpers"
 lang.edits.parts -> lang.edits.transforms @depends : "writeComponentPart"
 lang.edits.transforms -> lang.layouter @depends : "places new components"
 lang.exporter -> lang.formatter @depends
@@ -752,7 +752,7 @@ lang.files -> lang.views @depends
 lang.layouter -> lang.validator @depends : "normalizeLayout"
 lang.layouter.layered -> lang.layouter.simplex @depends : "networkSimplex"
 lang.validator -> lang.files @depends : "use paths"
-lang.validator -> lang.views @depends : "W307 messageConnection"
+lang.validator -> lang.views @depends : "W307 edgeHandoff"
 mcp -> catalog @depends : "known types and icons"
 mcp -> lang @depends : "validation gate, parts, export"
 mcp.backend -> convex @http : "projects, workspaces, drift (service credential)"
@@ -775,10 +775,10 @@ web -> lang @depends : "parse, validate, transform, format" {
   | editor.canvas    | layoutMap, planeTree, scopeAt, shapeOf, resolveColor                               |
   | editor.inspector | renameComponent, setComponentMeta, setPayload, setConnectionMeta, checkPayload     |
   | editor.code      | expandFiles, splitFiles, checkFiles, mountsOf, fileOf                              |
-  | editor.views     | allViews, sequenceMessages, insertStep, moveStep, wrapInFragment, placeViewNode, addState, setEntityFields |
+  | editor.views     | allViews, flowNext, edgeHandoff, addFlowNode, setFlowNode, addFlowEdge, placeViewNode, setEntityFields |
   | editor.history   | diffDocs, summarizeDiff                                                            |
   | editor.trace     | findComponent, connectionKey                                                       |
-  | render           | autoLayout, layoutMap, planeTree, shapeOf, sequenceRows, viewPositions             |
+  | render           | autoLayout, layoutMap, planeTree, shapeOf, layeredLayout, flowStarts, viewPositions |
   | repo_sync        | mergeDocs, diffDocs, mergeForDiff, isEmptyDiff, splitFiles, mountsOf, format       |
   | site             | parse, allViews, viewName, and the sandbox's transforms                            |
   | dashboard, admin | parse, format, componentPaths                                                      |
@@ -804,9 +804,9 @@ web.editor.core -> web.editor.history : "History, drift"
 web.editor.core -> web.editor.inspector : "selection"
 web.editor.core -> web.editor.palette : "edit mode"
 web.editor.core -> web.editor.trace : "trace + deep link"
-web.editor.core -> web.editor.views.graphs : "flows, states, models"
-web.editor.core -> web.editor.views.playback : "plays on the canvas"
-web.editor.core -> web.editor.views.sequences : "sequences"
+web.editor.core -> web.editor.views.flows : "flows"
+web.editor.core -> web.editor.views.models : "data models"
+web.editor.core -> web.editor.views.playback : "plays a flow, on itself or on the canvas"
 web.editor.core -> web.editor.views.switcher : "the header's view switcher"
 web.editor.core -> web.render.view_svg : "Export → Download SVG"
 web.editor.core -> web.repo_sync.ui : "storage button, Move to GitHub"
@@ -816,27 +816,28 @@ web.editor.history -> web.repo_sync.ui : "commit timeline"
 web.editor.inspector -> web.editor.canvas : "Glyph"
 web.editor.inspector -> web.editor.code : "CodeMirror, View code"
 web.editor.inspector -> web.editor.trace : "Trace section"
-web.editor.inspector -> web.editor.views.switcher : "In sequences / In views"
+web.editor.inspector -> web.editor.views.switcher : "In flows / In views"
 web.editor.inspector -> web.render.geometry : "shape previews in ShapePicker"
 web.editor.inspector -> web.repo_sync.client : "githubTreeUrl for src links"
 web.editor.inspector -> web.repo_sync.ui : "RepoLink"
 web.editor.palette -> web.editor.canvas : "GlyphSwatch"
 web.editor.palette -> web.editor.inspector : "ShapePicker"
-web.editor.views.graphs -> web.editor.canvas : "Glyph"
-web.editor.views.graphs -> web.editor.inspector : "CommitInput"
-web.editor.views.graphs -> web.editor.views.playback : "FlowPlaybackBar, StateSimulatorBar"
-web.editor.views.graphs -> web.render.view_layout : "layoutFlow, layoutMachine, layoutModel"
+web.editor.views.flows -> web.editor.canvas : "Glyph"
+web.editor.views.flows -> web.editor.inspector : "CommitInput, connectionKey"
+web.editor.views.flows -> web.editor.views.models : "ComponentPicker, IdInput, NameInput"
+web.editor.views.flows -> web.editor.views.playback : "the step being played"
+web.editor.views.flows -> web.render.view_layout : "layoutFlow, nodeLook"
+web.editor.views.models -> web.editor.canvas : "Glyph"
+web.editor.views.models -> web.editor.inspector : "CommitInput"
+web.editor.views.models -> web.render.view_layout : "layoutModel"
 web.editor.views.playback -> web.editor.canvas : "CanvasPlayback: lights the step"
 web.editor.views.playback -> web.editor.trace : "reach() for the spotlight"
-web.editor.views.playback -> web.editor.views.sequences : "the step being played"
-web.editor.views.sequences -> web.editor.canvas : "Glyph"
-web.editor.views.sequences -> web.editor.inspector : "CommitInput, connectionKey"
-web.editor.views.sequences -> web.render.view_layout : "layoutSequence"
-web.editor.views.switcher -> web.editor.views.graphs : "ComponentPicker for New view…"
+web.editor.views.switcher -> web.editor.views.models : "ComponentPicker for New view…"
 web.mcp_route -> mcp.remote
 web.mcp_route -> web.render.svg : "renderSvg for render_project"
 web.mcp_route -> web.render.view_svg : "render_project with view"
 web.render.svg -> web.render.geometry : "the canvas's shapes and routes"
+web.render.view_layout -> web.render.geometry : "separateBends for a flow's arrows"
 web.render.view_svg -> web.render.svg : "PALETTES, componentIconSvg"
 web.render.view_svg -> web.render.view_layout : "the editor's view geometry"
 web.repo_sync.client -> github @http : "REST as the user or the GitHub App"
@@ -860,202 +861,351 @@ web.site -> web.repo_sync.ui : "RepoLink"
 web.site.branding -> web.site.docs : "highlightArch for code samples"
 web.site.branding -> web.site.landing : "the landing sample"
 web.site.landing -> web.render.geometry : "OG image shapes"
+web.site.landing -> web.render.view_layout : "flowLook types for the sandbox's views"
+web.site.sandbox -> web.site.landing : "the landing sample"
 
-sequence canvas_edit "Nest a component on the canvas" {
-  dev -> web.editor.canvas : "drops Billing onto Orders"
-  web.editor.canvas -> web.editor.core : "onDrop"
-  web.editor.core -> web.editor.core : "resolveDropTarget → nest"
-  web.editor.core -> web.editor.core : "lang: autoLayout(parse(source))"
-  web.editor.core -> web.editor.core : "lang: nestInComponent(doc, from, into)"
-  web.editor.core -> web.editor.core : "lang: format(doc) → canonical .arch"
-  note over web.editor.core "useArchDoc pushes the text as one undo step"
-  web.editor.core -> web.editor.core : "deriveDoc: parse() + validate(doc, options)"
-  par {
-    web.editor.core -> web.editor.canvas : "toFlow(laidOut)"
-  } else {
-    web.editor.core -> web.editor.code : "source + diagnostics"
+flow canvas_edit "Nest a component on the canvas" {
+  start drop "Drops Billing onto Orders" in dev
+  step gesture "Report the drop" in web.editor.canvas
+  step target "Decide what the drop means" in web.editor.core {
+    desc "resolveDropTarget: a drop onto a component nests, onto a plane places it there."
   }
-  web.editor.core ~> convex.documents @ws : "updateSource (debounced)"
-  note over convex.documents "requireWorkspace(editor)"
-  convex.documents ~> web.editor.core @ws : "live query reaches every open tab"
-}
-
-sequence agent_update "An agent updates a project over MCP" {
-  agent -> web.mcp_route @mcp : "tools/call update_project"
-  note over web.mcp_route "verifyClerkToken + audience check: user id, OAuth client"
-  web.mcp_route -> mcp.remote : "handleRemoteRequest(req, auth, { renderSvg })"
-  mcp.remote -> mcp.server : "registerArcherTools on a fresh McpServer"
-  mcp.server -> mcp.backend : "db.getProject"
-  mcp.backend -> convex @http : "documents.get (svc_ credential)"
-  convex --> mcp.backend : "current source"
-  mcp.server -> mcp.backend : "prepareWrite(source, ws, previous)"
-  mcp.backend -> mcp.analysis : "prepareSource()"
-  mcp.analysis -> mcp.analysis : "lang: parse + validate with the workspace's types"
-  alt "errors" {
-    mcp.analysis --> mcp.backend : "rejected: errors and warnings"
-  } else "valid" {
-    mcp.analysis -> mcp.analysis : "mergeLayout keeps positions, then format()"
-    mcp.analysis --> mcp.backend : "canonical text + hints"
-    mcp.server -> mcp.backend : "db.updateProject(summary)"
-    mcp.backend -> convex @http : "documents.updateSource (author: agent)"
-    note over convex "live query: the open canvas updates"
-  }
-  mcp.server --> mcp.remote : "result"
-  mcp.remote --> web.mcp_route : "JSON response"
-  note over web.mcp_route "after(): recordToolCall for the admin dashboard"
-  web.mcp_route --> agent : "result, diagnostics, hints"
-}
-
-sequence repo_push "A push reaches the canvas" {
-  agent -> github @writes : "pushes a commit that edits archer.arch"
-  github -> web.repo_sync.routes @webhook : "POST /api/github/webhook (push)"
-  web.repo_sync.routes -> web.repo_sync.client : "verifyWebhookSignature"
-  web.repo_sync.routes -> web.repo_sync.engine : "handleWebhook(event, payload)"
-  web.repo_sync.engine -> convex.repo_sync @http : "documentsForPush(owner, name, branch)"
-  convex.repo_sync --> web.repo_sync.engine : "document ids + linkedBy"
-  loop "each document stored on the branch" {
-    web.repo_sync.engine -> web.repo_sync.client : "readDocFiles at head"
-    web.repo_sync.client -> github @http : "contents, as the App or the linking user"
-    github --> web.repo_sync.client : "the file and every file it uses"
-    web.repo_sync.engine -> web.repo_sync.engine : "prepareSource(): the gate MCP writes pass"
-    web.repo_sync.engine -> web.repo_sync.rules : "planSync({ base, draft, head })"
-    note over web.repo_sync.rules "mergeDocs when both changed"
-    alt "adopt, fast-forward or merge" {
-      web.repo_sync.engine -> convex.repo_sync @http : "applyImport (author: git, commit link)"
-      convex.repo_sync -> convex.documents : "source + revision"
-      convex.documents ~> web.editor.core @ws : "the canvas follows the branch"
-    } else "conflict" {
-      web.repo_sync.engine -> convex.repo_sync @http : "setState(incoming, conflicts)"
-    } else "head doesn't validate" {
-      web.repo_sync.engine -> convex.repo_sync @http : "setState(problem)"
+  group undo "One undo step" {
+    step laid "Lay the document out" in lang.layouter
+    step nest "Nest the component" in lang.edits.transforms
+    step canonical "Format to canonical .arch" in lang.formatter
+    step push "Push the new source" in web.editor.core {
+      desc "useArchDoc keeps the text as one undo step."
     }
   }
-}
-
-sequence pr_walkthrough "A pull request gets its walkthrough" {
-  agent -> github @writes : "opens a pull request that changes archer.arch"
-  github -> web.repo_sync.routes @webhook : "pull_request: opened"
-  web.repo_sync.routes -> web.repo_sync.engine : "handleWebhook → walkthroughPullRequest"
-  web.repo_sync.engine -> web.repo_sync.client : "getPullRequest, getMergeBase"
-  web.repo_sync.client -> github @http : "REST"
-  web.repo_sync.engine -> web.repo_sync.client : "readDocFiles at merge base and head"
-  web.repo_sync.engine -> web.repo_sync.rules : "fileDiff → walkthroughComment()"
-  web.repo_sync.rules -> web.editor.trace : "componentLink() per component"
-  web.repo_sync.engine -> web.repo_sync.client : "find the marker; create or update the comment"
-  web.repo_sync.client -> github @http : "issue comment as archer[bot] or the linking user"
-  note over github "a reviewer opens the pull request"
-  github -> web.repo_sync.routes @webhook : "GET /api/github/walkthrough?…&sig="
-  web.repo_sync.routes -> web.repo_sync.engine : "verifyWalkthroughImage → walkthroughDiagram"
-  web.repo_sync.engine -> web.repo_sync.client : "re-read both commits"
-  web.repo_sync.engine -> web.repo_sync.rules : "changeDiagram(base, head)"
-  web.repo_sync.engine -> web.render.svg : "renderArchSvg(…, { diff, theme })"
-  web.repo_sync.engine --> web.repo_sync.routes : "SVG, cached for good"
-}
-
-sequence publish "Publish a draft as a pull request" {
-  note over web.repo_sync.ui "the developer clicks Publish (3 changes)"
-  web.repo_sync.ui -> web.repo_sync.routes @http : "POST /api/github/publish (publishToGitHub)"
-  web.repo_sync.routes -> web.repo_sync.engine : "publishDocument(actor, id, { mode: pr })"
-  web.repo_sync.engine -> convex.repo_sync @http : "storedDocument"
-  convex.repo_sync --> web.repo_sync.engine : "draft, base, pr"
-  web.repo_sync.engine -> web.repo_sync.rules : "publishTitle, publishBody"
-  web.repo_sync.engine -> web.repo_sync.engine : "splitFiles(draft): a file per use"
-  opt "a pull request is already open" {
-    note over web.repo_sync.engine "add a commit to its branch"
+  step derive "Parse and validate again" in web.editor.core
+  step redraw "Redraw the canvas" in web.editor.canvas
+  step relint "Show the source and its diagnostics" in web.editor.code
+  step save "Save the source" in convex.documents {
+    desc "requireWorkspace(editor), debounced."
   }
-  web.repo_sync.engine -> web.repo_sync.client : "createBranch, commitFiles, createPullRequest"
-  web.repo_sync.client -> github @http : "one commit, one pull request"
-  web.repo_sync.engine -> convex.repo_sync @http : "setState(base, pr)"
-  web.repo_sync.routes --> web.repo_sync.ui : "pull request URL"
-  note over github "when it merges, the next sync adopts the draft"
+  end synced "Every open tab shows the change" in web.editor.core
+
+  drop -> gesture : "drag and drop"
+  gesture -> target : "onDrop"
+  target -> laid : "autoLayout(parse(source))"
+  laid -> nest : "nestInComponent(doc, from, into)"
+  nest -> canonical : "format(doc)"
+  canonical --> push : "canonical text"
+  push -> derive : "deriveDoc"
+  derive -> redraw : "toFlow(laidOut)"
+  derive -> relint : "source + diagnostics"
+  derive ~> save @ws : "updateSource"
+  save ~> synced @ws : "live query"
 }
 
-sequence code_check "archer check --code --report" {
-  note over cli.commands "agent, dev or CI"
-  cli.commands -> cli.commands : "mcp: analyzeFiles() on every .arch file"
-  cli.commands -> cli.code_graph : "codeGraph(root)"
-  cli.code_graph --> cli.commands : "CodeGraph { files, imports }"
-  cli.commands -> cli.commands : "lang: checkDrift(doc, graph) → W309, W310, unbacked"
-  opt "--report" {
-    cli.commands -> cli.tools : "callTool(report_drift)"
-    cli.tools -> web.mcp_route @mcp : "JSON-RPC with the stored token"
-    web.mcp_route -> mcp.remote : "report_drift"
-    mcp.remote -> mcp.server : "W309 → missing, W310 → changed"
-    mcp.server -> mcp.backend : "db.reportDrift"
-    mcp.backend -> convex @http : "drift.report replaces the last one"
-    note over convex "History and the canvas show the findings live"
+flow agent_update "An agent updates a project over MCP" {
+  start call "Calls update_project" in agent
+  step verify "Verify the token" in web.mcp_route {
+    desc "verifyClerkToken and the audience check give the user id and the OAuth client."
   }
+  step serve "Build a server for this request" in mcp.remote
+  step tool "Run update_project" in mcp.server
+  step load "Load the project" in mcp.backend {
+    desc "documents.get with the svc_ credential."
+  }
+  step gate "Pass the write gate" in mcp.analysis {
+    desc "prepareSource: parse and validate with the workspace's types, keep positions, format. The write_gate flow shows it."
+  }
+  decision valid "Valid?" in mcp.analysis
+  step store "Save as the agent" in mcp.backend
+  step save "Add a revision" in convex.documents
+  step result "Build the result" in mcp.server
+  step respond "Send the response" in web.mcp_route {
+    desc "after(): recordToolCall for the admin dashboard."
+  }
+  end done "Result, diagnostics and hints" in agent
+  end live "The open canvas updates" in web.editor.core {
+    color green
+  }
+
+  call -> verify @mcp : "tools/call update_project"
+  verify -> serve : "handleRemoteRequest(req, auth, { renderSvg })"
+  serve -> tool : "registerArcherTools on a fresh McpServer"
+  tool -> load : "db.getProject"
+  load -> gate : "prepareWrite(source, ws, previous)"
+  gate -> valid
+  valid -> store : "yes"
+  valid --> result : "no: nothing is saved"
+  store -> save @http : "documents.updateSource (author: agent)"
+  save ~> live @ws : "live query"
+  store --> result : "saved"
+  result --> respond : "JSON response"
+  respond --> done
+}
+
+flow repo_push "A push reaches the canvas" {
+  start push "Pushes a commit that edits archer.arch" in agent
+  step hook "Send the push webhook" in github
+  step receive "Check the signature" in web.repo_sync.routes {
+    desc "verifyWebhookSignature."
+  }
+  step handle "Handle the push" in web.repo_sync.engine
+  step find "Find the documents stored on the branch" in convex.repo_sync
+  group each "Each document stored on the branch" {
+    step sync "Sync the document" in web.repo_sync.engine
+    step fetch "Read the file at head" in web.repo_sync.client {
+      desc "The file and every file it uses, as the App or the linking user."
+    }
+    step gate "Pass the write gate" in web.repo_sync.engine {
+      desc "prepareSource(): the gate MCP writes pass."
+    }
+    step plan "Plan the sync" in web.repo_sync.rules {
+      desc "planSync({ base, draft, head }), with mergeDocs when both changed. The sync_plan flow shows it."
+    }
+    decision outcome "What does the plan say?" in web.repo_sync.engine
+    step import "Apply the import" in convex.repo_sync
+    step incoming "Record the conflict" in convex.repo_sync
+    step problem "Record a sync problem" in convex.repo_sync
+  }
+  step revise "Save the source and a git revision" in convex.documents
+  end follows "The canvas follows the branch" in web.editor.core {
+    color green
+  }
+  end waits "Conflict: Keep mine or Keep theirs" in web.repo_sync.ui {
+    color amber
+  }
+  end broken "Sync problem shown" in web.repo_sync.ui {
+    color red
+  }
+
+  push -> hook @writes : "git push"
+  hook -> receive @webhook : "POST /api/github/webhook (push)"
+  receive -> handle : "handleWebhook(event, payload)"
+  handle -> find @http : "documentsForPush(owner, name, branch)"
+  find --> sync : "document ids + linkedBy"
+  sync -> fetch : "readDocFiles at head"
+  fetch --> gate : "the file and every file it uses"
+  gate -> plan : "planSync({ base, draft, head })"
+  plan --> outcome : "the plan"
+  outcome -> import @http : "adopt, fast-forward or merge"
+  outcome -> incoming @http : "conflict"
+  outcome -> problem @http : "head doesn't validate"
+  import -> revise : "applyImport (author: git, commit link)"
+  revise ~> follows @ws : "live query"
+  incoming ~> waits @ws
+  problem ~> broken @ws
+}
+
+flow pr_walkthrough "A pull request gets its walkthrough" {
+  start open "Opens a pull request that changes archer.arch" in agent
+  step hook "Send pull_request: opened" in github
+  step receive "Receive the webhook" in web.repo_sync.routes
+  group comment "The comment" {
+    step walk "Start the walkthrough" in web.repo_sync.engine
+    step read "Read the file at the merge base and at the head" in web.repo_sync.client
+    step compose "Compose the comment" in web.repo_sync.engine {
+      desc "fileDiff, then walkthroughComment() from the rules, with a componentLink() for each component."
+    }
+    step post "Create or update the comment" in web.repo_sync.client {
+      desc "Finds the hidden marker, so each document has one comment. Posts as archer[bot] or the linking user."
+    }
+  }
+  state posted "Comment on the pull request" in github
+  group image "The diagram" {
+    step request "Ask for the diagram" in web.repo_sync.routes {
+      desc "GET /api/github/walkthrough?…&sig="
+    }
+    step check "Check the signature" in web.repo_sync.engine
+    step reread "Read both commits again" in web.repo_sync.client
+    step marks "Mark what changed" in web.repo_sync.engine {
+      desc "changeDiagram(base, head) from the rules."
+    }
+    step draw "Draw the diagram with the changes marked" in web.render.svg
+  }
+  end shown "The reviewer sees the diagram" in github
+
+  open -> hook @writes : "git push, gh pr create"
+  hook -> receive @webhook : "pull_request: opened"
+  receive -> walk : "handleWebhook → walkthroughPullRequest"
+  walk -> read : "getPullRequest, getMergeBase, readDocFiles"
+  read --> compose : "both versions of the file"
+  compose -> post : "the comment's markdown"
+  post -> posted @http : "issue comment"
+  posted -> request @webhook : "a reviewer opens the pull request"
+  request -> check : "verifyWalkthroughImage → walkthroughDiagram"
+  check -> reread : "readDocFiles at both commits"
+  reread --> marks : "base and head"
+  marks -> draw : "renderArchSvg(…, { diff, theme })"
+  draw --> shown : "SVG, cached for good"
+}
+
+flow publish "Publish a draft as a pull request" {
+  start click "Clicks Publish (3 changes)" in web.repo_sync.ui
+  step post "Take the request" in web.repo_sync.routes
+  step run "Publish the document" in web.repo_sync.engine
+  step stored "Read the draft, the base and any pull request" in convex.repo_sync
+  step compose "Write the title and body, split the draft" in web.repo_sync.engine {
+    desc "publishTitle and publishBody from the rules; splitFiles(draft) gives a file per use."
+  }
+  decision open "Pull request already open?" in web.repo_sync.engine
+  step branch "Create a branch" in web.repo_sync.client
+  step commit "Commit the files" in web.repo_sync.client {
+    desc "commitFiles: one commit for every file, then createPullRequest when there is none yet."
+  }
+  step record "Record what was published" in web.repo_sync.engine
+  step remember "Save the base and the pull request" in convex.repo_sync
+  end done "Pull request URL in the editor" in web.repo_sync.ui {
+    color green
+  }
+  note merged "When the pull request merges, the next sync adopts the draft."
+
+  click -> post @http : "POST /api/github/publish"
+  post -> run : "publishDocument(actor, id, { mode: pr })"
+  run -> stored @http : "storedDocument"
+  stored --> compose : "draft, base, pr"
+  compose -> open
+  open -> branch : "no"
+  open -> commit : "yes: add a commit to its branch"
+  branch -> commit
+  commit --> record : "commit and pull request"
+  record -> remember @http : "setState(base, pr)"
+  record --> done : "pull request URL"
+  merged -- done
+}
+
+flow code_check "archer check --code --report" {
+  start run "Runs archer check --code --report" in cli.commands {
+    desc "An agent, a developer or CI."
+  }
+  step validate "Validate every .arch file" in mcp.analysis
+  step scan "Read the code's files and imports" in cli.code_graph
+  step compare "Compare the document with the code" in lang.compare.drift {
+    desc "W309, W310 and the connections no import backs."
+  }
+  decision report "--report?" in cli.commands
+  group sent "Send the findings to the project" {
+    step send "Call report_drift" in cli.tools
+    step route "Verify the token" in web.mcp_route
+    step tool "Map the findings" in mcp.server {
+      desc "W309 becomes missing, W310 changed."
+    }
+    step save "Report the drift" in mcp.backend
+    step store "Replace the last report" in convex.drift
+  }
+  end printed "Findings printed" in cli.commands
+  end shown "History and the canvas show the findings" in web.editor.history
+
+  run -> validate : "analyzeFiles()"
+  run -> scan : "codeGraph(root)"
+  run -> compare : "checkDrift(doc, graph)"
+  compare --> report : "findings"
+  report --> printed : "no"
+  report -> send : "yes: callTool(report_drift)"
+  send -> route @mcp : "JSON-RPC with the stored token"
+  route -> tool : "report_drift"
+  tool -> save : "db.reportDrift"
+  save -> store @http : "drift.report"
+  store ~> shown @ws : "live query"
 }
 
 flow sync_plan "Plan a sync" {
-  start begin in web.repo_sync.engine
-  step read "Read head + its files" in web.repo_sync.client
-  decision valid "Valid?" in mcp.analysis
+  start begin "A sync starts" in web.repo_sync.engine {
+    desc "On open, on focus (every 30 s at most) and on every push."
+  }
+  step read "Read head and its files" in web.repo_sync.client
+  step gate "Pass the write gate" in web.repo_sync.engine {
+    desc "prepareSource() from the MCP server's analysis."
+  }
+  decision valid "Valid?" in web.repo_sync.engine
   step problem "Record a sync problem" in convex.repo_sync
   decision same "Nothing new?" in web.repo_sync.rules
   step adopt "Move base to head" in convex.repo_sync
   decision drafted "Any draft?" in web.repo_sync.rules
   step forward "Fast-forward to head" in convex.repo_sync
-  step merge "mergeDocs(base, draft, head)" in lang.compare.merge
+  step merge "Merge base, draft and head" in lang.compare.merge
   decision conflicts "Conflicts?" in web.repo_sync.rules
-  step incoming "Wait: mine or theirs" in convex.repo_sync
-  step import "applyImport(merged)" in convex.repo_sync
-  end done
-  begin -> read
-  read -> valid
-  valid -> problem : "no"
+  step incoming "Keep both and wait" in convex.repo_sync
+  step import "Apply the merged document" in convex.repo_sync
+  end synced "Synced" in web.repo_sync.ui {
+    color green
+  }
+  end conflict "Conflict: mine or theirs" in web.repo_sync.ui {
+    color amber
+  }
+  end broken "Sync problem" in web.repo_sync.ui {
+    color red
+  }
+
+  begin -> read : "readDocFiles"
+  read --> gate : "the file and every file it uses"
+  gate -> valid
+  valid -> problem @http : "no"
   valid -> same : "yes"
   same -> adopt : "yes"
   same -> drafted : "no"
   drafted -> forward : "no"
   drafted -> merge : "yes"
-  merge -> conflicts
+  merge --> conflicts : "merged document, conflicts"
   conflicts -> incoming : "yes"
   conflicts -> import : "no"
-  problem -> done
-  adopt -> done
-  forward -> done
-  incoming -> done
-  import -> done
+  problem ~> broken @ws
+  adopt ~> synced @ws
+  forward ~> synced @ws
+  import ~> synced @ws
+  incoming ~> conflict @ws
 }
 
 flow write_gate "Every write passes one gate" {
-  start begin in mcp.analysis
-  step parse "parse + validate" in lang.validator
+  start write "A write arrives" in mcp.analysis {
+    desc "prepareSource(): from an MCP tool, the CLI's push or a repo sync."
+  }
+  step check "Parse and validate" in lang.validator
   decision errors "Errors?" in mcp.analysis
-  step reject "Reject with diagnostics" in mcp.analysis
   decision previous "Saved before?" in mcp.analysis
-  step keep "mergeLayout: keep positions" in lang.layouter
-  step place "autoLayout" in lang.layouter
-  step canonical "format()" in lang.formatter
-  step save "Save a revision" in convex.documents
-  end done
-  begin -> parse
-  parse -> errors
-  errors -> reject : "yes"
+  step keep "Keep the positions people set" in mcp.analysis {
+    desc "mergeLayout: whatever still exists keeps its place."
+  }
+  step place "Place what is new" in lang.layouter
+  step hints "Add readability hints" in mcp.analysis
+  step canonical "Format to canonical form" in lang.formatter
+  end rejected "Rejected with diagnostics" in mcp.analysis {
+    color red
+  }
+  end ready "Canonical text, ready to save" in mcp.analysis {
+    color green
+  }
+  note saver "The caller saves it: the MCP backend, or repo sync's applyImport."
+
+  write -> check : "with the workspace's types"
+  check --> errors : "diagnostics"
+  errors -> rejected : "yes"
   errors -> previous : "no"
   previous -> keep : "yes"
   previous -> place : "no"
-  keep -> canonical
-  place -> canonical
-  canonical -> save
-  reject -> done
-  save -> done
+  keep -> place : "autoLayout the rest"
+  place --> hints : "laid-out document"
+  hints -> canonical : "format(laidOut)"
+  canonical --> ready : "canonical text"
+  saver -- ready
 }
 
-states stored_file "A document stored in a repository" of convex.repo_sync {
-  state archer "Stored in Archer" initial
-  state linked "Linked, no file yet"
-  state synced "Synced"
-  state draft "Unpublished draft"
-  state pr_open "Pull request open"
-  state conflict "Conflict"
-  state problem "Sync problem"
+flow stored_file "A document stored in a repository" {
+  start created "Document created" in convex.documents
+  state archer "Stored in Archer" in convex.repo_sync
+  state linked "Linked, no file yet" in convex.repo_sync
+  state synced "Synced" in convex.repo_sync {
+    color green
+  }
+  state draft "Unpublished draft" in convex.repo_sync
+  state pr_open "Pull request open" in convex.repo_sync
+  state conflict "Conflict" in convex.repo_sync {
+    color amber
+  }
+  state problem "Sync problem" in convex.repo_sync {
+    color red
+  }
+
+  created -> archer
   archer -> linked : "Move to GitHub"
   archer -> synced : "From GitHub"
   linked -> pr_open : "Create file"
   synced -> draft : "edit in Archer or over MCP"
-  synced -> synced : "push merged in"
   synced -> problem : "head fails validation or the file is deleted"
   draft -> synced : "Publish as a commit, or edits undone"
   draft -> pr_open : "Publish as a pull request"
@@ -1068,25 +1218,34 @@ states stored_file "A document stored in a repository" of convex.repo_sync {
   synced -> archer : "Stop syncing"
 }
 
-states editor_mode "Editor modes" of web.editor.core {
-  state view "View" initial
-  state edit "Edit"
-  state playing "Playing a view"
-  state tracing "Tracing"
+flow editor_mode "Editor modes" {
+  start open "A document opens" in web.editor.core
+  state view "View" in web.editor.core
+  state edit "Edit" in web.editor.core
+  state playing "Playing a flow" in web.editor.core
+  state tracing "Tracing" in web.editor.core
+
+  open -> view : "it has components"
+  open -> edit : "it is empty, or the walkthrough is running"
   view -> edit : "Edit or E"
   edit -> view : "Done"
-  view -> playing : "play a sequence or flow"
+  view -> playing : "play a flow"
   playing -> view : "stop or Esc"
   view -> tracing : "Trace up, down or both"
   tracing -> view : "selection moves or Esc"
   tracing -> playing : "playback starts"
 }
 
-states tour "First-run walkthrough" of convex.onboarding {
-  state fresh "No row, no documents" initial
-  state editor "Continues in the editor"
-  state done "Done" final
-  state skipped "Skipped" final
+flow tour "First-run walkthrough" {
+  start signup "First sign-in" in web.shell
+  state fresh "No row, no documents" in convex.onboarding
+  state editor "Continues in the editor" in convex.onboarding
+  end done "Done" in convex.onboarding {
+    color green
+  }
+  end skipped "Skipped" in convex.onboarding
+
+  signup -> fresh
   fresh -> editor : "New document on the last dashboard step"
   editor -> done : "opened the code"
   fresh -> skipped : "Skip"

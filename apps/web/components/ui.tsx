@@ -90,14 +90,15 @@ import {
   NoteIcon,
   PauseIcon,
   PlayIcon,
-  TreeStructureIcon,
-  ArrowsClockwiseIcon,
   TableIcon,
   TerminalWindowIcon,
-  DiamondIcon,
-  CircleIcon,
   PathIcon,
   ArrowsDownUpIcon,
+  ArrowsSplitIcon,
+  CircleDashedIcon,
+  FlagCheckeredIcon,
+  LightningIcon,
+  SkipBackIcon,
 } from "@phosphor-icons/react";
 
 export const cx = (...parts: Array<string | false | null | undefined>): string =>
@@ -972,20 +973,22 @@ export const Icon = {
   ArrowsUpDown: (p: IconProps) => <ArrowsDownUpIcon {...UI} {...p} />,
   /** Reach traced from a component: what it depends on, what depends on it. */
   Trace: (p: IconProps) => <PathIcon {...UI} {...p} />,
-  /** A sequence: a scenario's steps in order (the view switcher, "In sequences"). */
-  Sequence: (p: IconProps) => <FlowArrowIcon {...UI} {...p} />,
-  /** A flow: an activity diagram. */
-  Flow: (p: IconProps) => <TreeStructureIcon {...UI} {...p} />,
-  /** A state machine. */
-  States: (p: IconProps) => <ArrowsClockwiseIcon {...UI} {...p} />,
+  /** A flow: what happens, step by step (the view switcher, "In flows"). */
+  Flow: (p: IconProps) => <FlowArrowIcon {...UI} {...p} />,
   /** A data model. */
   Entities: (p: IconProps) => <TableIcon {...UI} {...p} />,
+  /** A step in a flow: something a component does. */
+  Step: (p: IconProps) => <LightningIcon {...UI} {...p} />,
   /** A decision in a flow. */
-  Decision: (p: IconProps) => <DiamondIcon {...UI} {...p} />,
-  /** A flow's start, or a state. */
-  Circle: (p: IconProps) => <CircleIcon {...UI} {...p} />,
-  /** A note in a sequence. */
+  Decision: (p: IconProps) => <ArrowsSplitIcon {...UI} {...p} />,
+  /** A state in a flow: something that is, for a while. */
+  State: (p: IconProps) => <CircleDashedIcon {...UI} {...p} />,
+  /** A flow's end. */
+  Flag: (p: IconProps) => <FlagCheckeredIcon {...UI} {...p} />,
+  /** A note in a flow. */
   Note: (p: IconProps) => <NoteIcon {...UI} {...p} />,
+  /** Back to the start of a walk. */
+  Restart: (p: IconProps) => <SkipBackIcon {...UI} weight="fill" {...p} />,
   Play: (p: IconProps) => <PlayIcon {...UI} weight="fill" {...p} />,
   Pause: (p: IconProps) => <PauseIcon {...UI} weight="fill" {...p} />,
   Undo: (p: IconProps) => <ArrowUUpLeftIcon {...UI} {...p} />,

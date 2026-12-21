@@ -1,36 +1,30 @@
 /**
- * Pure SVG renderer for a document's views (spec §6): sequences, flows,
- * state machines and data models. Draws the same geometry as the editor
- * (lib/sequenceLayout.ts, lib/graphLayout.ts) in the share image's style
- * (lib/svg.ts), for `/share/<slug>/image.svg?view=<id>`, the MCP tool
- * `render_project` and the editor's "Download SVG".
+ * Pure SVG renderer for a document's views (spec §6): flows and data models.
+ * Draws the same geometry as the editor (lib/flowLayout.ts,
+ * lib/graphLayout.ts) and the flow canvas's look (components/flow.css) in the
+ * share image's palette (lib/svg.ts), for `/share/<slug>/image.svg?view=<id>`,
+ * the MCP tool `render_project` and the editor's "Download SVG".
  */
 
 import {
+  edgeHandoff,
   findComponent,
   findView,
+  flowNodeOf,
+  flowNumbers,
   parse,
   pathToString,
-  resolveColor,
   viewPositions,
   type ArchDoc,
   type FlowNode,
-  type MachineNode,
+  type FlowNodeDecl,
   type ModelNode,
-  type SequenceNode,
 } from "@archer/lang";
-import { lookupType, type Logo } from "@archer/catalog";
-import { HEAD_H, HEAD_W, layoutSequence } from "./sequenceLayout";
-import {
-  ENTITY_HEAD,
-  FIELD_ROW,
-  LANE_HEAD,
-  layoutFlow,
-  layoutMachine,
-  layoutModel,
-  routeEdges,
-  type RoutedEdge,
-} from "./graphLayout";
+import { GLYPHS, GLYPH_VIEWBOX, lookupType, type Logo } from "@archer/catalog";
+import { iconMarkup } from "@archer/catalog/icons";
+import { ENTITY_HEAD, FIELD_ROW, layoutModel, type Box } from "./graphLayout";
+import { DECISION_TIP, flowBounds, flowLabel, layoutFlow, noteLines, routeFlow } from "./flowLayout";
+import { flowCast, kindMarkup, nodeLook, type NodeLook } from "./flowLook";
 import { displayColor, mix, MONO_FONT, PALETTES, SANS_FONT, componentIconSvg, escapeXml as esc, fitText as fit, type Palette } from "./svg";
 
 export interface ViewRenderOptions {
@@ -42,7 +36,6 @@ export interface ViewRenderOptions {
 }
 
 const ACCENT = { light: "#1a1916", dark: "#ecebe7" } as const;
-const NOTE = { light: "#fbf3ea", dark: "#2a2219" } as const;
 const TITLE_H = 44;
 const PAD = 16;
 
@@ -57,151 +50,173 @@ interface Ctx {
 const text = (x: number, y: number, s: string, size: number, fill: string, extra = ""): string =>
   `<text x="${x}" y="${y}" font-family='${SANS_FONT}' font-size="${size}" fill="${fill}"${extra}>${esc(s)}</text>`;
 
-const markers = (c: Ctx): string =>
-  `<defs>` +
-  `<marker id="vs-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="${c.P.ink2}"/></marker>` +
-  `<marker id="vs-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="${c.P.ink2}" stroke-width="1.6"/></marker>` +
-  `</defs>`;
-
-/** A component's card: its icon and name (the lifeline heads, the lanes). */
-const componentLabel = (c: Ctx, path: string[], x: number, y: number, width: number, size = 13): string => {
-  const node = findComponent(c.doc, path);
-  const icon = node ? componentIconSvg(node, 18, x, y - 13, c.dark, c.logos) : "";
-  const tx = icon ? x + 24 : x;
-  return icon + text(tx, y, fit(node?.name ?? pathToString(path), width - (tx - x), 7.2), size, node ? c.P.ink : "#b42318", ` font-weight="600"`);
-};
-
-/* ------------------------------------------------------------- Sequence */
-
-function sequenceSvg(c: Ctx, seq: SequenceNode): { body: string; w: number; h: number } {
-  const L = layoutSequence(seq);
-  const { P } = c;
-  let s = "";
-  const participants = L.lifelines.map(l => {
-    const node = findComponent(c.doc, l.path);
-    const type = lookupType(node?.type);
-    const tint = displayColor(resolveColor(node?.color) ?? type?.color ?? P.ink2, c.dark);
-    return { ...l, node, type, tint };
-  });
-  const colors = new Map(participants.map(l => [l.key, l.tint]));
-  for (const l of participants) {
-    s += `<line x1="${l.x}" x2="${l.x}" y1="${HEAD_H}" y2="${L.bottom}" stroke="${P.line2}" stroke-dasharray="4 5"/>`;
-    s += `<circle cx="${l.x}" cy="${L.bottom}" r="3" fill="${P.line2}"/>`;
-  }
-  for (const f of L.frames) {
-    s += `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="13" fill="${P.surface2}" fill-opacity="0.45" stroke="${P.edge}"/>`;
-    f.branches.forEach((b, i) => {
-      if (i > 0) s += `<line x1="${f.x}" x2="${f.x + f.w}" y1="${b.y + 4}" y2="${b.y + 4}" stroke="${P.edge}" stroke-dasharray="5 4"/>`;
-      const label = `${i === 0 ? f.fragment : "else"}${b.guard !== undefined ? ` [${b.guard}]` : ""}`;
-      const ty = i === 0 ? b.y + 15 : b.y + 21;
-      s += `<rect x="${f.x + 3}" y="${ty - 13}" width="${label.length * 6.6 + 12}" height="19" rx="6" fill="${P.surface2}"/>`;
-      s += text(f.x + 8, ty, label, 11, P.ink2);
-    });
-  }
-  for (const m of L.messages) {
-    const reply = m.arrow === "-->";
-    const tint = colors.get(m.to) ?? P.ink2;
-    const stroke = mix(tint, P.ink2, 0.6);
-    const dir = m.x2 > m.x1 ? 1 : -1;
-    const dash = reply ? ` stroke-dasharray="6 4"` : "";
-    const d = m.self
-      ? `M${m.x1} ${m.y} h25 q11 0 11 11 t-11 11 h-22`
-      : `M${m.x1} ${m.y} H${m.x2 - dir * 4}`;
-    s += `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="1.6"${dash}/>`;
-    s += `<circle cx="${m.x1}" cy="${m.y}" r="3.5" fill="${stroke}"/>`;
-    s += `<path transform="translate(${m.x2} ${m.y2}) scale(${dir} 1)" d="M-10 -5 L-2 0 L-10 5" fill="${m.arrow === "->" ? stroke : "none"}" stroke="${stroke}" stroke-width="1.8"/>`;
-    const num = String(m.number);
-    const badge = 13 + num.length * 7;
-    s += `<rect x="${m.labelX}" y="${m.labelY - 14}" width="${badge}" height="20" rx="6" fill="${mix(tint, P.surface, 0.16)}"/>`;
-    s += text(m.labelX + badge / 2, m.labelY, num, 11, mix(tint, P.ink, 0.5), ' text-anchor="middle" font-weight="600"');
-    const lx = m.labelX + badge + 6;
-    const label = m.label ?? (reply ? "Reply" : m.arrow === "~>" ? "Async" : "Call");
-    s += text(lx, m.labelY, label, 12, m.label ? P.ink : P.ink3);
-    if (m.type) s += text(lx + 8 + label.length * 6.6, m.labelY, m.type.toUpperCase(), 10, P.ink2);
-  }
-  for (const n of L.notes) {
-    s += `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="3" fill="${NOTE[c.dark ? "dark" : "light"]}" stroke="${P.line2}"/>`;
-    s += text(n.x + 10, n.y + 17, fit(n.text, n.w - 20, 6.6), 11, P.ink);
-  }
-  for (const l of participants) {
-    const x = l.x - HEAD_W / 2;
-    s += `<rect x="${x}" y="0" width="${HEAD_W}" height="${HEAD_H}" rx="13" fill="${P.surface}" stroke="${P.line2}"/>`;
-    s += `<rect x="${x + 11}" y="12" width="34" height="34" rx="10" fill="${mix(l.tint, P.surface, 0.14)}"/>`;
-    if (l.node) s += componentIconSvg(l.node, 18, x + 19, 20, c.dark, c.logos);
-    s += text(x + 54, 26, fit(l.node?.name ?? l.key, HEAD_W - 60, 7), 13, P.ink, ' font-weight="600"');
-    s += text(x + 54, 42, fit(l.type?.name ?? l.node?.type ?? "Component", HEAD_W - 60, 6), 11, P.ink2);
-  }
-  return { body: s, w: L.width, h: L.height };
-}
-
-/* ----------------------------------------------------------- Graph bits */
-
-const edgesSvg = (c: Ctx, routes: RoutedEdge[]): string =>
-  routes
-    .map(
-      (r) =>
-        `<path d="${r.d}" fill="none" stroke="${c.P.ink2}" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#vs-solid)"/>` +
-        (r.label
-          ? `<rect x="${r.label.x - 3}" y="${r.label.y - 9}" width="${r.label.text.length * 6.6 + 6}" height="16" fill="${c.P.ground}"/>` +
-            text(r.label.x, r.label.y + 3.5, r.label.text, 11, c.P.ink2)
-          : ""),
-    )
-    .join("");
-
 /* ----------------------------------------------------------------- Flow */
 
-function flowSvg(c: Ctx, flow: FlowNode): { body: string; w: number; h: number } {
-  const L = layoutFlow(flow, viewPositions(c.doc, flow.id));
+const markup = (body: string, size: number, color: string, x: number, y: number): string =>
+  `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="${GLYPH_VIEWBOX}" style="color:${color}">${body}</svg>`;
+
+/** A node's icon like the canvas picks it: its own, its component's (a step, a state), else its kind's mark. */
+function markSvg(c: Ctx, n: FlowNodeDecl, look: NodeLook, color: string, size: number, x: number, y: number): string {
+  const own = look.icon !== undefined ? iconMarkup(look.icon) : undefined;
+  if (own) return markup(own, size, color, x, y);
+  const a = look.actor;
+  if (a && !a.missing && (n.node === "step" || n.node === "state")) {
+    const comp = findComponent(c.doc, a.path);
+    const type = comp?.type !== undefined ? lookupType(comp.type) : undefined;
+    // A product's logo keeps its own colours.
+    if (comp && comp.icon === undefined && type?.logo !== undefined && c.logos?.[type.logo])
+      return componentIconSvg(comp, size, x, y, c.dark, c.logos);
+    const glyph = (comp?.icon !== undefined ? iconMarkup(comp.icon) : undefined) ?? (type ? GLYPHS[type.glyph] : undefined);
+    if (glyph) return markup(glyph, size, color, x, y);
+  }
+  return markup(kindMarkup(n.node), size, color, x, y);
+}
+
+/** Up to two lines of a name, the second cut to fit. */
+function twoLines(s: string, width: number, char: number): string[] {
+  const max = Math.max(4, Math.floor(width / char));
+  if (s.length <= max) return [s];
+  let cut = s.lastIndexOf(" ", max);
+  if (cut < max * 0.4) cut = max;
+  return [s.slice(0, cut).trimEnd(), fit(s.slice(cut).trimStart(), width, char)];
+}
+
+function flowNodeSvg(c: Ctx, n: FlowNodeDecl, b: Box, look: NodeLook, number: number | undefined): string {
   const { P } = c;
+  const color = displayColor(look.color ?? P.fallback, c.dark);
+  const label = flowLabel(n);
   let s = "";
-  L.lanes.forEach((l, i) => {
-    s += `<rect x="32" y="${l.y}" width="${L.width - 64}" height="${l.h}" fill="${i % 2 ? "none" : P.surface2}" fill-opacity="0.55" stroke="${P.line}"/>`;
-    s += `<line x1="${32 + LANE_HEAD}" x2="${32 + LANE_HEAD}" y1="${l.y}" y2="${l.y + l.h}" stroke="${P.line}"/>`;
-    const key = L.laneKeys[i];
-    s += key == null ? text(44, l.y + l.h / 2 + 4, "No lane", 12, P.ink3) : componentLabel(c, key.split("."), 44, l.y + l.h / 2 + 5, LANE_HEAD - 24, 12);
-  });
-  s += edgesSvg(c, routeEdges(flow.edges, L.boxes));
-  for (const n of flow.nodes) {
-    const b = L.boxes.get(n.id)!;
-    const cx = b.x + b.w / 2;
+  /** Tile, component name, name and details, in a row from `x`. */
+  const content = (x: number, tile: number, radius: number, tint: number, icon: number, right: number) => {
     const cy = b.y + b.h / 2;
-    if (n.node === "start") s += `<circle cx="${cx}" cy="${cy}" r="${b.w / 2}" fill="${P.ink}"/>`;
-    else if (n.node === "end")
-      s += `<circle cx="${cx}" cy="${cy}" r="${b.w / 2 - 1}" fill="none" stroke="${P.ink}" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="${b.w / 2 - 6}" fill="${P.ink}"/>`;
-    else if (n.node === "decision")
-      s += `<path d="M${cx} ${b.y} L${b.x + b.w} ${cy} L${cx} ${b.y + b.h} L${b.x} ${cy} Z" fill="${P.surface}" stroke="${P.line2}" stroke-width="1.25"/>`;
-    else s += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8" fill="${P.surface}" stroke="${P.line2}"/>`;
-    const label = n.name ?? (n.node === "step" || n.node === "decision" ? n.id : undefined);
-    if (!label) continue;
-    if (n.node === "start" || n.node === "end") s += text(cx, b.y + b.h + 14, label, 11, P.ink2, ` text-anchor="middle"`);
-    else s += text(cx, cy + 4, fit(label, b.w * (n.node === "decision" ? 0.7 : 1) - 16, 6.8), 12, P.ink, ` text-anchor="middle"`);
+    s += `<rect x="${x}" y="${cy - tile / 2}" width="${tile}" height="${tile}" rx="${radius}" fill="${mix(color, P.surface, tint)}"/>`;
+    s += markSvg(c, n, look, color, icon, x + (tile - icon) / 2, cy - icon / 2);
+    const tx = x + tile + 10;
+    const width = b.x + b.w - right - tx;
+    const actor = look.actor?.name;
+    const names = twoLines(label, width, 6.9);
+    const desc = n.desc && n.node === "step" ? twoLines(n.desc, width, 5.9) : [];
+    const height = (actor ? 14 : 0) + names.length * 17 + (desc.length ? 2 + desc.length * 14 : 0);
+    let y = cy - height / 2;
+    if (actor) {
+      s += text(tx, y + 10.5, fit(actor, width, 5.9), 10.5, look.actor?.missing ? P.danger : mix(color, P.ink, 0.72), ` font-weight="600" letter-spacing="0.2"`);
+      y += 14;
+    }
+    for (const line of names) {
+      s += text(tx, y + 13, line, 13, P.ink, ` font-weight="600"`);
+      y += 17;
+    }
+    if (desc.length) y += 2;
+    for (const line of desc) {
+      s += text(tx, y + 10.5, line, 11, P.ink2);
+      y += 14;
+    }
+  };
+  switch (n.node) {
+    case "start":
+    case "end": {
+      const start = n.node === "start";
+      const fg = start ? P.ground : P.ink;
+      if (start) s += `<rect x="${b.x - 3}" y="${b.y - 3}" width="${b.w + 6}" height="${b.h + 6}" rx="${b.h / 2 + 3}" fill="${color}" fill-opacity="0.3"/>`;
+      s += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.h / 2}" fill="${start ? P.ink : P.surface}" stroke="${start ? P.ink : P.ink2}" stroke-width="1.5"/>`;
+      const shown = fit(label, b.w - 48, 7.2);
+      const tw = shown.length * 7.2;
+      const x = b.x + (b.w - tw - 22) / 2;
+      s += markSvg(c, n, start && n.color === undefined ? {} : look, n.color !== undefined ? color : fg, 15, x, b.y + b.h / 2 - 7.5);
+      s += text(x + 22, b.y + b.h / 2 + 4.5, shown, 13, fg, ` font-weight="600"`);
+      break;
+    }
+    case "note": {
+      s += `<path d="M${b.x + 3} ${b.y} H${b.x + b.w - 12} Q${b.x + b.w} ${b.y} ${b.x + b.w} ${b.y + 12} V${b.y + b.h - 12} Q${b.x + b.w} ${b.y + b.h} ${b.x + b.w - 12} ${b.y + b.h} H${b.x + 12} Q${b.x} ${b.y + b.h} ${b.x} ${b.y + b.h - 12} V${b.y + 3} Q${b.x} ${b.y} ${b.x + 3} ${b.y} Z" fill="${mix(P.warn, P.surface, 0.09)}" stroke="${mix(P.warn, P.line2, 0.45)}" stroke-dasharray="4 3"/>`;
+      s += markup(kindMarkup("note"), 14, mix(P.warn, P.ink3, 0.7), b.x + 12, b.y + 12);
+      noteLines(n).forEach((line, i) => {
+        s += text(b.x + 33, b.y + 23 + i * 18, line, 12, P.ink2);
+      });
+      break;
+    }
+    case "decision": {
+      const t = DECISION_TIP;
+      s += `<path d="M${b.x + t} ${b.y + 1} H${b.x + b.w - t} L${b.x + b.w - 1} ${b.y + b.h / 2} L${b.x + b.w - t} ${b.y + b.h - 1} H${b.x + t} L${b.x + 1} ${b.y + b.h / 2} Z" fill="${mix(color, P.surface, 0.09)}" stroke="${mix(color, P.line2, 0.55)}" stroke-width="1.5" stroke-linejoin="round"/>`;
+      content(b.x + 26, 30, 15, 0.18, 16, 26);
+      break;
+    }
+    case "state": {
+      s += `<rect x="${b.x - 4}" y="${b.y - 4}" width="${b.w + 8}" height="${b.h + 8}" rx="${b.h / 2 + 4}" fill="${color}" fill-opacity="0.12"/>`;
+      s += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.h / 2}" fill="${mix(color, P.surface, 0.1)}" stroke="${mix(color, P.line2, 0.6)}" stroke-width="1.5"/>`;
+      content(b.x + 12, 36, 18, 0.2, 18, 18);
+      break;
+    }
+    default: {
+      s += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="12" fill="${mix(color, P.surface, 0.05)}" stroke="${mix(color, P.line, 0.3)}"/>`;
+      content(b.x + 12, 36, 9, 0.14, 20, 12);
+    }
   }
-  return { body: s, w: L.width, h: L.height };
+  if (number !== undefined && n.node !== "start" && n.node !== "end") {
+    const label = String(number);
+    const w = Math.max(19, label.length * 6.2 + 10);
+    s += `<rect x="${b.x - 8}" y="${b.y - 8}" width="${w}" height="19" rx="9.5" fill="${P.surface}" stroke="${mix(color, P.line2, 0.4)}"/>`;
+    s += text(b.x - 8 + w / 2, b.y + 5, label, 10, mix(color, P.ink, 0.7), ` font-weight="700" text-anchor="middle"`);
+  }
+  return s;
 }
 
-/* -------------------------------------------------------- State machine */
-
-function statesSvg(c: Ctx, m: MachineNode): { body: string; w: number; h: number } {
-  const L = layoutMachine(m, viewPositions(c.doc, m.id));
+function flowSvg(c: Ctx, flow: FlowNode): { body: string; w: number; h: number } {
   const { P } = c;
+  const L = layoutFlow(flow, viewPositions(c.doc, flow.id));
+  const routes = routeFlow(flow, L.boxes);
+  const cast = flowCast(c.doc, flow);
+  const numbers = flowNumbers(flow);
+  const bounds = flowBounds(L, routes);
+  const known = (id: string) => {
+    const actor = flowNodeOf(flow, id)?.actor;
+    return !actor || findComponent(c.doc, actor) !== undefined;
+  };
   let s = "";
-  for (const st of m.states.filter((x) => x.initial)) {
-    const b = L.boxes.get(st.id)!;
-    const y = b.y + b.h / 2;
-    s += `<circle cx="${b.x - 34}" cy="${y}" r="7" fill="${P.ink}"/><path d="M${b.x - 27} ${y} H${b.x - 2}" stroke="${P.ink2}" stroke-width="1.5" marker-end="url(#vs-solid)"/>`;
+  for (const g of L.groups) {
+    s += `<rect x="${g.box.x}" y="${g.box.y}" width="${g.box.w}" height="${g.box.h}" rx="16" fill="${mix(P.ink, P.ground, 0.025)}" stroke="${P.line2}" stroke-width="1.5" stroke-dasharray="6 5"/>`;
+    s += text(g.box.x + 16, g.box.y + 22, fit((g.name ?? g.id).toUpperCase(), g.box.w - 32, 7.6), 11, P.ink2, ` font-weight="700" letter-spacing="0.7"`);
   }
-  s += edgesSvg(c, routeEdges(m.transitions, L.boxes));
-  for (const st of m.states) {
-    const b = L.boxes.get(st.id)!;
-    s += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.h / 2}" fill="${P.surface}" stroke="${P.line2}"/>`;
-    if (st.final) s += `<rect x="${b.x + 3}" y="${b.y + 3}" width="${b.w - 6}" height="${b.h - 6}" rx="${(b.h - 6) / 2}" fill="none" stroke="${P.line2}"/>`;
-    s += text(b.x + b.w / 2, b.y + b.h / 2 + 4, fit(st.name ?? st.id, b.w - 24, 7), 12, P.ink, ` text-anchor="middle" font-weight="500"`);
+  for (const r of routes) {
+    const e = flow.edges[r.index]!;
+    const h = edgeHandoff(c.doc.connections, flow, e);
+    const warned = h !== null && h.connection < 0 && flowNodeOf(flow, e.to)?.node !== "end" && known(e.from) && known(e.to);
+    const stroke = warned ? P.warn : e.arrow === "--" ? P.line2 : h ? P.ink2 : P.edge;
+    const width = e.arrow === "~>" ? 2.4 : e.arrow === "--" ? 1.4 : h ? 2 : 1.6;
+    const dash = e.arrow === "-->" ? "6 5" : e.arrow === "~>" ? "1 6" : e.arrow === "--" ? "3 4" : "";
+    s += `<path d="${r.d}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`;
+    if (r.head) {
+      const [tip, l, rt] = r.head;
+      s +=
+        e.arrow === "-->"
+          ? `<polyline points="${[l, tip, rt].map((p) => p.join(",")).join(" ")}" fill="none" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`
+          : `<polygon points="${[tip, l, rt].map((p) => p.join(",")).join(" ")}" fill="${stroke}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>`;
+    }
   }
-  if (m.of) s += text(32, 18, `States of ${findComponent(c.doc, m.of)?.name ?? pathToString(m.of)}`, 11, P.ink3);
-  return { body: s, w: L.width, h: L.height };
+  for (const n of flow.nodes) {
+    const b = L.boxes.get(n.id);
+    if (b) s += flowNodeSvg(c, n, b, nodeLook(n, cast), numbers.get(n.id));
+  }
+  // Chips last, over the lines and clear of the cards.
+  for (const r of routes) {
+    if (!r.chip) continue;
+    const e = flow.edges[r.index]!;
+    const { x, y, w, h } = r.chip;
+    s += `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="${P.surface}" stroke="${P.line2}"/>`;
+    const bolt = e.arrow === "~>";
+    const type = e.type ? `${e.type}${e.label ? " · " : ""}` : "";
+    const tx = x - w / 2 + 9 + (bolt ? 13 : 0);
+    if (bolt) s += markup(kindMarkup("step"), 10, P.ink3, x - w / 2 + 8, y - 5);
+    s += `<text x="${tx}" y="${y + 3.8}" font-family='${SANS_FONT}' font-size="11" font-weight="500" fill="${P.ink2}">${type ? `<tspan fill="${P.ink3}">${esc(type)}</tspan>` : ""}${esc(e.label ?? "")}</text>`;
+  }
+  const pad = 12;
+  return {
+    body: `<g transform="translate(${pad - bounds.x} ${pad - bounds.y})">${s}</g>`,
+    w: bounds.w + pad * 2,
+    h: bounds.h + pad * 2,
+  };
 }
 
-/* ----------------------------------------------------------- Data model */
+/* ---------------------------------------------------------- Data model */
 
 function modelSvg(c: Ctx, m: ModelNode): { body: string; w: number; h: number } {
   const L = layoutModel(m, viewPositions(c.doc, m.id));
@@ -234,7 +249,7 @@ function modelSvg(c: Ctx, m: ModelNode): { body: string; w: number; h: number } 
 
 /* ---------------------------------------------------------------- Entry */
 
-const KIND_TITLES = { sequence: "Sequence", flow: "Flow", states: "State machine", entities: "Data model" } as const;
+const KIND_TITLES = { flow: "Flow", entities: "Data model" } as const;
 
 /**
  * One view of a document as a standalone SVG. An unknown view id, or a
@@ -258,14 +273,7 @@ export function renderViewSvg(source: string, viewId: string, opts: ViewRenderOp
   const ref = findView(doc, viewId);
   if (!ref) return notice(`No view '${viewId}' in this document`);
   const c: Ctx = { P, dark: theme === "dark", accent: ACCENT[theme], doc, ...(opts.logos ? { logos: opts.logos } : {}) };
-  const drawn =
-    ref.kind === "sequence"
-      ? sequenceSvg(c, ref.node as SequenceNode)
-      : ref.kind === "flow"
-        ? flowSvg(c, ref.node as FlowNode)
-        : ref.kind === "states"
-          ? statesSvg(c, ref.node as MachineNode)
-          : modelSvg(c, ref.node as ModelNode);
+  const drawn = ref.kind === "flow" ? flowSvg(c, ref.node as FlowNode) : modelSvg(c, ref.node as ModelNode);
   const top = showTitle ? TITLE_H : PAD;
   const w = Math.ceil(drawn.w + PAD * 2);
   const h = Math.ceil(drawn.h + top + PAD);
@@ -273,7 +281,6 @@ export function renderViewSvg(source: string, viewId: string, opts: ViewRenderOp
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">` +
     `<title>${esc(`${name} · ${doc.title}`)}</title>` +
-    markers(c) +
     (background ? `<rect width="${w}" height="${h}" rx="8" fill="${P.ground}"/>` : "") +
     (showTitle
       ? text(PAD + 8, 28, name, 16, P.ink, ` font-weight="700"`) +
