@@ -4,6 +4,9 @@ A web-based architecture canvas that compiles to Archer (see `language-spec.md`)
 Excalidraw's feel, real technology components, strict connections, and a one-click
 handoff of the whole architecture to a coding agent as code + image.
 
+This is the v1 spec, kept as written. What shipped after it, the views above all
+(flows and data models), is in [Since v1](#since-v1) at the end.
+
 ## Positioning (from research, Sept 2026)
 
 No existing tool combines: free drag-and-drop canvas whose state round-trips through a
@@ -122,3 +125,51 @@ Design a real system on the canvas in <15 minutes, hit Copy for agent, paste int
 Claude Code, and the agent scaffolds a project whose structure matches the diagram —
 including the schema from the Postgres node's payload — without asking clarifying
 questions the diagram already answers.
+
+## Since v1
+
+Most of what the v1 scope left out has shipped: sharing and team workspaces, the hosted MCP server and the CLI, documents
+over several files, and repo sync with pull-request walkthroughs (`mcp.md`, `cli.md`,
+`repo-sync.md`). The largest addition to the product itself is **views**.
+
+### Views: flows and data models
+
+The architecture says who talks to whom. A view says something else about the same
+components, in the same document (language spec §6). There are two kinds, and a view
+is a place, not a tab: the header's view switcher moves between the architecture and
+every view.
+
+**Flows.** A flow is the one behavioural view: a scenario walked step by step. It
+replaces three diagrams people would otherwise draw separately (a sequence diagram, an
+activity diagram, a state machine) with one, because they describe the same thing at
+different zoom levels. It is deliberately not UML:
+
+- Its nodes are `start`, `step`, `decision`, `state`, `end` and `note`. Each can be
+  done by a component (`in <path>`), and is drawn as a card carrying that component's
+  icon and color, so who does what is on every card and a flow needs no lanes.
+- Its arrows are "then" (a call between two components), a reply, an async hand-off
+  and a tie for notes, each with an optional connection type and label. A `group`
+  frames the nodes of one phase.
+- A hand-off between two components must travel on a connection (`W307`), so a flow
+  can't describe a path the architecture doesn't have.
+- It is arranged automatically, top to bottom along the path written first, with the
+  alternatives branching to the right. A node someone drags keeps its place.
+
+The flow canvas is edited by hand as well as in code: drag nodes, pull an arrow from a
+node onto another node (a new arrow) or onto empty canvas (a new step, joined),
+double-click to rename, Tab for the next step, and a toolbar for each kind of node,
+groups and Tidy. The inspector edits the selected node, arrow or group, and offers to
+add the connection a hand-off is missing.
+
+**Playing a flow.** Play walks the flow from its start one node at a time, on the
+flow's own canvas. A single bar holds back, play/pause, next, the current step and
+close; where several arrows lead on, a "Which way?" list lets the reader choose. The
+current node is outlined, the way it came stays lit and the rest fades: color and
+opacity only, nothing moves.
+
+**Data models.** An `entities` view is a store's data model: entities, their fields
+and the references between them, drawn as tables on their own canvas.
+
+Views draw the same way everywhere: in the editor, on share pages, in the docs'
+examples and as server-rendered SVGs (`/share/<slug>/image.svg?view=<id>`, the MCP
+tool `render_project` with `view`).

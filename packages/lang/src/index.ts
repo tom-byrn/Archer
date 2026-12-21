@@ -26,7 +26,7 @@ export {
   hasErrors,
 } from "./validate";
 export type { ValidateOptions } from "./validate";
-export { format, formatSequence, formatFlow, formatMachine, formatModel, formatView } from "./format";
+export { format, formatFlow, formatModel, formatView } from "./format";
 export {
   VIEW_KINDS,
   VIEW_LABELS,
@@ -42,21 +42,23 @@ export {
 } from "./views";
 export type { ViewRef } from "./views";
 export {
-  sequenceRows,
-  sequenceMessages,
-  sequenceParticipants,
-  sequenceUses,
-  sequencesWith,
-  messageConnection,
-  messageKind,
-  remapSequencePaths,
-  stepAt,
-  stepList,
-  addressKey,
-  parseAddressKey,
-  MESSAGE_ARROWS,
-} from "./sequence";
-export type { SequenceRow, StepAddress, StepSlot } from "./sequence";
+  FLOW_NODE_INFO,
+  FLOW_ARROW_INFO,
+  flowNodeOf,
+  flowNodeName,
+  isWalkable,
+  flowNext,
+  flowStarts,
+  flowStart,
+  flowOrder,
+  flowNumbers,
+  flowActors,
+  edgeHandoff,
+  flowUses,
+  flowsWith,
+  remapFlowPaths,
+} from "./flow";
+export type { Handoff } from "./flow";
 export type { FormatOptions } from "./format";
 export { compileForAgent } from "./agentExport";
 export {
@@ -100,36 +102,27 @@ export {
   relayoutComponents,
   duplicateComponents,
   outermostItems,
-  addSequence,
-  removeSequence,
-  setSequenceMeta,
-  insertStep,
-  removeStep,
-  setMessageMeta,
-  setNoteText,
-  setFragmentMeta,
-  moveStep,
-  wrapInFragment,
-  addBranch,
-  removeBranch,
-  unwrapFragment,
-  stepsFromConnections,
   addView,
   removeView,
   setViewMeta,
   addFlowNode,
+  insertFlowNode,
   setFlowNode,
-  addState,
-  setState,
-  removeGraphNode,
-  addGraphEdgeTo,
-  setGraphEdge,
-  removeGraphEdge,
+  removeFlowNode,
+  removeFlowNodes,
+  addFlowEdge,
+  setFlowEdge,
+  removeFlowEdge,
+  addFlowGroup,
+  setFlowGroup,
+  removeFlowGroup,
+  addFlowFromConnections,
   addEntity,
   setEntity,
   setEntityFields,
   removeEntity,
   placeViewNode,
+  placeViewNodes,
   clearViewLayout,
 } from "./transform";
 export type {
@@ -141,15 +134,13 @@ export type {
   ConnectionOptions,
   ConnectionMeta,
   GroupOptions,
-  AddSequenceOptions,
-  SequenceMeta,
-  MessageMeta,
   AddViewOptions,
   ViewMeta,
   FlowNodeOptions,
   FlowNodeMeta,
-  StateOptions,
-  StateMeta,
+  FlowEdgeOptions,
+  FlowEdgeMeta,
+  FlowJoin,
 } from "./transform";
 export {
   diffDocs,

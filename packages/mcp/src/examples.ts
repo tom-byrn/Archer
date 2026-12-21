@@ -330,11 +330,11 @@ orders.tracker -> orders.db @writes
 `,
   },
   {
-    slug: "sequences",
+    slug: "flows",
     title: "Link Shortener",
     summary:
-      "Connections say who talks to whom; a sequence says in what order, for one scenario. Its participants are the document's own components, so it can't drift from the architecture, and every call travels on a connection (W307 warns when one doesn't). `->` is a call, `-->` its reply and `~>` a message nobody waits on; `alt`/`else`, `opt`, `loop` and `par` group steps, and a note sits over the lifelines it names. The editor opens each sequence as a diagram and plays it back on the canvas.",
-    features: ["sequences", "messages", "fragments", "notes"],
+      "Connections say who talks to whom; a flow says what happens, step by step, for one scenario. Each node names the component that does it (`in api`), so a flow can't drift from the architecture, and every hand-off between two components travels on a connection (W307 warns when one doesn't). `->` is a call, `-->` its reply and `~>` a message nobody waits on. A `decision` asks a question and its arrows' labels are the answers; an arrow back to an earlier node is a loop; a `group` frames the steps of a cache miss; a `note` is tied with `--` to the node it's about. The editor draws each flow as cards and arrows and plays it one step at a time.",
+    features: ["flows", "steps and decisions", "calls, replies and async", "groups", "notes"],
     source: `arch "Link Shortener" v0.2
 
 component browser "Browser" @browser {
@@ -362,32 +362,56 @@ api -> db @sql
 app -> api @http : "shorten"
 browser -> app @http
 
-sequence shorten "Shorten a link" {
-  browser -> app : "Paste long URL"
-  app -> api @http : "POST /links"
-  api -> cache : "GET slug"
-  cache --> api : "miss"
-  alt "slug is free" {
-    api -> db @sql : "INSERT link"
-    db --> api : "id"
-  } else "taken" {
-    api -> api : "pick another slug"
-  }
-  api --> app : "201 Created"
-  app --> browser : "Short link"
+flow shorten "Shorten a link" {
+  start paste "Paste a long URL" in browser
+  step submit "Submit the form" in app
+  step pick "Pick a slug" in api
+  step lookup "Look the slug up" in cache
+  decision free "Slug free?" in api
+  step insert "Save the link" in db
+  step created "Build the short link" in api
+  step show "Show the short link" in app
+  end copied "Short link on screen" in browser
+  note unique "Slugs are unique per workspace."
+
+  paste -> submit
+  submit -> pick @http : "POST /links"
+  pick -> lookup @reads : "GET slug"
+  lookup --> free : "hit or miss"
+  free -> pick : "no, try another"
+  free -> insert @sql : "yes"
+  insert --> created : "id"
+  created --> show : "201 Created"
+  show --> copied
+  unique -- free
 }
 
-sequence resolve "Resolve a link" {
-  browser -> app : "GET /:slug"
-  app -> api @http : "resolve slug"
-  api -> cache : "GET slug"
-  opt "cache miss" {
-    api -> db @sql : "SELECT url"
-    api -> cache : "SET slug"
+flow resolve "Resolve a link" {
+  start open "Open a short link" in browser
+  step route "Handle /:slug" in app
+  step find "Resolve the slug" in api
+  step lookup "Look it up" in cache
+  decision cached "Cached?" in api
+  group miss "Cache miss" {
+    step select "Read the link" in db
+    step fill "Write it back to the cache" in api
   }
-  api ~> clicks @queue : "clicked"
-  api --> app : "url"
-  app --> browser : "302 redirect"
+  step answer "Answer with the URL" in api
+  step count "Record the click" in clicks
+  step send "Send the redirect" in app
+  end redirected "On the long URL" in browser
+
+  open -> route @http : "GET /:slug"
+  route -> find @http : "resolve slug"
+  find -> lookup @reads : "GET slug"
+  lookup --> cached : "url or nothing"
+  cached -> answer : "yes"
+  cached -> select @sql : "no"
+  select --> fill : "url"
+  fill -> answer
+  answer ~> count @queue : "clicked"
+  answer --> send : "url"
+  send --> redirected : "302"
 }
 `,
   },
@@ -395,8 +419,8 @@ sequence resolve "Resolve a link" {
     slug: "flows-states-and-data",
     title: "Link Shortener",
     summary:
-      "Three more views over the same components. A `flow` is an activity diagram: `start`, `step`, `decision` and `end` nodes, each `in` the lane of the component that does it. A `states` block is one component's state machine, with an `initial` state, `final` ones and the events between them. An `entities` block is a store's data model: entities, one field per line, with `pk`, `unique`, `optional` and `-> entity.field` references. Like sequences, they name components by path and follow them when they're renamed.",
-    features: ["flows", "state machines", "data models"],
+      "Two more things a flow does, and a data model. `publish` is a process with a `decision`: the arrows out of it are its answers, and the \"no\" branch loops back to where the flow began. `lifecycle` is the life of a link, written with `state` nodes: each is a status the link rests in, `in` the database that holds it, and each arrow's label is the event that moves it on. A `start` says what creates the link and an `end` where it stops. An `entities` block is a store's data model: entities, one field per line, with `pk`, `unique`, `optional` and `-> entity.field` references. Flows and data models name components by path and follow them when they're renamed.",
+    features: ["decisions and loops", "states", "data models"],
     source: `arch "Link Shortener" v0.2
 
 component browser "Browser" @browser {
@@ -416,31 +440,34 @@ app -> api @http : "shorten"
 browser -> app @http
 
 flow publish "Publish a link" {
-  start begin in browser
-  step paste "Paste a long URL" in browser
+  start paste "Paste a long URL" in browser
   step submit "Submit" in app
   decision valid "Valid URL?" in api
   step store "Store the link" in api
   step error "Show an error" in app
   step show "Show the short link" in app
-  end done in browser
-  begin -> paste
+  end done "Link published" in browser {
+    color green
+  }
+
   paste -> submit
-  submit -> valid
+  submit -> valid @http : "POST /links"
   valid -> store : "yes"
-  valid -> error : "no"
-  error -> paste
-  store -> show
+  valid --> error : "no"
+  error -> paste : "fix the URL"
+  store --> show : "201 Created"
   show -> done
 }
 
-states lifecycle "Link lifecycle" of db {
-  state pending "Pending" initial
-  state live "Live"
-  state disabled "Disabled"
-  state expired "Expired" final
+flow lifecycle "Link lifecycle" {
+  start created "Link created" in api
+  state pending "Pending" in db
+  state live "Live" in db
+  state disabled "Disabled" in db
+  end expired "Expired" in db
+
+  created -> pending @sql : "INSERT link"
   pending -> live : "slug reserved"
-  live -> live : "clicked"
   live -> disabled : "reported"
   disabled -> live : "reviewed"
   live -> expired : "TTL passed"
@@ -471,8 +498,8 @@ entities schema "Links schema" on db {
     slug: "ride-hailing",
     title: "Ride Hailing",
     summary:
-      "Sequences for a real scenario, with every kind of step. Requesting a ride is a `loop` of offers until a driver accepts, with an `opt` for the acceptance inside it, a `note over` the two lifelines that share the timeout, and a `par` that tells the rider while the trip is saved. Finishing a ride is an `alt` on whether the card goes through. Push notifications are `~>`: nobody waits on them. The trip itself is a state machine `of trips`: one `initial` state, two `final` ones, and a self-transition for an offer that times out. Every call travels on a connection, so the sequences stay true to the diagram.",
-    features: ["loop, opt, alt and par", "notes", "async messages", "state machines"],
+      "Flows for a real scenario. Requesting a ride offers it to one driver after another: the body of that loop is a `group`, the wait for an answer is a `state` in the middle of the steps, the arrow back is labelled with what sends it round again, and a `note` gives the timeout. Once a driver is assigned, three arrows leave one step: the trip is saved, the rider is told and the request gets its reply. Finishing a ride closes the trip, then branches on whether the card went through, with a red `end` for the payment that failed. Push notifications are `~>`: nobody waits on them. The trip's own life is a third flow, all `state` nodes `in trips`, with two ends. Every hand-off travels on a connection, so the flows stay true to the diagram.",
+    features: ["loops and groups", "waiting in a state", "forks and async hand-offs", "a lifecycle"],
     source: `arch "Ride Hailing" v0.2
 
 component rider "Rider App" @mobile {
@@ -523,60 +550,101 @@ trips -> matching @grpc : "find a driver"
 trips -> payments @http : "charge"
 trips -> push @event
 
-sequence request "Request a ride" {
-  rider -> gateway @http : "POST /trips"
-  gateway -> trips @grpc : "create trip"
-  trips -> db @sql : "INSERT trip"
-  loop "until a driver accepts" {
-    trips -> matching @grpc : "find a driver"
-    matching -> geo : "drivers within 2 km"
-    geo --> matching : "candidates"
-    matching --> trips : "best match"
-    trips ~> push : "offer"
-    push ~> driver : "New ride request"
-    opt "driver accepts" {
-      driver -> gateway @ws : "accept"
-      gateway -> trips : "assign driver"
-    }
+flow request "Request a ride" {
+  start tap "Rider taps Request" in rider
+  step route "Check the token and route" in gateway
+  step create "Create the trip" in trips
+  step insert "Save the trip" in db
+  group offers "Until a driver accepts" {
+    step search "Ask for a driver" in trips
+    step find "Find a driver" in matching
+    step nearby "Drivers within 2 km" in geo
+    step pick "Pick the best match" in matching
+    step offer "Offer the ride" in trips
+    step ping "New ride request" in push
+    state offered "Waiting for the driver" in trips
   }
-  note over trips, matching "Each offer times out after 15 s"
-  par {
-    trips ~> push : "driver assigned"
-    push ~> rider : "Your driver is on the way"
-  } else {
-    trips -> db @sql : "UPDATE trip SET driver"
+  step accept "Driver taps Accept" in driver
+  step relay "Pass it on" in gateway
+  step assign "Assign the driver" in trips
+  step update "Save the driver" in db
+  step tell "Your driver is on the way" in push
+  step respond "Return the trip" in gateway
+  end booked "Driver on the way" in rider {
+    color green
   }
-  trips --> gateway : "trip"
-  gateway --> rider : "201 Created"
+  note timeout "Each offer times out after 15 s."
+
+  tap -> route @http : "POST /trips"
+  route -> create @grpc : "create trip"
+  create -> insert @sql : "INSERT trip"
+  insert --> search : "trip id"
+  search -> find @grpc : "find a driver"
+  find -> nearby @reads : "drivers within 2 km"
+  nearby --> pick : "candidates"
+  pick --> offer : "best match"
+  offer ~> ping @event : "offer"
+  offer -> offered
+  offered -> search : "15 s pass"
+  ping ~> accept
+  accept -> relay @ws : "accept"
+  relay -> assign @grpc : "assign driver"
+  assign -> update @sql : "UPDATE trip SET driver"
+  assign ~> tell @event : "driver assigned"
+  assign --> respond : "trip"
+  tell ~> booked
+  respond --> booked : "201 Created"
+  timeout -- offered
 }
 
-sequence finish "Finish a ride" {
-  driver -> gateway @ws : "end trip"
-  gateway -> trips @grpc : "complete"
-  trips -> payments @http : "charge fare"
-  alt "card ok" {
-    payments --> trips : "paid"
-    trips ~> push : "receipt"
-    push ~> rider : "Thanks for riding"
-  } else "declined" {
-    payments --> trips : "declined"
-    trips ~> push : "update payment method"
-    push ~> rider : "Payment failed"
+flow finish "Finish a ride" {
+  start arrive "Driver ends the trip" in driver
+  step forward "Pass it on" in gateway
+  step complete "Complete the trip" in trips
+  step charge "Charge the fare" in payments {
+    icon credit_card
   }
-  trips -> db @sql : "UPDATE trip"
-  trips --> gateway : "fare"
-  gateway --> driver : "Trip complete"
+  step close "Close the trip" in trips
+  step save "Save the trip" in db
+  step confirm "Confirm to the driver" in gateway
+  decision paid "Card ok?" in trips
+  step receipt "Thanks for riding" in push
+  step dun "Update your payment method" in push
+  end done "Trip complete" in driver
+  end thanked "Receipt on the rider's phone" in rider {
+    color green
+  }
+  end owing "Payment failed" in rider {
+    color red
+  }
+
+  arrive -> forward @ws : "end trip"
+  forward -> complete @grpc : "complete"
+  complete -> charge @http : "charge fare"
+  charge --> close : "paid or declined"
+  close -> save @sql : "UPDATE trip"
+  close --> confirm : "fare"
+  confirm --> done
+  close -> paid
+  paid ~> receipt @event : "yes"
+  paid ~> dun @event : "declined"
+  receipt ~> thanked
+  dun ~> owing
 }
 
-states trip "Trip lifecycle" of trips {
-  state requested "Requested" initial
-  state searching "Finding a driver"
-  state assigned "Driver assigned"
-  state riding "On the way"
-  state completed "Completed" final
-  state cancelled "Cancelled" final
+flow trip "Trip lifecycle" {
+  start requested "Ride requested" in trips
+  state searching "Finding a driver" in trips
+  state assigned "Driver assigned" in trips
+  state riding "On the way" in trips
+  end completed "Completed" in trips {
+    color green
+  }
+  end cancelled "Cancelled" in trips {
+    color red
+  }
+
   requested -> searching : "trip created"
-  searching -> searching : "offer timed out"
   searching -> assigned : "driver accepts"
   searching -> cancelled : "no drivers nearby"
   assigned -> riding : "rider picked up"
@@ -589,8 +657,8 @@ states trip "Trip lifecycle" of trips {
     slug: "online-store",
     title: "Online Store",
     summary:
-      "A checkout as a `flow`, one lane per component: the storefront, Checkout, Inventory, Stripe and Email. Two `decision` nodes branch on stock and payment, their edge labels are the outcomes, and the flow has two `end`s, one for each way it can finish. A dead end loops back to review the cart. The orders database's tables are an `entities` block `on db`: five entities whose `-> order.id` references draw as crow's-foot lines, with `pk`, `unique` and `optional` fields.",
-    features: ["flows with lanes", "decisions", "data models", "references"],
+      "A checkout as one `flow` across six components: the storefront, Checkout, Inventory, Stripe, the orders database and Email. Each node is `in` the component that does it and its card carries that component's icon and color, so who does what shows on every step. Two `decision` nodes branch on stock and payment, and their arrows' labels are the answers. Out of stock loops back to the cart; a declined card releases the reserved items and ends in red, an accepted one records the order, queues the confirmation and ends in green. The payment steps sit in a `group`. The orders database's tables are an `entities` block `on db`: five entities whose `-> order.id` references draw as crow's-foot lines, with `pk`, `unique` and `optional` fields.",
+    features: ["a flow across components", "decisions", "data models", "references"],
     source: `arch "Online Store" v0.2
 
 component web "Storefront" @vercel.nextjs
@@ -615,32 +683,45 @@ inventory -> db @sql
 web -> checkout @http : "place order"
 
 flow place_order "Place an order" {
-  start begin in web
-  step review "Review cart" in web
-  step submit "Place order" in checkout
-  decision in_stock "All in stock?" in inventory
-  step reserve "Reserve items" in inventory
-  step charge "Charge the card" in stripe
-  decision paid "Payment ok?" in stripe
-  step release "Release items" in inventory
-  step record "Record the order" in checkout
-  step confirm "Send confirmation" in email
+  start cart "Shopper goes to checkout" in web
+  step review "Review the cart" in web
+  step submit "Place the order" in checkout
+  step reserve "Reserve the items" in inventory
+  decision in_stock "All in stock?" in checkout
   step sorry "Suggest alternatives" in web
-  end placed "Order placed" in web
-  end failed "Checkout failed" in web
-  begin -> review
-  review -> submit
-  submit -> in_stock
-  in_stock -> reserve : "yes"
-  in_stock -> sorry : "no"
-  sorry -> review
-  reserve -> charge
-  charge -> paid
-  paid -> record : "yes"
-  paid -> release : "no"
-  release -> failed
-  record -> confirm
-  confirm -> placed
+  group payment "Payment" {
+    step charge "Charge the card" in stripe {
+      icon credit_card
+    }
+    decision paid "Payment ok?" in checkout
+    step decline "Decline the order" in checkout
+    step release "Release the items" in inventory
+  }
+  step accept "Accept the order" in checkout
+  step record "Record the order" in db
+  step confirm "Send the confirmation" in email
+  end placed "Order placed" in web {
+    color green
+  }
+  end failed "Checkout failed" in web {
+    color red
+  }
+
+  cart -> review
+  review -> submit @http : "place order"
+  submit -> reserve @grpc : "reserve"
+  reserve --> in_stock : "reserved or short"
+  in_stock --> sorry : "no"
+  sorry -> review : "change the cart"
+  in_stock -> charge @http : "yes"
+  charge --> paid : "result"
+  paid -> decline : "no"
+  decline -> release @grpc : "release"
+  decline --> failed : "402"
+  paid -> accept : "yes"
+  accept -> record @sql : "INSERT order"
+  accept ~> confirm : "confirmation"
+  accept --> placed : "201 Created"
 }
 
 entities schema "Store schema" on db {

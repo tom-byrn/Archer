@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   addEntity,
   addFlowNode,
-  addGraphEdgeTo,
-  addState,
   addView,
   allViews,
   diffDocs,
@@ -12,16 +10,15 @@ import {
   parse,
   removeComponent,
   removeEntity,
-  removeGraphNode,
+  removeFlowNode,
   renameComponent,
   setEntity,
   setFlowNode,
-  setGraphEdge,
-  setState,
   setViewMeta,
   validate,
   viewsWith,
   placeViewNode,
+  placeViewNodes,
   clearViewLayout,
 } from "../src/index";
 
@@ -40,23 +37,25 @@ app -> api @http
 browser -> app @http
 
 flow publish "Publish a link" {
-  start begin in browser
-  step paste "Paste URL" in browser
+  start begin "Paste a long URL" in browser
+  step submit "Submit" in app
   decision valid "Valid URL?" in api
-  step store "Store link" in api
-  step error "Show error" in app
-  end done
-  begin -> paste
-  paste -> valid
+  step store "Store the link" in api
+  end error "Show an error" in app
+  end done "Show the short link" in app
+
+  begin -> submit
+  submit -> valid @http : "POST /links"
   valid -> store : "yes"
-  valid -> error : "no"
-  store -> done
+  valid --> error : "no"
+  store --> done : "201 Created"
 }
 
-states lifecycle "Link lifecycle" of db {
-  state pending "Pending" initial
-  state live "Live"
-  state expired "Expired" final
+flow lifecycle "Link lifecycle" {
+  state pending "Pending" in db
+  state live "Live" in db
+  state expired "Expired" in db
+
   pending -> live : "slug reserved"
   live -> live : "clicked"
   live -> expired : "TTL passed"
@@ -81,22 +80,20 @@ entities schema "Links schema" on db {
 const doc = () => parse(SRC).doc;
 
 describe("views: parse and format", () => {
-  it("parses flows, state machines and data models", () => {
+  it("parses flows and data models", () => {
     const { doc: d, diagnostics } = parse(SRC);
     expect(diagnostics).toEqual([]);
-    expect(d.flows[0]!.nodes.map((n) => `${n.node}:${n.id}:${n.lane?.join(".") ?? "-"}`)).toEqual([
-      "start:begin:browser", "step:paste:browser", "decision:valid:api", "step:store:api", "step:error:app", "end:done:-",
+    expect(d.flows[0]!.nodes.map((n) => `${n.node}:${n.id}:${n.actor?.join(".") ?? "-"}`)).toEqual([
+      "start:begin:browser", "step:submit:app", "decision:valid:api", "step:store:api", "end:error:app", "end:done:app",
     ]);
-    expect(d.flows[0]!.edges[2]).toMatchObject({ from: "valid", to: "store", label: "yes" });
-    expect(d.machines[0]).toMatchObject({ id: "lifecycle", of: ["db"] });
-    expect(d.machines[0]!.states.map((s) => [s.id, !!s.initial, !!s.final])).toEqual([
-      ["pending", true, false], ["live", false, false], ["expired", false, true],
-    ]);
+    expect(d.flows[0]!.edges[1]).toMatchObject({ from: "submit", to: "valid", arrow: "->", type: "http", label: "POST /links" });
+    expect(d.flows[0]!.edges[3]).toMatchObject({ from: "valid", to: "error", arrow: "-->", label: "no" });
+    expect(d.flows[1]!.nodes.map((n) => n.node)).toEqual(["state", "state", "state"]);
     const link = d.models[0]!.entities[0]!;
     expect(link.fields[1]).toEqual({ name: "slug", type: "text", unique: true });
     expect(link.fields[2]).toEqual({ name: "url", type: "varchar(2048)" });
     expect(d.models[0]!.entities[1]!.fields[1]).toEqual({ name: "link_id", type: "uuid", ref: { entity: "link", field: "id" } });
-    expect(allViews(d).map((v) => `${v.kind}:${v.node.id}`)).toEqual(["flow:publish", "states:lifecycle", "entities:schema"]);
+    expect(allViews(d).map((v) => `${v.kind}:${v.node.id}`)).toEqual(["flow:publish", "flow:lifecycle", "entities:schema"]);
   });
 
   it("is canonical", () => {
@@ -104,11 +101,11 @@ describe("views: parse and format", () => {
   });
 
   it("keeps keywords usable as ids", () => {
-    const src = `arch "X" v0.2\ncomponent flow\ncomponent states\ncomponent entities\nflow -> states\nstates -> entities\nflow f {\n  step in in flow\n  step state\n  in -> state\n}`;
+    const src = `arch "X" v0.2\ncomponent flow\ncomponent states\ncomponent entities\ncomponent sequence\nflow -> states\nsequence -> flow\nstates -> entities\nflow f {\n  step in in flow\n  step state\n  step group\n  in -> state\n  state -> group\n}`;
     const r = parse(src);
     expect(r.diagnostics).toEqual([]);
-    expect(r.doc.connections).toHaveLength(2);
-    expect(r.doc.flows[0]!.nodes.map((n) => [n.id, n.lane?.[0]])).toEqual([["in", "flow"], ["state", undefined]]);
+    expect(r.doc.connections).toHaveLength(3);
+    expect(r.doc.flows[0]!.nodes.map((n) => [n.id, n.actor?.[0]])).toEqual([["in", "flow"], ["state", undefined], ["group", undefined]]);
   });
 
   it("reads modifiers only on the field's own line", () => {
@@ -123,6 +120,14 @@ describe("views: parse and format", () => {
     expect(r.doc.flows[0]!.nodes.map((n) => n.id)).toEqual(["a", "b"]);
     expect(r.doc.components.map((c) => c.id)).toEqual(["c"]);
   });
+
+  it("says what replaced sequences and state machines, once per block", () => {
+    const r = parse(`arch "X" v0.2\ncomponent a\nsequence s "S" {\n  a -> a : "x"\n  alt "y" {\n    a -> a\n  }\n}\nstates m of a {\n  state on initial\n}\ncomponent b`);
+    expect(r.diagnostics.map((d) => d.code)).toEqual(["E001", "E001"]);
+    expect(r.diagnostics[0]!.message).toContain("Sequences are flows now");
+    expect(r.diagnostics[1]!.message).toContain("State machines are flows now");
+    expect(r.doc.components.map((c) => c.id)).toEqual(["a", "b"]);
+  });
 });
 
 describe("views: validate", () => {
@@ -131,39 +136,35 @@ describe("views: validate", () => {
   });
 
   it("E002: one id namespace for every view, and unique ids inside one", () => {
-    const d = parse(`arch "X" v0.2\nsequence v {}\nflow v {}\nstates m {\n  state a initial\n  state a\n}`).doc;
+    const d = parse(`arch "X" v0.2\nflow v {}\nentities v {}\nflow m {\n  state a\n  state a\n}`).doc;
     expect(validate(d).map((x) => x.code)).toEqual(["E002", "E002"]);
   });
 
-  it("E101: lanes and subjects are components", () => {
-    const d = parse(`arch "X" v0.2\nplane p\nflow f {\n  step a in ghost\n}\nstates s of p {\n  state a initial\n}\nentities e on ghost {}`).doc;
+  it("E101: a node's component and a model's store are components", () => {
+    const d = parse(`arch "X" v0.2\nplane p\nflow f {\n  step a in ghost\n  state b in p\n}\nentities e on ghost {}`).doc;
     expect(validate(d).map((x) => x.code)).toEqual(["E101", "E101", "E101"]);
   });
 
-  it("E102: edges, transitions and references resolve inside the view", () => {
-    const d = parse(`arch "X" v0.2\nflow f {\n  step a\n  a -> b\n}\nstates s {\n  state a initial\n  a -> z\n}\nentities e {\n  entity x {\n    y_id uuid -> y\n    a_id uuid -> x.nope\n  }\n}`).doc;
-    expect(validate(d).map((x) => x.code)).toEqual(["E102", "E102", "E102", "E102"]);
-  });
-
-  it("W308: a state machine without an initial state", () => {
-    const d = parse(`arch "X" v0.2\nstates s {\n  state a\n}`).doc;
-    expect(validate(d).map((x) => x.code)).toEqual(["W308"]);
+  it("E102: arrows and references resolve inside the view", () => {
+    const d = parse(`arch "X" v0.2\nflow f {\n  step a\n  a -> b\n}\nentities e {\n  entity x {\n    y_id uuid -> y\n    a_id uuid -> x.nope\n  }\n}`).doc;
+    expect(validate(d).map((x) => x.code)).toEqual(["E102", "E102", "E102"]);
   });
 });
 
 describe("views: follow the architecture", () => {
-  it("renames follow into lanes and subjects", () => {
+  it("renames follow into nodes and subjects", () => {
     const text = format(renameComponent(doc(), ["db"], "store"));
-    expect(text).toContain('states lifecycle "Link lifecycle" of store {');
+    expect(text).toContain('  state live "Live" in store');
     expect(text).toContain('entities schema "Links schema" on store {');
   });
 
-  it("removing a component clears lanes and subjects but keeps the views", () => {
+  it("removing a component leaves its nodes and the model, naming nothing", () => {
     const d = removeComponent(removeComponent(doc(), ["db"]), ["browser"]);
     expect(validate(d)).toEqual([]);
     const text = format(d);
-    expect(text).toContain('states lifecycle "Link lifecycle" {');
-    expect(text).toContain("  start begin\n");
+    expect(text).toContain('  state live "Live"\n');
+    expect(text).toContain('entities schema "Links schema" {');
+    expect(text).toContain('  start begin "Paste a long URL"\n');
   });
 
   it("lists the views a component takes part in", () => {
@@ -176,35 +177,13 @@ describe("views: transforms", () => {
   it("adds views of each kind in one namespace", () => {
     let d = doc();
     d = addView(d, "flow", { name: "Sign up" }).doc;
-    d = addView(d, "states", { name: "Order", subject: ["api"] }).doc;
+    d = addView(d, "entities", { name: "Order", subject: ["api"] }).doc;
     expect(() => addView(d, "entities", { id: "publish" })).toThrow("Duplicate view id");
     expect(() => addView(d, "entities", { subject: ["nope"] })).toThrow("No component");
+    expect(() => setViewMeta(d, "sign_up", { subject: ["api"] })).toThrow("Only a data model");
     d = setViewMeta(d, "order", { name: "Orders", subject: null });
     expect(format(d)).toContain('flow sign_up "Sign up" {}');
-    expect(format(d)).toContain('states order "Orders" {}');
-  });
-
-  it("edits a flow: nodes join on from the selected one, renames carry edges", () => {
-    let d = doc();
-    const r = addFlowNode(d, "publish", { node: "step", name: "Notify", lane: ["app"] }, "store");
-    d = setFlowNode(r.doc, "publish", r.id, { id: "notify_user", node: "end" });
-    expect(format(d)).toContain('  end notify_user "Notify" in app');
-    expect(format(d)).toContain("  store -> notify_user");
-    d = removeGraphNode(d, "publish", "valid");
-    expect(format(d)).not.toContain("valid");
-  });
-
-  it("edits a state machine", () => {
-    let d = addState(doc(), "lifecycle", { name: "Blocked" }, "live").doc;
-    d = setState(d, "lifecycle", "blocked", { final: true });
-    d = addGraphEdgeTo(d, "lifecycle", "blocked", "live", "unblocked").doc;
-    d = setGraphEdge(d, "lifecycle", 0, { label: null });
-    const text = format(d);
-    expect(text).toContain('  state blocked "Blocked" final');
-    expect(text).toContain("  live -> blocked\n");
-    expect(text).toContain('  blocked -> live : "unblocked"');
-    expect(text).toContain("  pending -> live\n");
-    expect(() => addGraphEdgeTo(d, "lifecycle", "live", "ghost")).toThrow("No state");
+    expect(format(d)).toContain('entities order "Orders" {}');
   });
 
   it("edits a data model: renames follow references, removals drop them", () => {
@@ -221,22 +200,22 @@ describe("views: transforms", () => {
 describe("views: diff and merge", () => {
   it("diff reports every kind of view", () => {
     const base = doc();
-    const next = setState(addView(base, "flow", { id: "other" }).doc, "lifecycle", "live", { name: "Active" });
+    const next = setEntity(addView(base, "flow", { id: "other" }).doc, "schema", "tag", { name: "Tag" });
     expect(diffDocs(base, next).views).toEqual([
       { view: "flow", id: "other", kind: "added" },
-      { view: "states", id: "lifecycle", kind: "changed" },
+      { view: "entities", id: "schema", kind: "changed" },
     ]);
   });
 
   it("merges views whole and conflicts when both sides edit one", () => {
     const base = doc();
-    const ours = setState(base, "lifecycle", "live", { name: "Ours" });
+    const ours = setFlowNode(base, "lifecycle", "live", { name: "Ours" });
     const theirs = addEntity(base, "schema", { id: "owner" }).doc;
     const m = mergeDocs(base, ours, theirs);
     expect(m.conflicts).toEqual([]);
     expect(format(m.doc)).toContain('state live "Ours"');
     expect(format(m.doc)).toContain("entity owner");
-    const both = mergeDocs(base, ours, setState(base, "lifecycle", "live", { name: "Theirs" }));
+    const both = mergeDocs(base, ours, setFlowNode(base, "lifecycle", "live", { name: "Theirs" }));
     expect(both.conflicts).toEqual([{ kind: "view", path: "lifecycle", reason: "changed on both sides" }]);
   });
 });
@@ -261,15 +240,16 @@ describe("views: placed nodes", () => {
 
   it("places, follows renames, and forgets with removals", () => {
     let d = placeViewNode(doc(), "lifecycle", "live", [3, 2]);
-    d = setState(d, "lifecycle", "live", { id: "active" });
+    d = setFlowNode(d, "lifecycle", "live", { id: "active" });
     expect(d.viewLayout).toMatchObject([{ view: "lifecycle", node: "active", at: [3, 2] }]);
     d = setViewMeta(d, "lifecycle", { id: "life" });
     expect(d.viewLayout[0]!.view).toBe("life");
-    d = removeGraphNode(d, "life", "active");
+    d = removeFlowNode(d, "life", "active");
     expect(d.viewLayout).toEqual([]);
-    d = placeViewNode(placeViewNode(d, "schema", "link", [1, 1]), "schema", "click", [5, 1]);
+    d = placeViewNodes(d, "schema", { link: [1, 1], click: [5, 1] });
     d = removeEntity(d, "schema", "link");
     expect(d.viewLayout.map((e) => e.node)).toEqual(["click"]);
+    expect(placeViewNodes(d, "schema", { click: null }).viewLayout).toEqual([]);
     expect(clearViewLayout(d, "schema").viewLayout).toEqual([]);
     expect(() => placeViewNode(d, "schema", "ghost", [0, 0])).toThrow("No 'ghost'");
   });
@@ -277,7 +257,12 @@ describe("views: placed nodes", () => {
   it("merge keeps our placed nodes for what still exists", () => {
     const base = doc();
     const ours = placeViewNode(base, "lifecycle", "live", [4, 0]);
-    const theirs = removeGraphNode(base, "lifecycle", "expired");
+    const theirs = removeFlowNode(base, "lifecycle", "expired");
     expect(mergeDocs(base, ours, theirs).doc.viewLayout.map((e) => e.node)).toEqual(["live"]);
+  });
+
+  it("a new node needs no place: addFlowNode leaves the layout alone", () => {
+    const d = addFlowNode(placeViewNode(doc(), "lifecycle", "live", [4, 0]), "lifecycle", { node: "state", name: "Archived" }, "expired").doc;
+    expect(d.viewLayout.map((e) => e.node)).toEqual(["live"]);
   });
 });

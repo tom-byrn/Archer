@@ -216,6 +216,10 @@ update at once. The main things agents do:
 - **Map a codebase.** The agent reads the repository and saves what it finds
   as a new project (`create_project`), with `src` paths that point back into
   the code.
+- **Show how it works.** Beside the components and connections, the agent
+  writes a flow for each scenario that matters: the steps, decisions and
+  states of a checkout or a sign-up, each done by one of the document's
+  components. You open a flow in the editor and play it step by step.
 - **Change a design.** The agent reads the project (`get_project`), edits the
   source and saves the whole document (`update_project`). Your arrangement of
   the canvas is kept.

@@ -5,16 +5,13 @@ import {
   viewPositions,
   type ArchDoc,
   type FlowNode,
-  type MachineNode,
   type ModelNode,
-  type SequenceNode,
   type ViewRef,
 } from "@archer/lang";
 import { fitScale } from "@/lib/fitScale";
-import { StateSimulatorBar } from "../PlaybackBar";
-import { SequenceDiagram } from "../SequenceDiagram";
-import { FlowDiagram, ModelDiagram, StatesDiagram } from "../ViewDiagrams";
-import { Icon } from "../ui";
+import type { ResolveType } from "@/lib/flowLook";
+import { FlowCanvas, type FlowWalk } from "../FlowCanvas";
+import { ModelDiagram } from "../ViewDiagrams";
 
 /** Space around the diagram. */
 const PAD = 16;
@@ -25,71 +22,59 @@ const MIN_ZOOM = 0.6;
 
 /**
  * One of the document's views in the landing sandbox, in place of the
- * architecture canvas: the editor's own diagram, shrunk to fit the box, with
- * a toolbar to play it on the architecture (sequences, flows) or simulate it
- * (state machines). Editing is available in the full sandbox.
+ * architecture canvas: a flow on the editor's own flow canvas, fitted to the
+ * box and read-only (it still plays), or a data model shrunk to fit. Editing
+ * is available in the full sandbox.
  */
 export function SandboxView({
   doc,
   view,
   selected,
   onSelect,
-  onPlay,
+  resolveType,
+  walk,
+  onWalk,
 }: {
   doc: ArchDoc;
   view: ViewRef;
-  /** The selected step (address key), or node / edge (`n:` / `e:` key). */
+  /** What is selected: a node, arrow or group key (lib/viewKeys.ts). */
   selected: string | null;
   onSelect: (key: string | null) => void;
-  /** Play this sequence or flow on the architecture. */
-  onPlay: () => void;
+  resolveType?: ResolveType;
+  /** The flow's walk, when it is playing. */
+  walk?: FlowWalk | null;
+  onWalk?: (walk: FlowWalk | null) => void;
 }) {
-  const [sim, onSim] = useState<string[] | null>(null);
   const id = view.node.id;
   const placed = useMemo(() => viewPositions(doc, id), [doc, id]);
 
-  const diagram = (zoom: number) => {
-    const common = { doc, selected, onSelect, placed, zoom };
-    if (view.kind === "sequence")
-      return <SequenceDiagram doc={doc} sequence={view.node as SequenceNode} selected={selected} onSelect={onSelect} />;
-    if (view.kind === "flow") return <FlowDiagram {...common} flow={view.node as FlowNode} />;
-    if (view.kind === "states")
-      return <StatesDiagram {...common} machine={view.node as MachineNode} current={sim ? sim[sim.length - 1] : null} />;
-    return <ModelDiagram {...common} model={view.node as ModelNode} />;
-  };
-
-  const machine = view.kind === "states" ? (view.node as MachineNode) : undefined;
-  const simulate = () => {
-    const first = machine?.states.find((s) => s.initial) ?? machine?.states[0];
-    if (!first) return;
-    onSelect(null);
-    onSim([first.id]);
-  };
+  if (view.kind === "flow")
+    return (
+      <div className="landing-view absolute inset-0 flex flex-col">
+        <FlowCanvas
+          doc={doc}
+          flow={view.node as FlowNode}
+          selected={selected}
+          onSelect={onSelect}
+          readOnly
+          embedded
+          resolveType={resolveType}
+          walk={walk}
+          onWalk={onWalk}
+        />
+      </div>
+    );
 
   return (
     <div className="landing-view absolute inset-0">
-      <FitStage onBackground={() => onSelect(null)}>{diagram}</FitStage>
-      {machine && sim ? (
-        <StateSimulatorBar machine={machine} path={sim} onPath={onSim} onClose={() => onSim(null)} />
-      ) : (
-        <div
-          role="toolbar"
-          aria-label={`${view.node.name ?? id} tools`}
-          className="absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-0.5 rounded-lg border border-line bg-surface p-1 shadow-md"
-        >
-          {view.kind === "sequence" || view.kind === "flow" ? (
-            <ToolButton onClick={onPlay} title={`Play this ${view.kind} on the architecture`}>
-              <Icon.Play className="h-3.5 w-3.5 text-accent" /> Play on the architecture
-            </ToolButton>
-          ) : view.kind === "states" ? (
-            <ToolButton onClick={simulate} title="Step through the machine's transitions">
-              <Icon.Play className="h-3.5 w-3.5 text-accent" /> Simulate
-            </ToolButton>
-          ) : (
-            <span className="px-2 text-sm text-ink-3">Select a table or relationship</span>
-          )}
-        </div>
-      )}
+      <FitStage onBackground={() => onSelect(null)}>
+        {(zoom) => (
+          <ModelDiagram doc={doc} selected={selected} onSelect={onSelect} placed={placed} zoom={zoom} model={view.node as ModelNode} />
+        )}
+      </FitStage>
+      <div className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink-3 shadow-md">
+        Select a table or relationship
+      </div>
     </div>
   );
 }
@@ -156,18 +141,5 @@ function FitStage({
         </div>
       </div>
     </div>
-  );
-}
-
-function ToolButton({ children, onClick, title }: { children: ReactNode; onClick: () => void; title: string }) {
-  return (
-    <button
-      type="button"
-      title={title}
-      onClick={onClick}
-      className="flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm text-ink transition-colors hover:bg-surface-2"
-    >
-      {children}
-    </button>
   );
 }

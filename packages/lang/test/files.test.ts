@@ -18,9 +18,14 @@ billing.ledger -> db @sql
 web -> billing.checkout @http
 web -> search
 
-sequence pay "Pay" {
-  web -> billing.checkout
-  billing.ledger -> db
+flow pay "Pay" {
+  step order "Order" in web
+  step charge "Charge" in billing.checkout
+  step book "Book it" in billing.ledger
+  step save "Save" in db
+
+  order -> charge
+  book -> save
 }
 `;
 
@@ -35,8 +40,11 @@ component ledger "Ledger" @service
 checkout -> ledger
 checkout -> tax.rates
 
-sequence charge "Charge" {
-  checkout -> ledger
+flow charge "Charge" {
+  step take "Take payment" in checkout
+  step book "Book it" in ledger
+
+  take -> book
 }
 `;
 
@@ -79,7 +87,7 @@ describe("expandFiles", () => {
     expect(text).toContain(`import "./services/billing/billing.arch" as billing "Billing" {`);
     expect(text).toContain("billing.checkout -> billing.tax.rates");
     expect(text).toContain("billing.checkout -> billing.ledger");
-    expect(text).toContain(`sequence charge "Charge" {\n  billing.checkout -> billing.ledger\n}`);
+    expect(text).toContain(`flow charge "Charge" {\n  step take "Take payment" in billing.checkout\n  step book "Book it" in billing.ledger\n\n  take -> book\n}`);
     expect(text).toContain(`component search "Search" @service {\n  use "./services/search/search.arch"\n  color blue\n  component index "Index"\n}`);
     expect(fileOf(doc, "architecture.arch", ["billing", "tax", "rates"])).toBe("services/billing/tax/tax.arch");
     expect(fileOf(doc, "architecture.arch", ["billing"])).toBe("architecture.arch");

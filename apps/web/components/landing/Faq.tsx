@@ -23,6 +23,10 @@ const FAQ: { q: string; a: ReactNode }[] = [
     ),
   },
   {
+    q: "Is it only for architecture diagrams?",
+    a: "No. The same document also holds flows, which walk one scenario step by step and say which component does each step, and data models for your stores. A flow covers what you would otherwise draw as a sequence diagram, a flowchart or a state machine, and your agent reads and writes all of it.",
+  },
+  {
     q: "Which agents work with it?",
     a: "Any MCP client, through the hosted server: Claude Code, Cursor, Codex and more. Agents without MCP can read the language reference and write the file themselves.",
   },

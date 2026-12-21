@@ -9,10 +9,10 @@ import { ARCHER_TOOLS, componentCard, diffEmbed, dispatchTool, toolDefinitions, 
 // contract (lib/agent/protocol.ts). The tools behind it are tested in
 // packages/mcp/test/local.test.ts.
 
-const SOURCE = EXAMPLES.find((e) => parse(e.source).doc.components.length >= 2 && parse(e.source).doc.sequences.length > 0)!.source;
+const SOURCE = EXAMPLES.find((e) => parse(e.source).doc.components.length >= 2 && parse(e.source).doc.flows.length > 0)!.source;
 const DOC = parse(SOURCE).doc;
 const FIRST = [...componentPaths(DOC)][0]!;
-const VIEW = DOC.sequences[0]!.id;
+const VIEW = DOC.flows[0]!.id;
 
 /** A host over one in-memory document; records every call it gets. */
 function fakeHost(opts: { source?: string; writeTo?: string; failWith?: string } = {}) {

@@ -14,8 +14,11 @@ plane backend "Backend"
 
 web.editor -> api
 
-sequence checkout "Checkout" {
-  web.editor -> api : "pay"
+flow checkout "Checkout" {
+  step pay "Pay" in web.editor
+  step charge "Charge" in api
+
+  pay -> charge
 }
 `).doc;
 

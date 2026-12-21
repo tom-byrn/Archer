@@ -60,6 +60,44 @@ auth -> cognito @http
 web -> api @http
 web -> auth @http : "login"
 
+flow sign_in "Sign in and see projects" {
+  start open "Opens the app" in web
+  step login "Start a login" in auth
+  step verify "Check the password" in cognito
+  decision ok "Signed in?" in auth
+  step load "Load the dashboard" in web
+  step list "List the projects" in api
+  step read "Read the user's projects" in db
+  step answer "Answer with the list" in api
+  end shown "Projects on screen" in web {
+    color green
+  }
+  end denied "Back to the login form" in web {
+    color red
+  }
+
+  open -> login @http : "login"
+  login -> verify @http : "credentials"
+  verify --> ok : "tokens or an error"
+  ok --> load : "yes, with a session"
+  ok --> denied : "no"
+  load -> list @http : "GET /api/projects"
+  list -> read @sql : "SELECT projects"
+  read --> answer : "rows"
+  answer --> shown : "200 OK"
+}
+
+entities schema "Schema" on db {
+  entity user "User" {
+    id uuid pk
+    email text unique
+  }
+  entity project "Project" {
+    id uuid pk
+    owner_id uuid -> user.id
+  }
+}
+
 layout {
   api: { at: [1, 2], size: [4, 3] }
   auth: { at: [0, 8], size: [4, 3] }

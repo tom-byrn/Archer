@@ -173,7 +173,7 @@ const describeSummary = (s: DiffSummary): string => {
 const revisionView = (r: RevisionRow, previous: ArchDoc | null) => {
   const doc = parse(r.source).doc;
   const summary = summarizeDiff(
-    diffDocs(previous ?? { kind: "doc", title: doc.title, version: doc.version, components: [], planes: [], connections: [], sequences: [], flows: [], machines: [], models: [], layout: [], viewLayout: [] }, doc),
+    diffDocs(previous ?? { kind: "doc", title: doc.title, version: doc.version, components: [], planes: [], connections: [], flows: [], models: [], layout: [], viewLayout: [] }, doc),
   );
   return {
     revision_id: r._id,
@@ -691,7 +691,7 @@ export function registerArcherTools(server: McpServer, options: ArcherToolOption
       inputSchema: {
         project_id: z.string(),
         path: z.string().optional().describe("A component's dot-path, e.g. backend.api"),
-        view: z.string().optional().describe("A view id (sequence, flow, states or entities)"),
+        view: z.string().optional().describe("A view id (a flow or an entities block)"),
       },
     },
     wrap(async ({ project_id, path, view }) => {
@@ -866,14 +866,14 @@ export function registerArcherTools(server: McpServer, options: ArcherToolOption
     {
       title: "Render a project as SVG",
       description:
-        "Draw a stored project's canvas as an SVG image — the same picture as its share image: the top level with its planes, connections, icons and logos, where a component with components nested in it shows as one box with a count. With `view`, draw one of its views instead: a sequence diagram, a flow (activity diagram), a state machine or a data model, by the view's id. Returns the SVG markup itself (not JSON), ready to save as a .svg file, embed in a README or docs, or inspect. Read-only: nothing is saved and the project doesn't need a share link. theme: light (default) or dark.",
+        "Draw a stored project's canvas as an SVG image — the same picture as its share image: the top level with its planes, connections, icons and logos, where a component with components nested in it shows as one box with a count. With `view`, draw one of its views instead, by the view's id: a flow (its steps, decisions and states as cards joined by arrows) or a data model. Returns the SVG markup itself (not JSON), ready to save as a .svg file, embed in a README or docs, or inspect. Read-only: nothing is saved and the project doesn't need a share link. theme: light (default) or dark.",
       inputSchema: {
         project_id: z.string(),
         theme: z.enum(["light", "dark"]).optional().describe("Colors to draw in (default light)"),
         view: z
           .string()
           .optional()
-          .describe("A view's id (a sequence, flow, states or entities block) to draw instead of the architecture"),
+          .describe("A view's id (a flow or an entities block) to draw instead of the architecture"),
       },
     },
     wrap(async ({ project_id, theme, view }) => {

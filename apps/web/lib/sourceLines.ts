@@ -1,14 +1,5 @@
-import {
-  parseAddressKey,
-  stepAt,
-  type ArchDoc,
-  type FlowNode,
-  type MachineNode,
-  type ModelNode,
-  type SequenceNode,
-  type Span,
-  type ViewRef,
-} from "@archer/lang";
+import type { ArchDoc, FlowNode, ModelNode, Span, ViewRef } from "@archer/lang";
+import { keyEdge, keyGroup, keyNodes } from "./viewKeys";
 
 /**
  * Where things are in a document's source, as 0-based line numbers: what the
@@ -38,27 +29,23 @@ export function viewLines(doc: ArchDoc, view: ViewRef): Set<number> {
 }
 
 /**
- * What's selected in an open view: a sequence step (its address key), or a
- * node, state or entity (`n:<id>`) or an edge or transition (`e:<index>`) of
- * the other kinds.
+ * What's selected in an open view (lib/viewKeys.ts): a flow's nodes, arrow or
+ * group, or a data model's entity.
  */
 export function viewItemLines(view: ViewRef, key: string): Set<number> {
-  const span = viewItemSpan(view, key);
-  return span ? spanLines(span) : new Set();
+  const out = new Set<number>();
+  for (const span of viewItemSpans(view, key)) spanLines(span, out);
+  return out;
 }
 
-function viewItemSpan(view: ViewRef, key: string): Span | undefined {
-  if (view.kind === "sequence") return stepAt(view.node as SequenceNode, parseAddressKey(key))?.span;
-  const id = key.slice(2);
-  if (key.startsWith("n:")) {
-    if (view.kind === "flow") return (view.node as FlowNode).nodes.find((n) => n.id === id)?.span;
-    if (view.kind === "states") return (view.node as MachineNode).states.find((s) => s.id === id)?.span;
-    return (view.node as ModelNode).entities.find((e) => e.id === id)?.span;
-  }
-  if (key.startsWith("e:")) {
-    const i = Number(id);
-    if (view.kind === "flow") return (view.node as FlowNode).edges[i]?.span;
-    if (view.kind === "states") return (view.node as MachineNode).transitions[i]?.span;
-  }
-  return undefined;
+function viewItemSpans(view: ViewRef, key: string): Span[] {
+  const ids = keyNodes(key);
+  if (view.kind === "entities")
+    return (view.node as ModelNode).entities.filter((e) => ids.includes(e.id)).map((e) => e.span);
+  const flow = view.node as FlowNode;
+  const edge = keyEdge(key);
+  if (edge !== undefined) return flow.edges[edge] ? [flow.edges[edge].span] : [];
+  const group = keyGroup(key);
+  if (group !== undefined) return flow.groups.filter((g) => g.id === group).map((g) => g.span);
+  return flow.nodes.filter((n) => ids.includes(n.id)).map((n) => n.span);
 }

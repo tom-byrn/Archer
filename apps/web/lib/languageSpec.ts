@@ -44,9 +44,7 @@ plane ...
 
 a -> b ...                 # 3. connection declarations
 
-sequence ... { ... }       # 4. views: sequences, flows, state machines,
-flow ... { ... }           #    data models (§6.1–6.4)
-states ... { ... }
+flow ... { ... }           # 4. views: flows (§6.1) and data models (§6.2)
 entities ... { ... }
 
 layout { ... }             # 5. presentation (machine-managed, optional)
@@ -495,119 +493,266 @@ Rules:
   them.
 - Canonical form sorts connections by source path, then target path — so compiled
   output is deterministic and diffs are clean. Connections carry no ordering: the order
-  things happen in belongs to sequences (§6.1). A connection with payloads is written as a multi-line block separated from
-  its neighbours by a blank line; the sort order is unaffected.
+  things happen in belongs to flows (§6.1). A connection with payloads is written as a
+  multi-line block separated from its neighbours by a blank line; the sort order is
+  unaffected.
 
-### 6.1 Sequences
+### 6.1 Flows
 
-Connections say who talks to whom. A **sequence** says in what order, for one scenario:
-the steps of a checkout, a sign-up, a cache miss. It is drawn as a sequence diagram (one
-lifeline per component, messages top to bottom) and can be played back on the canvas.
+Connections say who talks to whom. A **flow** says what happens: one scenario, step by
+step, from what sets it off to how it ends. It is the one view for behavior. A request
+followed call by call, a process with its decisions, the statuses an order moves through:
+each is a flow, written with the same six kinds of node and four arrows.
+
+Every node names the component that does it, so a flow is made of the architecture's own
+parts and can't drift from it. The editor draws a flow as cards joined by arrows and
+plays it, one step at a time.
 
 \`\`\`\`
-sequence shorten "Shorten a link" {
-  browser -> app : "Paste long URL"
-  app -> api @http : "POST /links"
-  api -> cache : "GET slug"
-  cache --> api : "miss"
-  alt "slug is free" {
-    api -> db @sql : "INSERT link"
-    db --> api : "id"
-  } else "taken" {
-    api -> api : "pick another slug"
+arch "Online Store" v0.2
+
+component storefront "Storefront" @vercel.nextjs
+
+component checkout "Checkout" @service
+
+component stripe "Stripe" @stripe
+
+component db "Orders DB" @postgres {
+  shape cylinder
+}
+
+component email "Email" @resend
+
+checkout -> db @sql
+checkout -> email @queue : "receipts"
+checkout -> stripe @http : "charge"
+storefront -> checkout @http : "place order"
+
+flow place_order "Place an order" {
+  start pay "Shopper clicks Pay" in storefront
+  step create "Create the order" in checkout
+  group payment "Payment" {
+    step charge "Charge the card" in stripe {
+      icon credit_card
+      desc "Idempotent on the order id."
+    }
+    decision paid "Paid?" in checkout
+    state awaiting "Awaiting the bank" in stripe
   }
-  note over api, db "Slugs are unique per workspace"
-  api --> app : "201 Created"
-  app --> browser : "Short link"
+  step confirm "Mark the order paid" in checkout
+  step receipt "Send the receipt" in email
+  end placed "Order placed" in storefront {
+    color green
+  }
+  end failed "Checkout failed" in storefront {
+    color red
+  }
+  note retries "Retries reuse the same payment intent."
+
+  pay -> create @http : "POST /orders"
+  create -> charge @http : "create payment intent"
+  charge --> paid : "result"
+  paid -> awaiting : "needs 3-D Secure"
+  awaiting --> paid : "bank answered"
+  paid -> confirm : "yes"
+  confirm ~> receipt @queue : "order paid"
+  confirm --> placed : "201 Created"
+  paid --> failed : "no"
+  retries -- charge
 }
 \`\`\`\`
 
-- \`sequence <id> ["Name"] { <steps> }\`. Ids are snake_case and unique among the
-  document's sequences (\`E002\`); the name is what the editor shows.
-- Steps, in order:
+Read it top to bottom: the shopper clicks Pay in the storefront, Checkout creates the
+order and asks Stripe to charge the card, and Stripe's result comes back to a decision.
+If the bank wants 3-D Secure the payment waits, then the question is asked again. A paid
+order is marked paid, the receipt is queued without anyone waiting for it, and the
+storefront gets its answer. A failed one ends the other way.
 
-  | step                                   | meaning                                     |
-  | -------------------------------------- | ------------------------------------------- |
-  | \`a -> b [@type] [: "label"]\`           | a call: \`a\` sends, and waits for \`b\`        |
-  | \`b --> a [@type] [: "label"]\`          | a reply to an earlier call                  |
-  | \`a ~> b [@type] [: "label"]\`           | an async call: a message nobody waits on    |
-  | \`alt "guard" { … } else "guard" { … }\` | one of several branches runs                |
-  | \`opt "guard" { … }\`                    | runs only if the guard holds                |
-  | \`loop "guard" { … }\`                   | repeats                                     |
-  | \`par { … } else { … }\`                 | the branches run at the same time           |
-  | \`note over a, b "text"\`                | a remark across one or more lifelines       |
+\`\`\`
+flow <id> ["Name"] { <nodes and groups> <arrows> }
+\`\`\`
 
-  Guards are optional. Only \`alt\` and \`par\` take \`else\` branches.
-- **Participants are components.** Every path in a step resolves to a declared
-  component, like a connection's ends (\`E101\`); a plane never takes part. The lifelines
-  are the components in order of first appearance, drawn with their own type, shape,
-  icon and color.
-- **Calls travel on connections.** A call (or async call) from \`a\` to \`b\` should have a
-  connection that carries it: \`a -> b\`, or \`a <-> b\` / \`a -- b\` either way round. One
-  that doesn't is a warning (\`W307\`), so a sequence can't quietly add architecture the
-  diagram doesn't show. Replies travel back along the call's connection and a component
-  calling itself needs none, so neither is checked.
-- **Order is the meaning.** Canonical form keeps sequences in document order and their
-  steps exactly as written. Sequences have no layout: the diagram's spacing is computed.
-- Renaming, moving or removing a component on the canvas updates the sequences it takes
-  part in; a removed component's steps go with it.
-- \`sequence\`, \`alt\`, \`opt\`, \`loop\`, \`par\`, \`else\` and \`note\` are only keywords where a
-  step or a sequence can start, so they remain usable as component ids.
+A flow's id is snake_case and unique among the document's views (\`E002\`); the name is
+what the editor shows. Inside, the nodes come first and the arrows after them.
 
-### 6.2 Flows
+#### Nodes
 
-A **flow** is an activity diagram: the steps and decisions of a process, in one lane per
-component that does them.
+\`\`\`
+<kind> <id> ["Name"] [in <path>] [{ <body> }]
+\`\`\`
+
+| kind       | what it is                                                                 |
+| ---------- | -------------------------------------------------------------------------- |
+| \`start\`    | what sets the flow off: a click, a request, a webhook, a timer             |
+| \`step\`     | something a component does                                                 |
+| \`decision\` | a question; each arrow out of it is an answer, named by the arrow's label  |
+| \`state\`    | something that *is* for a while: a status a thing rests in until an event moves it on |
+| \`end\`      | an outcome; a flow can have several                                        |
+| \`note\`     | a remark for readers, tied with \`--\` to the node it is about               |
+
+- \`<id>\` is snake_case and unique among the flow's nodes and groups (\`E002\`). Arrows
+  name nodes by it.
+- \`"Name"\` is what the node says on the diagram, so write it as a reader would say it:
+  "Charge the card", "Paid?", "Awaiting the bank". Without one a node shows its id (a
+  \`start\` shows "Start", an \`end\` "End"). A note's name is its text.
+- \`in <path>\` names the component that does the step, asks the question or holds the
+  state. It resolves like a connection's end (\`E101\`; never a plane), and it names the
+  most specific component that is true: \`in checkout.api\`, not \`in checkout\`, when the
+  API is what does it. It is optional: a node without one is done by nobody in the
+  document (a person making up their mind, something outside the system).
+- The body is optional and holds any of \`icon <name>\`, \`color <name>\` (or
+  \`color "#rrggbb"\`) and \`desc "..."\`, each at most once (\`E004\`), with the names and
+  warnings of a component's (§3.3: \`W305\`, \`W306\`). A node takes its component's icon and
+  color, so set them only to say something the component doesn't: \`color red\` on the
+  end where things failed, \`icon credit_card\` on the step that takes the money.
+- The name, \`in\` and the opening \`{\` are on the node's own line.
+
+There is no separate state machine. The life of a thing is a flow of \`state\` nodes \`in\`
+the store that holds it, and the arrows' labels are the events that move it on:
 
 \`\`\`\`
-flow publish "Publish a link" {
-  start begin in browser
-  step paste "Paste URL" in browser
-  decision valid "Valid URL?" in api
-  step store "Store link" in api
-  step error "Show error" in app
-  end done
-  begin -> paste
-  paste -> valid
-  valid -> store : "yes"
-  valid -> error : "no"
-  store -> done
+flow order_status "Order status" {
+  start placed "Order placed" in checkout
+  state pending "Pending payment" in db
+  state paid "Paid" in db
+  state shipped "Shipped" in db
+  end delivered "Delivered" in db {
+    color green
+  }
+  end cancelled "Cancelled" in db {
+    color red
+  }
+
+  placed -> pending @sql : "INSERT order"
+  pending -> paid : "payment captured"
+  pending -> cancelled : "payment failed"
+  paid -> shipped : "label printed"
+  paid -> cancelled : "refunded"
+  shipped -> delivered : "courier confirms"
 }
 \`\`\`\`
 
-- \`flow <id> ["Name"] { <nodes and edges> }\`.
-- Nodes: \`start\`, \`step\`, \`decision\` and \`end\`, each \`<kind> <id> ["Name"] [in <path>]\`.
-  \`in\` puts the node in the lane of a declared component (\`E101\` otherwise); a node
-  without one sits in a lane of its own at the bottom. Node ids are unique in the flow
-  (\`E002\`).
-- Edges: \`a -> b [: "label"]\` between node ids (\`E102\` when one isn't a node). A
-  decision's labels are its outcomes.
-- Nodes, then edges, each in the order written.
+#### Groups
 
-### 6.3 State machines
+\`\`\`
+group <id> ["Name"] { <nodes> }
+\`\`\`
 
-A **states** block is a state machine: the states one component moves through, and what
-moves it between them.
+A group is a titled region around some of a flow's nodes: a phase, a transaction, the
+body of a retry loop. It is for readers only, like a plane on the canvas (§3.4).
+
+- Its body holds nodes, nothing else. Groups don't nest, and arrows are written after
+  the nodes, never inside a group.
+- A group's id shares the flow's node ids (\`E002\`), but an arrow never ends on a group
+  (\`E102\`): point it at a node inside.
+- A node belongs to at most one group. Arrows cross a group's edge freely.
+
+#### Arrows
+
+\`\`\`
+<node> <arrow> <node> [@<type>] [: "label"]
+\`\`\`
+
+| arrow     | reads as            | use it for                                                        |
+| --------- | ------------------- | ----------------------------------------------------------------- |
+| \`a -> b\`  | then                | what happens next; between two components it is a call, and \`a\`'s component waits for \`b\`'s |
+| \`b --> a\` | back with an answer | a reply or a return, drawn dashed                                 |
+| \`a ~> b\`  | without waiting     | an event, a queued job, fire-and-forget: \`a\`'s component carries on |
+| \`a -- b\`  | tied to             | a note's tether, an association; never followed                   |
+
+- Both ends are ids of nodes in this flow (\`E102\`). Not component paths: give a node its
+  component with \`in\`, then join the nodes. \`<->\` is not a flow arrow.
+- \`@type\` is a connection type (§5.1; \`W301\` when unknown) and says how the hand-off is
+  made: \`@http\`, \`@sql\`, \`@queue\`. The label says what is sent or why this arrow is
+  taken: the request, the answer to a decision, the event that leaves a state.
+- Any number of arrows can leave a node. Out of a \`decision\` they are its answers, and
+  one of them happens. Out of a \`step\` they are everything it sets off: above, \`confirm\`
+  queues the receipt and answers the storefront.
+- A reply goes to the node where the caller carries on. Give that its own node (a
+  \`step\`, a \`decision\`, an \`end\`) so the flow keeps moving forward, as \`charge --> paid\`
+  does above.
+- A loop is an arrow back to an earlier node. Label it with why: "retry", "next page",
+  "bank answered".
+
+A request followed call by call uses nothing else. Each component's part is a step, each
+call an arrow, each answer a reply:
 
 \`\`\`\`
-states lifecycle "Link lifecycle" of db {
-  state pending "Pending" initial
-  state live "Live"
-  state expired "Expired" final
-  pending -> live : "slug reserved"
-  live -> live : "clicked"
-  live -> expired : "TTL passed"
+flow track "Track an order" {
+  start open "Opens the order page" in storefront
+  step load "Load the order" in checkout
+  step read "Read the order and its lines" in db
+  step render "Work out the delivery estimate" in checkout
+  end shown "Status on screen" in storefront
+
+  open -> load @http : "GET /orders/:id"
+  load -> read @sql : "SELECT order"
+  read --> render : "rows"
+  render --> shown : "200 OK"
 }
 \`\`\`\`
 
-- \`states <id> ["Name"] [of <path>] { <states and transitions> }\`. \`of\` names the
-  component whose states these are (\`E101\` when it isn't one).
-- \`state <id> ["Name"] [initial] [final]\`. State ids are unique in the machine (\`E002\`).
-  A machine with states but no \`initial\` one is a warning (\`W308\`).
-- Transitions: \`a -> b [: "event"]\` between state ids (\`E102\` otherwise); \`a -> a\` is
-  allowed.
+#### Hand-offs
 
-### 6.4 Data models
+An arrow whose two nodes are done by different components is a **hand-off**: the work
+passes from one component to the other. A hand-off travels on a connection, so the
+architecture always shows every path a flow takes. One with no connection to travel on is
+a warning (\`W307\`):
+
+\`\`\`
+W307 Flow 'place_order', step 7: 'confirm' hands over to 'receipt', from checkout to
+     email, but no connection joins them. Add one (checkout -> email) so the
+     architecture shows it.
+\`\`\`
+
+- Any connection that joins the two components carries it, in either direction and with
+  any arrow: a reply travels back along the connection that carried the call.
+- A component stands for its parts. A connection to or from an ancestor or a nested part
+  of either component counts, so \`storefront -> checkout\` carries a hand-off from
+  \`storefront\` to \`checkout.api\`.
+- These are not hand-offs: two nodes done by the same component, or by a component and
+  one nested in it; an arrow with an end that has no \`in\`; a tie (\`--\`).
+- An arrow into an \`end\` is not checked. An end is an outcome, not something its
+  component is asked to do.
+
+The usual fix is to add the connection: the flow has found something the architecture
+left out. Otherwise the node names the wrong component.
+
+#### Playing a flow
+
+A flow can be played. It begins at its \`start\` (without one, at a node nothing leads to)
+and follows \`->\`, \`-->\` and \`~>\` from node to node. Where several arrows lead on, at a
+decision or a fork, the reader picks one. Ties are never followed and notes are never
+visited.
+
+The editor plays a flow on the flow itself: the node the walk is on is outlined, the
+way it came stays lit, and the rest fades.
+
+#### How a flow is drawn
+
+- Each node is a card with its name and the component that does it, carrying that
+  component's icon and color. Who does what is visible on every card, so a flow needs no
+  lanes. An \`icon\` or \`color\` in the node's body replaces the component's.
+- A flow is arranged automatically and reads top to bottom from its start. The first
+  arrow written out of a node carries straight on below it; its other arrows branch off
+  to the right. So write the arrow of the main path first, and the alternatives after
+  it. Each group is drawn as a titled region around its nodes, and a note sits beside
+  the node it is tied to. A node someone dragged keeps its place in the \`layout\` block
+  (§7).
+- Canonical form keeps flows in document order. In each, the nodes come first in the
+  order written (a group where its first node is, with its nodes inside), then a blank
+  line, then the arrows in the order written. Nothing in a flow is sorted.
+
+#### Flows and the rest of the document
+
+- Renaming or moving a component updates every node that is \`in\` it. Removing one leaves
+  its nodes in the flow, done by no component.
+- \`flow\`, \`group\`, \`start\`, \`step\`, \`decision\`, \`state\`, \`end\` and \`note\` are keywords
+  only where a view or a node can start, so they stay usable as component and node ids.
+- There are no \`sequence\` or \`states\` blocks: both are flows, and a file that has one
+  doesn't parse (\`E001\`).
+
+### 6.2 Data models
 
 An **entities** block is a data model: the entities a store holds, their fields, and how
 they refer to each other.
@@ -639,17 +784,15 @@ entities schema "Links schema" on db {
 - A model may describe the same tables as a component's \`schema\` payload; the payload is
   free-form detail, the model is what the diagram draws.
 
-### 6.5 Views in general
+### 6.3 Views in general
 
-Sequences, flows, state machines and data models are **views**: diagrams over the same
-document. They share one id namespace (\`E002\`), so a view's id alone names it. Their
-diagrams are arranged automatically; nodes someone placed by hand keep their place in the
-\`layout\` block (§7). Canonical form keeps each kind in
-document order, sequences first, then flows, state machines and data models, with their
-contents as written. Renaming or moving a component on the canvas updates the views that
-name it; removing it drops a sequence's steps with it, takes a flow node out of its lane,
-and clears a state machine's \`of\` or a model's \`on\`. A three-way merge takes each view
-whole, by id.
+Flows and data models are **views**: diagrams over the same document. They share one id
+namespace (\`E002\`), so a view's id alone names it. Their diagrams are arranged
+automatically; nodes someone placed by hand keep their place in the \`layout\` block (§7).
+Canonical form writes the flows first, then the data models, each kind in document order
+with its contents as written. Renaming or moving a component on the canvas updates the
+views that name it; removing it leaves a flow's nodes done by no component and clears a
+model's \`on\`. A three-way merge takes each view whole, by id.
 
 ## 7. The \`layout\` block
 
@@ -678,21 +821,22 @@ layout {
   computed position is then written back. A plane grows to hold what's on it.
 - Layout is always optional, never load-bearing: deleting the entire block yields the
   same architecture, auto-laid-out.
-- Views are laid out automatically, but a node of a flow, state machine or data model
+- Views are laid out automatically, but a node of a flow or an entity of a data model
   that someone dragged keeps its place, in a group per view:
 
   \`\`\`
   layout {
     api: { at: [6, 2], size: [4, 3] }
-    view lifecycle {
-      expired: { at: [20, 8] }
+    view place_order {
+      receipt: { at: [52, 14] }
     }
   }
   \`\`\`
 
-  \`at\` is in the view's own grid (40px cells, like the canvas). In a flow only the column
-  counts: a node's row is its lane. An entry for a node that isn't there is \`W303\` and is
-  dropped. Sequences have no placed nodes: their order is their layout.
+  \`at\` is the node's top-left corner, \`[column, row]\`, in the view's own grid of 20px
+  cells (half a canvas cell). A flow's groups have no entry: a group is drawn around its
+  nodes, wherever they are. An entry for a node that isn't there is \`W303\` and is
+  dropped. Agents leave these out, like the rest of the block.
 - Agent guidance (stated in docs and in the export header): read \`layout\` as the
   author's arrangement — context for how they see the system, never something to
   implement; leave it out when writing (surviving components keep their positions,
@@ -705,11 +849,11 @@ A document is **valid** when:
 | code   | rule                                                             | severity |
 | ------ | ---------------------------------------------------------------- | -------- |
 | \`E001\` | file parses (header, declarations, fences)                       | error    |
-| \`E002\` | ids unique within their scope, components and planes together; view ids unique across all views; ids unique within a view | error    |
+| \`E002\` | ids unique within their scope, components and planes together; view ids unique across all views; a flow's node and group ids, a model's entity ids and an entity's field names unique | error    |
 | \`E003\` | payload names unique per component / per connection              | error    |
-| \`E004\` | at most one \`shape\`, one \`icon\` and one \`color\` per component    | error    |
-| \`E101\` | every connection endpoint, sequence participant, lane, \`of\` and \`on\` resolves to a declared component | error    |
-| \`E102\` | edges, transitions and entity references resolve inside their view | error    |
+| \`E004\` | at most one \`shape\`, one \`icon\` and one \`color\` per component; one \`icon\` and one \`color\` per flow node | error    |
+| \`E101\` | every connection endpoint, flow node's \`in\` and data model's \`on\` resolves to a declared component | error    |
+| \`E102\` | a flow's arrows join nodes of that flow; entity references resolve inside their model | error    |
 | \`E201\` | \`json\` / \`yaml\` / \`table\` payloads parse in their format         | error    |
 | \`E401\` | a file named by \`use\` / \`import\` exists (§2.2)                   | error    |
 | \`E402\` | files don't use each other in a loop                             | error    |
@@ -718,12 +862,11 @@ A document is **valid** when:
 | \`E405\` | a used file's path is relative and stays inside the root's folder | error    |
 | \`W301\` | type tag resolves in the catalog                                 | warning  |
 | \`W302\` | duplicate connection                                             | warning  |
-| \`W303\` | layout entry references a declared component or plane            | warning (entry dropped) |
+| \`W303\` | layout entry references a declared component or plane, or a node of the view it names | warning (entry dropped) |
 | \`W304\` | shape is one the language knows (§3.3)                           | warning (drawn as a box) |
-| \`W305\` | icon is one the tools know (§3.3)                                | warning (no icon drawn) |
-| \`W306\` | color is a palette name or \`#rrggbb\` (§3.3)                      | warning (type's color drawn) |
-| \`W307\` | every call in a sequence travels on a connection (§6.1)          | warning  |
-| \`W308\` | a state machine has an initial state (§6.3)                      | warning  |
+| \`W305\` | icon is one the tools know (§3.3), on a component or a flow node | warning (no icon drawn) |
+| \`W306\` | color is a palette name or \`#rrggbb\` (§3.3), on a component or a flow node | warning (type's color drawn) |
+| \`W307\` | every hand-off in a flow travels on a connection (§6.1)          | warning  |
 | \`W309\` | every \`src\` path exists in the repository (§3.3)                 | warning (code check only) |
 | \`W310\` | code that imports another component's code has a connection to it | warning (code check only) |
 
@@ -763,7 +906,6 @@ component web "Next.js App" @vercel.nextjs {
 
 plane backend "Backend" @vercel {
   desc "Everything server-side lives on Vercel."
-
   component api "API" @vercel.functions {
     desc "Route handlers. Auth via session cookie."
     endpoints table \`\`\`
@@ -772,7 +914,6 @@ plane backend "Backend" @vercel {
     | POST   | /api/checkout   | create session     |
     | GET    | /api/projects   | list projects      |
     \`\`\`
-
     component checkout "Checkout" {
       icon shopping_cart
       desc "Creates Stripe checkout sessions."
@@ -781,7 +922,6 @@ plane backend "Backend" @vercel {
       icon folders
     }
   }
-
   component db "Postgres" @supabase.postgres {
     shape cylinder
     desc "Primary datastore."
@@ -802,15 +942,12 @@ component auth "Auth Service" {
 component cognito "Cognito" @aws.cognito {
   shape cloud
 }
+
 component stripe "Stripe" @stripe {
   shape cloud
 }
 
-web -> auth @http : "login"
-web -> api @http
-auth -> cognito @http
 api -> db @sql
-api.projects -> db @sql
 
 api.checkout -> stripe @http : "checkout sessions" {
   request json \`\`\`
@@ -822,16 +959,42 @@ api.checkout -> stripe @http : "checkout sessions" {
   \`\`\`
 }
 
+api.projects -> db @sql
+auth -> cognito @http
+web -> api @http
+web -> auth @http : "login"
+
+flow upgrade "Upgrade to a paid plan" {
+  start click "Clicks Upgrade" in web
+  step session "Create a checkout session" in api.checkout
+  step pay "Take the payment" in stripe {
+    desc "Stripe's hosted checkout page."
+  }
+  decision paid "Paid?" in api.checkout
+  step record "Record the plan" in db
+  end upgraded "On the paid plan" in web {
+    color green
+  }
+  end unchanged "Still on the free plan" in web
+
+  click -> session @http : "POST /api/checkout"
+  session -> pay @http : "price, success and cancel URLs"
+  pay --> paid : "session status"
+  paid -> record @sql : "yes"
+  record --> upgraded
+  paid --> unchanged : "no"
+}
+
 layout {
-  web: { at: [0, 3], size: [4, 3] }
-  auth: { at: [0, 8], size: [4, 3] }
-  backend: { at: [6, 0], size: [12, 6] }
   api: { at: [1, 2], size: [4, 3] }
   api.checkout: { at: [0, 0], size: [4, 3] }
   api.projects: { at: [0, 5], size: [4, 3] }
-  db: { at: [7, 2], size: [4, 3] }
+  auth: { at: [0, 8], size: [4, 3] }
+  backend: { at: [6, 0], size: [12, 6] }
   cognito: { at: [0, 13], size: [4, 3] }
+  db: { at: [7, 2], size: [4, 3] }
   stripe: { at: [20, 3], size: [4, 3] }
+  web: { at: [0, 3], size: [4, 3] }
 }
 \`\`\`\`
 
@@ -839,7 +1002,7 @@ layout {
 
 \`\`\`
 file        = header { declaration | connection | view } [ layout ] ;
-view        = sequence | flow | states | entities ;
+view        = flow | entities ;
 header      = "arch" string version ;
 declaration = component | import | plane ;
 component   = "component" id [ string ] [ type ] [ "{" { bodyitem } "}" ] ;
@@ -857,18 +1020,12 @@ payload     = id format fence ;
 format      = "json" | "yaml" | "table" | "markdown" ;
 connection  = path arrow path [ type ] [ ":" string ] [ "{" { payload } "}" ] ;
 arrow       = "->" | "<->" | "--" ;
-sequence    = "sequence" id [ string ] "{" { step } "}" ;
-step        = message | fragment | note ;
-message     = path msgarrow path [ type ] [ ":" string ] ;
-msgarrow    = "->" | "-->" | "~>" ;
-fragment    = ( "alt" | "opt" | "loop" | "par" ) [ string ] "{" { step } "}"
-              { "else" [ string ] "{" { step } "}" } ;
-note        = "note" "over" path { "," path } ( string | tripleString ) ;
-flow        = "flow" id [ string ] "{" { flownode | edge } "}" ;
-flownode    = ( "start" | "step" | "decision" | "end" ) id [ string ] [ "in" path ] ;
-edge        = id "->" id [ ":" string ] ;
-states      = "states" id [ string ] [ "of" path ] "{" { state | edge } "}" ;
-state       = "state" id [ string ] [ "initial" ] [ "final" ] ;
+flow        = "flow" id [ string ] "{" { flownode | group | flowedge } "}" ;
+flownode    = nodekind id [ string ] [ "in" path ] [ "{" { icon | color | desc } "}" ] ;
+nodekind    = "start" | "step" | "decision" | "state" | "end" | "note" ;
+group       = "group" id [ string ] "{" { flownode } "}" ;
+flowedge    = id flowarrow id [ type ] [ ":" string ] ;
+flowarrow   = "->" | "-->" | "~>" | "--" ;
 entities    = "entities" id [ string ] [ "on" path ] "{" { entity } "}" ;
 entity      = "entity" id [ string ] [ "{" { field } "}" ] ;
 field       = id ( id | string ) { "pk" | "unique" | "optional" } [ "->" id [ "." id ] ] ;

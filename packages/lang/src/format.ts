@@ -7,10 +7,8 @@ import {
   type LayoutEntry,
   type PayloadNode,
   type PlaneNode,
-  type SequenceNode,
-  type StepNode,
   type FlowNode,
-  type MachineNode,
+  type FlowNodeDecl,
   type ModelNode,
   type EntityField,
   type ViewKind,
@@ -133,39 +131,6 @@ function joinConnections(lines: string[]): string {
   return out;
 }
 
-function formatSteps(steps: readonly StepNode[], depth: number): string[] {
-  const pad = INDENT.repeat(depth);
-  const out: string[] = [];
-  for (const step of steps) {
-    if (step.kind === "message") {
-      let line = `${pad}${pathToString(step.from)} ${step.arrow} ${pathToString(step.to)}`;
-      if (step.type !== undefined) line += ` @${step.type}`;
-      if (step.label !== undefined) line += ` : ${quote(step.label)}`;
-      out.push(line);
-    } else if (step.kind === "note") {
-      out.push(`${pad}note over ${step.over.map(pathToString).join(", ")} ${quote(step.text)}`);
-    } else {
-      let line = pad;
-      step.branches.forEach((b, i) => {
-        line += i === 0 ? step.fragment : " else";
-        if (b.guard !== undefined) line += ` ${quote(b.guard)}`;
-        const inner = formatSteps(b.steps, depth + 1);
-        line += inner.length === 0 ? " {}" : ` {\n${inner.join("\n")}\n${pad}}`;
-      });
-      out.push(line);
-    }
-  }
-  return out;
-}
-
-/** One sequence in canonical form: how merge and diff compare them. */
-export function formatSequence(s: SequenceNode): string {
-  let head = `sequence ${s.id}`;
-  if (s.name !== undefined) head += ` ${quote(s.name)}`;
-  const steps = formatSteps(s.steps, 1);
-  return steps.length === 0 ? `${head} {}` : `${head} {\n${steps.join("\n")}\n}`;
-}
-
 const IDENT_RE = /^[a-z][a-z0-9_]*$/;
 
 const viewHead = (kw: string, v: { id: string; name?: string }, prep?: string, subject?: string[]): string => {
@@ -178,32 +143,48 @@ const viewHead = (kw: string, v: { id: string; name?: string }, prep?: string, s
 const block = (head: string, lines: string[]): string =>
   lines.length === 0 ? `${head} {}` : `${head} {\n${lines.join("\n")}\n}`;
 
-const edgeLine = (e: { from: string; to: string; label?: string }): string =>
-  `${INDENT}${e.from} -> ${e.to}${e.label !== undefined ? ` : ${quote(e.label)}` : ""}`;
-
-/** One flow in canonical form: its nodes, then its edges, each as written. */
-export function formatFlow(f: FlowNode): string {
-  const lines = f.nodes.map((n) => {
-    let line = `${INDENT}${n.node} ${n.id}`;
-    if (n.name !== undefined) line += ` ${quote(n.name)}`;
-    if (n.lane) line += ` in ${pathToString(n.lane)}`;
-    return line;
-  });
-  lines.push(...f.edges.map(edgeLine));
-  return block(viewHead("flow", f), lines);
+function formatFlowNode(n: FlowNodeDecl, depth: number): string {
+  const pad = INDENT.repeat(depth);
+  let head = `${pad}${n.node} ${n.id}`;
+  if (n.name !== undefined) head += ` ${quote(n.name)}`;
+  if (n.actor) head += ` in ${pathToString(n.actor)}`;
+  const body: string[] = [];
+  if (n.icon !== undefined) body.push(`${pad}${INDENT}icon ${n.icon}`);
+  if (n.color !== undefined) body.push(`${pad}${INDENT}color ${IDENT_RE.test(n.color) ? n.color : quote(n.color)}`);
+  if (n.desc !== undefined) body.push(formatDesc(n.desc, depth + 1));
+  return body.length === 0 ? head : `${head} {\n${body.join("\n")}\n${pad}}`;
 }
 
-/** One state machine in canonical form: its states, then its transitions. */
-export function formatMachine(m: MachineNode): string {
-  const lines = m.states.map((st) => {
-    let line = `${INDENT}state ${st.id}`;
-    if (st.name !== undefined) line += ` ${quote(st.name)}`;
-    if (st.initial) line += " initial";
-    if (st.final) line += " final";
+/**
+ * One flow in canonical form: its nodes as written (a group's together,
+ * where its first one is), a blank line, then its arrows as written. How
+ * merge and diff compare flows.
+ */
+export function formatFlow(f: FlowNode): string {
+  const lines: string[] = [];
+  const done = new Set<string>();
+  const groupBlock = (id: string, name: string | undefined) => {
+    done.add(id);
+    let head = `${INDENT}group ${id}`;
+    if (name !== undefined) head += ` ${quote(name)}`;
+    const inner = f.nodes.filter((n) => n.group === id).map((n) => formatFlowNode(n, 2));
+    lines.push(inner.length === 0 ? `${head} {}` : `${head} {\n${inner.join("\n")}\n${INDENT}}`);
+  };
+  for (const n of f.nodes) {
+    const g = n.group !== undefined ? f.groups.find((x) => x.id === n.group) : undefined;
+    if (!g) lines.push(formatFlowNode(n, 1));
+    else if (!done.has(g.id)) groupBlock(g.id, g.name);
+  }
+  for (const g of f.groups) if (!done.has(g.id)) groupBlock(g.id, g.name);
+  const edges = f.edges.map((e) => {
+    let line = `${INDENT}${e.from} ${e.arrow} ${e.to}`;
+    if (e.type !== undefined) line += ` @${e.type}`;
+    if (e.label !== undefined) line += ` : ${quote(e.label)}`;
     return line;
   });
-  lines.push(...m.transitions.map(edgeLine));
-  return block(viewHead("states", m, "of", m.of), lines);
+  if (lines.length > 0 && edges.length > 0) lines.push("");
+  lines.push(...edges);
+  return block(viewHead("flow", f), lines);
 }
 
 const formatField = (f: EntityField): string => {
@@ -227,13 +208,7 @@ export function formatModel(m: ModelNode): string {
 
 /** Any view in canonical form: how diff and merge compare them. */
 export function formatView(kind: ViewKind, node: ViewNode): string {
-  return kind === "sequence"
-    ? formatSequence(node as SequenceNode)
-    : kind === "flow"
-      ? formatFlow(node as FlowNode)
-      : kind === "states"
-        ? formatMachine(node as MachineNode)
-        : formatModel(node as ModelNode);
+  return kind === "flow" ? formatFlow(node as FlowNode) : formatModel(node as ModelNode);
 }
 
 function formatLayoutEntry(e: LayoutEntry): string {
@@ -250,9 +225,9 @@ export interface FormatOptions {
 
 /**
  * Canonical form: header, declarations (components and planes in document
- * order, see PlaneTree.itemsOn), connections (sorted), views — sequences,
- * flows, state machines, data models — each kind in document order with its
- * contents as written, then layout (sorted by path). format(parse(format(x))) === format(x).
+ * order, see PlaneTree.itemsOn), connections (sorted), views — flows, then
+ * data models — each kind in document order with its contents as written,
+ * then layout (sorted by path). format(parse(format(x))) === format(x).
  */
 export function format(doc: ArchDoc, opts: FormatOptions = {}): string {
   const sections: string[] = [`arch ${quote(doc.title)} v${doc.version}`];
@@ -267,10 +242,8 @@ export function format(doc: ArchDoc, opts: FormatOptions = {}): string {
     sections.push(joinConnections(sorted.map(formatConnection)));
   }
 
-  // Sequences keep document order, and their steps always do: order is what they mean.
-  for (const seq of doc.sequences) sections.push(formatSequence(seq));
+  // Views keep document order, and their contents are never reordered.
   for (const f of doc.flows) sections.push(formatFlow(f));
-  for (const m of doc.machines) sections.push(formatMachine(m));
   for (const m of doc.models) sections.push(formatModel(m));
 
   if (!opts.stripLayout && (doc.layout.length > 0 || doc.viewLayout.length > 0)) {

@@ -365,3 +365,113 @@ export function Payload() {
     </div>
   );
 }
+
+/** What a flow is made of: its kinds of node, and what each says. */
+const FLOW_KINDS = [
+  { icon: Icon.Play, name: "Start", says: "What sets it off" },
+  { icon: Icon.Step, name: "Step", says: "Something a component does" },
+  { icon: Icon.Decision, name: "Decision", says: "A question, and its answers" },
+  { icon: Icon.State, name: "State", says: "A status it rests in" },
+  { icon: Icon.Flag, name: "End", says: "An outcome" },
+];
+
+export function FlowKinds() {
+  return (
+    <div className={CARD}>
+      {FLOW_KINDS.map((kind) => (
+        <div key={kind.name} className="flex items-center gap-2.5 border-b border-line px-3 py-2 last:border-b-0">
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-surface-3 text-ink-2">
+            <kind.icon className="size-3.5" />
+          </span>
+          <span className="font-semibold text-ink">{kind.name}</span>
+          <span className="ml-auto truncate text-ink-3">{kind.says}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A hand-off the architecture has no connection for: the flow passes work
+ * from the API to Billing (the dashed arrow), and Archer says so.
+ */
+export function Handoff() {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center">
+        <MiniNode tag="kubernetes" label="API" />
+        <span className="relative mx-1.5 flex w-12 items-center text-warn">
+          <span className="mr-1.5 grow border-t-[1.5px] border-dashed border-current" />
+          <svg width={6} height={8} className="absolute right-0">
+            <path d="M0 0v8l6-4z" fill="currentColor" />
+          </svg>
+        </span>
+        <MiniNode tag="stripe" label="Billing" />
+      </div>
+      <div className={CARD}>
+        <div className="flex items-start gap-2.5 px-3 py-2.5">
+          <Icon.Warning className="mt-0.5 size-3.5 shrink-0 text-warn" />
+          <span className="text-ink">Step 3 hands over from API to Billing, but no connection joins them.</span>
+        </div>
+        <div className="flex items-center gap-2 border-t border-line bg-surface-2 px-3 py-2">
+          <span className="text-ink-3">API to Billing</span>
+          <Chip tone="accent" className="ml-auto shrink-0">
+            <Icon.Plus className="size-3" />
+            Add connection
+          </Chip>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The fields of the two entities, with what marks each: a key, or the entity it refers to. */
+const ENTITIES: { name: string; fields: [name: string, type: string, mark?: string][] }[] = [
+  {
+    name: "User",
+    fields: [
+      ["id", "uuid", "Key"],
+      ["email", "text"],
+    ],
+  },
+  {
+    name: "Order",
+    fields: [
+      ["id", "uuid", "Key"],
+      ["user_id", "uuid", "User"],
+      ["total", "int"],
+    ],
+  },
+];
+
+/** A store's data model: two entities, and the reference from one to the other. */
+export function DataModel() {
+  return (
+    <div className="grid items-start gap-3 sm:grid-cols-[5fr_7fr]">
+      {ENTITIES.map((entity) => (
+        <div key={entity.name} className={CARD}>
+          <div className="flex h-9 items-center gap-2 border-b border-line bg-surface-2 px-3">
+            <Icon.Entities className="size-3.5 text-ink-2" />
+            <span className="font-semibold text-ink">{entity.name}</span>
+          </div>
+          {entity.fields.map(([name, type, mark]) => (
+            <div key={name} className="flex items-center gap-2 border-b border-line px-3 py-1.5 last:border-b-0">
+              <span className="text-ink">{name}</span>
+              <span className="text-ink-3">{type}</span>
+              {mark === "Key" ? (
+                <Chip className="ml-auto shrink-0">Key</Chip>
+              ) : (
+                mark && (
+                  <span className="ml-auto flex shrink-0 items-center gap-1 font-medium text-viz-1">
+                    <Icon.ArrowRight className="size-3" />
+                    {mark}
+                  </span>
+                )
+              )}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}

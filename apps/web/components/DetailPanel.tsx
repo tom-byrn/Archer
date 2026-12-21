@@ -1,6 +1,6 @@
 "use client";
 
-import { ComponentSequences, ConnectionSequences } from "./InSequences";
+import { ComponentViews, ConnectionFlows } from "./InFlows";
 import { Suspense, createContext, lazy, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   checkPayload,
@@ -577,7 +577,7 @@ export function ComponentDetails({
       </Section>
       {connections && <ConnectionsReadout {...connections} library={library} />}
       {trace && <TraceSection {...trace} />}
-      {connections && <ComponentSequences doc={connections.doc} path={connections.path} />}
+      {connections && <ComponentViews doc={connections.doc} path={connections.path} />}
       <PayloadReadouts payloads={node.payloads} />
     </>
   );
@@ -905,7 +905,7 @@ function ConnectionDetails({
         </dl>
       </Section>
       <PayloadReadouts payloads={conn.payloads} />
-      <ConnectionSequences doc={doc} conn={conn} />
+      <ConnectionFlows doc={doc} conn={conn} />
     </>
   );
 }

@@ -494,7 +494,7 @@ export async function publishDocument(
   // What goes to the repository: one file, or the files the document is kept in.
   const draftDoc = parse(doc.source).doc;
   const split = mountsOf(draftDoc, f.path).length > 0 ? splitFiles(draftDoc, f.path) : null;
-  const empty = format({ kind: "doc", title: doc.title, version: CURRENT_VERSION, components: [], planes: [], connections: [], sequences: [], flows: [], machines: [], models: [], layout: [], viewLayout: [] });
+  const empty = format({ kind: "doc", title: doc.title, version: CURRENT_VERSION, components: [], planes: [], connections: [], flows: [], models: [], layout: [], viewLayout: [] });
   const diff = draftDiff(f.base?.source ?? empty, doc.source);
   if (f.base && isEmptyDiff(diff))
     throw new SyncError(`Nothing to publish: ${f.path} already has this architecture.`, 409, "nothing");
@@ -657,7 +657,7 @@ export async function createFromRepo(
     return { id, imported: true };
   }
   const title = titleFromRepo(ref.name);
-  const blank = format({ kind: "doc", title, version: CURRENT_VERSION, components: [], planes: [], connections: [], sequences: [], flows: [], machines: [], models: [], layout: [], viewLayout: [] });
+  const blank = format({ kind: "doc", title, version: CURRENT_VERSION, components: [], planes: [], connections: [], flows: [], models: [], layout: [], viewLayout: [] });
   const id = await convex().mutation(api.repoSync.create, {
     workspaceId,
     apiKey: actAs(actor.userId),

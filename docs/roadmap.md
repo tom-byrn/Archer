@@ -76,3 +76,23 @@ criterion; README rewritten for the repo. Tag `v1.0`.
 ## Deliberately after v1.0
 Sharing/multiplayer, app MCP server, codebase sync, per-technology payload
 validation, multi-file imports, named views.
+
+## Since v1.0
+Most of that list has shipped. Each is documented where it lives:
+
+- **Hosted MCP server and CLI**: agents and the `archer` command read and write
+  projects as the signed-in user, with no API keys (`mcp.md`, `cli.md`).
+- **Sharing and teams**: public share links with a live SVG, team workspaces with
+  owners, editors and viewers.
+- **Codebase sync**: a document stored in a `.arch` file on a GitHub branch,
+  three-way merges, publishing drafts as pull requests, and a walkthrough comment
+  on each pull request (`repo-sync.md`); `archer check --code` compares a document
+  with the code its `src` paths name.
+- **Several files**: a component can keep its inside in another `.arch` file
+  (`language-spec.md` §2.2).
+- **Views** (`language-spec.md` §6): flows and data models beside the
+  architecture. A flow is one behavioural view in place of sequence, activity and
+  state diagrams; it has its own canvas, edited by hand or in code, and plays step
+  by step (`product-spec.md`, "Since v1").
+
+Still ahead: per-technology payload validation and concurrent multiplayer editing.

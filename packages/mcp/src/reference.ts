@@ -613,7 +613,7 @@ stripe "Stripe" @stripe — 1 connection`,
     },
     notes: [
       "One line per component, indented by nesting, each starting with its full dot-path: the `path` to give `get_part`. A component with components nested in it says how many; with `depth`, the ones below the cut say `(not shown)`.",
-      "After a blank line, one line per view (`sequence checkout \"Checkout\"`, `flow …`, `states …`, `entities …`): the `view` to give `get_part`.",
+      "After a blank line, one line per view (`flow checkout \"Check out\"`, `entities schema \"Schema\"`): the `view` to give `get_part`.",
       "`errors` and `warnings` are counts; `get_project` or `validate_source` lists them.",
     ],
   },
@@ -677,7 +677,7 @@ web -> api.checkout @http
       "A different id at the top renames the component, and connections elsewhere and views follow. A `path` that names nothing yet adds the component to its parent (the parent must exist). An empty `source` deletes it with its connections, as the canvas does. Every connection in the part needs an end in it.",
       "With `view`, `source` is one view: it replaces the view with that id, or adds it; an empty `source` deletes it. A view keeps its id and kind.",
       "Errors in the part itself come back with the part's own line numbers. Otherwise the whole document is validated with the part in place, and errors (a connection elsewhere that named a part you removed, say) reject the write and name the paths involved.",
-      "`views_changed` (only when there are any) lists the views the write changed besides the one you sent: a rename renames the component in them, and a component you delete or leave out of the part leaves them (a sequence loses the steps it took part in), as on the canvas.",
+      "`views_changed` (only when there are any) lists the views the write changed besides the one you sent: a rename renames the component in them, and a component you delete or leave out of the part leaves them (a flow keeps the nodes it did, now done by no component), as on the canvas.",
       "A stale `version` saves nothing: read the part again. The result's `version` is the part's new one, for the next edit.",
     ],
   },
@@ -690,7 +690,7 @@ web -> api.checkout @http
     notes: [
       "The SVG markup itself, ready to save as a `.svg` file or put in a README. It's the picture a public share link's `image.svg` shows, but the project needs no share link: any member of the workspace, viewers included, can render it.",
       "It draws the top level: planes as regions, components with their shapes, icons, logos and colors, and the connections between them. A component with components nested in it is one box with a count. `theme` is `light` (the default) or `dark`.",
-      "`view` draws one of the project's views instead, by id: a sequence as a sequence diagram, a flow with a lane per component, a state machine, or a data model's entity tables. An id that isn't a view is an error that lists the project's views.",
+      "`view` draws one of the project's views instead, by id: a flow as its cards and arrows, each card with the icon and color of the component that does it, or a data model's entity tables. An id that isn't a view is an error that lists the project's views.",
     ],
   },
   auto_layout_project: {
@@ -778,7 +778,7 @@ web -> api.checkout @http
     },
     notes: [
       "`from` and `to` are revision ids, `current` (the project as it is now) or `empty` (before the first revision). Only the newest 200 revisions can be named.",
-      "A changed component lists its changed `fields`: `name`, `type`, `shape`, `icon`, `color`, `desc`, `src`, `payloads` or `plane` (it sits on a different plane). `planes` lists planes added, removed and changed (`name`, `type`, `desc` or `plane`) the same way. A connection is `changed` when only its payloads differ, a view (`view` is its kind: sequence, flow, states or entities; `id` its id) when anything in it does, and `title` appears when the document was renamed.",
+      "A changed component lists its changed `fields`: `name`, `type`, `shape`, `icon`, `color`, `desc`, `src`, `payloads` or `plane` (it sits on a different plane). `planes` lists planes added, removed and changed (`name`, `type`, `desc` or `plane`) the same way. A connection is `changed` when only its payloads differ, a view (`view` is its kind: flow or entities; `id` its id) when anything in it does, and `title` appears when the document was renamed.",
     ],
   },
 
