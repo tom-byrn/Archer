@@ -47,10 +47,10 @@ export interface ConnectionChange {
 }
 
 export interface ViewChange {
-  /** Which kind of view: sequence, flow, states or entities. */
+  /** Which kind of view: flow or entities. */
   view: ViewKind;
   id: string;
-  /** "changed": anything in it (its name, steps, states, entities…), or its kind. */
+  /** "changed": anything in it (its name, nodes, arrows, entities…), or its kind. */
   kind: ChangeKind;
 }
 
@@ -61,7 +61,7 @@ export interface DocDiff {
   /** Same order as components. */
   planes: PlaneChange[];
   connections: ConnectionChange[];
-  /** Views (sequences, flows, state machines, data models): `next`'s order, then removed ones in `base` order. */
+  /** Views (flows, data models): `next`'s order, then removed ones in `base` order. */
   views: ViewChange[];
 }
 

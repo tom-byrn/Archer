@@ -7,20 +7,16 @@ import {
   type ComponentNode,
   type ConnectionNode,
   type Diagnostic,
-  type FragmentKind,
-  type FragmentStep,
-  type MessageArrow,
-  type MessageStep,
-  type NoteStep,
-  type SequenceNode,
-  type StepNode,
-  FRAGMENT_KINDS,
+  FLOW_ARROWS,
   FLOW_NODE_KINDS,
   type EntityDecl,
   type EntityField,
+  type FlowArrow,
+  type FlowEdgeDecl,
+  type FlowGroupDecl,
   type FlowNode,
+  type FlowNodeDecl,
   type FlowNodeKind,
-  type MachineNode,
   type ModelNode,
   type LayoutEntry,
   type ParseResult,
@@ -76,9 +72,7 @@ export function parse(source: string): ParseResult {
     components: [],
     planes: [],
     connections: [],
-    sequences: [],
     flows: [],
-    machines: [],
     models: [],
     layout: [],
     viewLayout: [],
@@ -355,7 +349,7 @@ export function parse(source: string): ParseResult {
     const arrowTok = expect("arrow", "an arrow (-> | <-> | --)");
     if (arrowTok.value === "-->" || arrowTok.value === "~>") {
       fail(
-        `'${arrowTok.value}' is a sequence arrow (a reply or an async call): connections use -> | <-> | --.`,
+        `'${arrowTok.value}' is a flow arrow (an answer, or a hand-off nobody waits on): connections use -> | <-> | --.`,
         arrowTok.span,
       );
     }
@@ -413,149 +407,14 @@ export function parse(source: string): ParseResult {
   };
 
   /**
-   * `sequence <id> <name> { … }` ahead. Checking for the id keeps `sequence`
-   * usable as a component id in connections.
+   * The '}' after a view's statements. When it's missing, the body has
+   * already said so (or the file ended): leave what follows to the statement
+   * it starts.
    */
-  const startsSequence = (): boolean => at("ident", "sequence") && peek(1).type === "ident";
-
-  /** A message ahead: a path, then an arrow. */
-  const startsMessage = (): boolean =>
-    at("ident") && (peek(1).type === "arrow" || peek(1).type === "dot");
-  const startsFragment = (): boolean =>
-    at("ident") &&
-    FRAGMENT_KINDS.includes(peek().value as FragmentKind) &&
-    (peek(1).type === "string" || peek(1).type === "lbrace");
-  const startsNote = (): boolean => at("ident", "note") && peek(1).type === "ident" && peek(1).value === "over";
-
-  const parseMessage = (): MessageStep => {
-    const from = parsePath();
-    const arrowTok = expect("arrow", "a message arrow (-> | --> | ~>)");
-    if (arrowTok.value !== "->" && arrowTok.value !== "-->" && arrowTok.value !== "~>") {
-      fail(
-        `'${arrowTok.value}' isn't a message arrow: use -> (a call), --> (a reply) or ~> (an async call).`,
-        arrowTok.span,
-      );
-    }
-    const to = parsePath();
-    const node: MessageStep = {
-      kind: "message",
-      from: from.path,
-      to: to.path,
-      arrow: arrowTok.value as MessageArrow,
-      span: { start: from.span.start, end: to.span.end },
-    };
-    if (at("at")) node.type = parseType();
-    if (at("colon")) {
-      next();
-      node.label = expect("string", "a quoted message label after ':'").value;
-    }
-    node.span = { start: from.span.start, end: lastEnd() };
-    return node;
-  };
-
-  const parseNote = (): NoteStep => {
-    const kw = next(); // 'note'
-    next(); // 'over'
-    const over = [parsePath().path];
-    while (at("comma")) {
-      next();
-      over.push(parsePath().path);
-    }
-    const t = peek();
-    if (t.type !== "string" && t.type !== "triple-string")
-      fail(`Expected the note's text (a quoted string), got ${describe(t)}.`, t.span);
-    const text = next().value;
-    return { kind: "note", over, text, span: { start: kw.span.start, end: lastEnd() } };
-  };
-
-  /**
-   * The '}' after a list of steps. When it's missing, parseSteps has already
-   * said so (or the file ended): leave what follows to the statement it starts.
-   */
-  const closeSteps = (what: string) => {
+  const closeBody = (what: string) => {
     if (at("rbrace")) next();
     else if (at("eof"))
       diagnostics.push({ code: "E001", severity: "error", message: `Expected '}' closing the ${what}, got end of file.`, span: peek().span });
-  };
-
-  const parseBranch = (): StepNode[] => {
-    expect("lbrace", "'{'");
-    const steps = parseSteps();
-    closeSteps("fragment");
-    return steps;
-  };
-
-  const parseFragment = (): FragmentStep => {
-    const kw = next();
-    const fragment = kw.value as FragmentKind;
-    const guard = at("string") ? next().value : undefined;
-    const node: FragmentStep = {
-      kind: "fragment",
-      fragment,
-      branches: [{ ...(guard !== undefined ? { guard } : {}), steps: parseBranch() }],
-      span: kw.span,
-    };
-    while (at("ident", "else") && peek(1).type !== "arrow" && peek(1).type !== "dot") {
-      const elseTok = next();
-      if (fragment !== "alt" && fragment !== "par") {
-        diagnostics.push({
-          code: "E001",
-          severity: "error",
-          message: `Only 'alt' and 'par' take 'else' branches, not '${fragment}'.`,
-          span: elseTok.span,
-        });
-      }
-      const g = at("string") ? next().value : undefined;
-      node.branches.push({ ...(g !== undefined ? { guard: g } : {}), steps: parseBranch() });
-    }
-    node.span = { start: kw.span.start, end: lastEnd() };
-    return node;
-  };
-
-  /** Steps up to the closing '}' of a sequence or a branch (not consumed). */
-  const parseSteps = (): StepNode[] => {
-    const steps: StepNode[] = [];
-    while (!at("rbrace") && !at("eof")) {
-      // A top-level keyword means a body was never closed: leave it to the top level.
-      if (at("ident", "component") || startsImport() || at("ident", "layout") || startsPlane() || startsSequence() || startsView("flow") || startsView("states") || startsView("entities")) {
-        diagnostics.push({
-          code: "E001",
-          severity: "error",
-          message: `Expected '}' closing the sequence, got ${describe(peek())}.`,
-          span: peek().span,
-        });
-        return steps;
-      }
-      const start = i;
-      try {
-        if (startsMessage()) steps.push(parseMessage());
-        else if (startsFragment()) steps.push(parseFragment());
-        else if (startsNote()) steps.push(parseNote());
-        else
-          fail(
-            `Expected a message (a -> b), a fragment (alt, opt, loop, par) or a note inside a sequence, got ${describe(peek())}.`,
-            peek().span,
-          );
-      } catch (e) {
-        if (!(e instanceof ParseError)) throw e;
-        diagnostics.push(e.diagnostic);
-        if (i === start) next();
-        while (!at("eof") && !at("rbrace") && !startsMessage() && !startsFragment() && !startsNote()) next();
-      }
-    }
-    return steps;
-  };
-
-  const parseSequence = (): SequenceNode => {
-    const kw = next(); // 'sequence'
-    const idTok = expect("ident", "a sequence id");
-    const node: SequenceNode = { kind: "sequence", id: idTok.value, steps: [], span: kw.span };
-    if (at("string")) node.name = next().value;
-    expect("lbrace", "'{' opening the sequence");
-    node.steps = parseSteps();
-    closeSteps("sequence");
-    node.span = { start: kw.span.start, end: lastEnd() };
-    return node;
   };
 
   /** `<kw> <id>` ahead at the top level: a view, not a connection from a component called `<kw>`. */
@@ -563,11 +422,15 @@ export function parse(source: string): ParseResult {
   /** The next token is on the same line as `tok`: a declaration's modifiers never wrap. */
   const sameLine = (tok: Token): boolean => peek().type !== "eof" && peek().span.start.line === tok.span.start.line;
 
+  /** A top-level keyword ahead: inside a body, it means the body was never closed. */
+  const startsTopLevel = (): boolean =>
+    at("ident", "component") || startsImport() || at("ident", "layout") || startsPlane() || startsView("flow") || startsView("entities");
+
   /** `{ … }` of a view: statements until '}', each parsed by `statement`, recovering per line. */
   const parseViewBody = (what: string, statement: () => void) => {
     expect("lbrace", `'{' opening the ${what}`);
     while (!at("rbrace") && !at("eof")) {
-      if (at("ident", "component") || startsImport() || at("ident", "layout") || startsPlane() || startsSequence() || startsView("flow") || startsView("states") || startsView("entities")) {
+      if (startsTopLevel()) {
         diagnostics.push({
           code: "E001",
           severity: "error",
@@ -588,7 +451,7 @@ export function parse(source: string): ParseResult {
         while (!at("eof") && !at("rbrace") && peek().span.start.line === line) next();
       }
     }
-    closeSteps(what);
+    closeBody(what);
   };
 
   /** A view's head: `<kw> <id> ["Name"] [<prep> <path>]`. */
@@ -604,16 +467,88 @@ export function parse(source: string): ParseResult {
     return head;
   };
 
-  const parseEdge = (what: string): { from: string; to: string; label?: string; span: Span } => {
-    const from = expect("ident", `a ${what} id`);
-    const arrow = expect("arrow", "'->'");
-    if (arrow.value !== "->") fail(`Use '->' between ${what}s, not '${arrow.value}'.`, arrow.span);
-    const to = expect("ident", `a ${what} id after '->'`);
-    const edge: { from: string; to: string; label?: string; span: Span } = {
+  /** `<kind> <id> ["Name"] [in <path>] [{ desc, icon, color }]`: one node of a flow. */
+  const parseFlowNode = (group: string | undefined): FlowNodeDecl => {
+    const kw = next();
+    const id = expect("ident", `an id after '${kw.value}'`);
+    const n: FlowNodeDecl = {
+      kind: "flow-node",
+      node: kw.value as FlowNodeKind,
+      id: id.value,
+      ...(group !== undefined ? { group } : {}),
+      span: kw.span,
+    };
+    if (at("string") && sameLine(kw)) n.name = next().value;
+    if (at("ident", "in") && peek(1).type === "ident" && sameLine(kw)) {
+      next();
+      n.actor = parsePath().path;
+    }
+    if (at("lbrace") && sameLine(kw)) {
+      next();
+      while (!at("rbrace") && !at("eof")) {
+        const start = i;
+        const line = peek().span.start.line;
+        try {
+          const key = peek();
+          if (at("ident", "desc")) {
+            next();
+            const t = peek();
+            if (t.type !== "string" && t.type !== "triple-string") fail(`Expected a string after 'desc', got ${describe(t)}.`, t.span);
+            n.desc = next().value;
+          } else if (at("ident", "icon")) {
+            next();
+            const t = peek();
+            if (t.type !== "ident") fail(`Expected an icon name after 'icon' (e.g. icon credit_card), got ${describe(t)}.`, t.span);
+            if (n.icon !== undefined)
+              diagnostics.push({ code: "E004", severity: "error", message: `Node '${n.id}' has more than one 'icon'.`, span: key.span });
+            n.icon = next().value;
+          } else if (at("ident", "color")) {
+            next();
+            const t = peek();
+            if (t.type !== "ident" && t.type !== "string")
+              fail(`Expected a color after 'color' (a name like color green, or color "#rrggbb"), got ${describe(t)}.`, t.span);
+            if (n.color !== undefined)
+              diagnostics.push({ code: "E004", severity: "error", message: `Node '${n.id}' has more than one 'color'.`, span: key.span });
+            n.color = next().value;
+          } else {
+            fail(`Expected 'desc', 'icon' or 'color' inside a node's body, got ${describe(peek())}.`, peek().span);
+          }
+        } catch (e) {
+          if (!(e instanceof ParseError)) throw e;
+          diagnostics.push(e.diagnostic);
+          if (i === start) next();
+          while (!at("eof") && !at("rbrace") && peek().span.start.line === line) next();
+        }
+      }
+      closeBody("node");
+    }
+    n.span = { start: kw.span.start, end: lastEnd() };
+    return n;
+  };
+
+  /** `a -> b [@type] [: "label"]`: one node leads to another. */
+  const parseFlowEdge = (): FlowEdgeDecl => {
+    const from = expect("ident", "a node id");
+    if (at("dot"))
+      fail(
+        `Arrows in a flow join its nodes by id, not components: give a node its component with 'in ${from.value}.…', then join the nodes.`,
+        peek().span,
+      );
+    const arrow = expect("arrow", "an arrow (-> | --> | ~> | --)");
+    if (!FLOW_ARROWS.includes(arrow.value as FlowArrow))
+      fail(
+        `'${arrow.value}' isn't a flow arrow: use -> (then), --> (back with an answer), ~> (without waiting) or -- (tied to, never followed).`,
+        arrow.span,
+      );
+    const to = expect("ident", `a node id after '${arrow.value}'`);
+    const edge: FlowEdgeDecl = {
+      kind: "flow-edge",
       from: from.value,
       to: to.value,
+      arrow: arrow.value as FlowArrow,
       span: { start: from.span.start, end: to.span.end },
     };
+    if (at("at")) edge.type = parseType();
     if (at("colon")) {
       next();
       edge.label = expect("string", "a quoted label after ':'").value;
@@ -629,62 +564,61 @@ export function parse(source: string): ParseResult {
       id: head.id,
       ...(head.name !== undefined ? { name: head.name } : {}),
       nodes: [],
+      groups: [],
       edges: [],
       span: head.kw.span,
     };
-    parseViewBody("flow", () => {
+    const statement = (group: string | undefined) => () => {
       if (at("ident") && FLOW_NODE_KINDS.includes(peek().value as FlowNodeKind) && peek(1).type === "ident") {
+        node.nodes.push(parseFlowNode(group));
+      } else if (at("ident", "group") && peek(1).type === "ident") {
+        if (group !== undefined) fail("Groups don't nest: close this one before opening another.", peek().span);
         const kw = next();
-        const id = expect("ident", `an id after '${kw.value}'`);
-        const n: FlowNode["nodes"][number] = { kind: "flow-node", node: kw.value as FlowNodeKind, id: id.value, span: kw.span };
-        if (at("string") && sameLine(kw)) n.name = next().value;
-        if (at("ident", "in") && peek(1).type === "ident" && sameLine(kw)) {
-          next();
-          n.lane = parsePath().path;
-        }
-        n.span = { start: kw.span.start, end: lastEnd() };
-        node.nodes.push(n);
-      } else if (at("ident") && peek(1).type === "arrow") {
-        node.edges.push({ kind: "flow-edge", ...parseEdge("node") });
+        const id = expect("ident", "a group id");
+        const g: FlowGroupDecl = { kind: "flow-group", id: id.value, span: kw.span };
+        if (at("string") && sameLine(kw)) g.name = next().value;
+        node.groups.push(g);
+        parseViewBody("group", statement(g.id));
+        g.span = { start: kw.span.start, end: lastEnd() };
+      } else if (at("ident") && (peek(1).type === "arrow" || peek(1).type === "dot")) {
+        node.edges.push(parseFlowEdge());
       } else {
-        fail(`Expected a node (start, step, decision, end) or an edge (a -> b) inside a flow, got ${describe(peek())}.`, peek().span);
+        fail(
+          `Expected a node (${FLOW_NODE_KINDS.join(", ")}), a group or an arrow (a -> b) inside a flow, got ${describe(peek())}.`,
+          peek().span,
+        );
       }
-    });
+    };
+    parseViewBody("flow", statement(undefined));
     node.span = { start: head.kw.span.start, end: lastEnd() };
     return node;
   };
 
-  const parseMachine = (): MachineNode => {
-    const head = parseViewHead("of");
-    const node: MachineNode = {
-      kind: "machine",
-      id: head.id,
-      ...(head.name !== undefined ? { name: head.name } : {}),
-      ...(head.subject ? { of: head.subject } : {}),
-      states: [],
-      transitions: [],
-      span: head.kw.span,
-    };
-    parseViewBody("states block", () => {
-      if (at("ident", "state") && peek(1).type === "ident") {
-        const kw = next();
-        const id = expect("ident", "a state id");
-        const st: MachineNode["states"][number] = { kind: "state", id: id.value, span: kw.span };
-        if (at("string") && sameLine(kw)) st.name = next().value;
-        while ((at("ident", "initial") || at("ident", "final")) && sameLine(kw)) {
-          if (next().value === "initial") st.initial = true;
-          else st.final = true;
-        }
-        st.span = { start: kw.span.start, end: lastEnd() };
-        node.states.push(st);
-      } else if (at("ident") && peek(1).type === "arrow") {
-        node.transitions.push({ kind: "transition", ...parseEdge("state") });
-      } else {
-        fail(`Expected a state (state <id>) or a transition (a -> b) inside a states block, got ${describe(peek())}.`, peek().span);
-      }
+  /**
+   * `sequence <id> … {` or `states <id> … {` ahead: what flows replaced. Says
+   * so once and steps over the whole block, instead of an error per line.
+   */
+  const startsRetired = (): boolean =>
+    (at("ident", "sequence") || at("ident", "states")) && peek(1).type === "ident" && peek(2).type !== "arrow" && peek(2).type !== "dot";
+  const skipRetired = () => {
+    const kw = next();
+    diagnostics.push({
+      code: "E001",
+      severity: "error",
+      message:
+        kw.value === "sequence"
+          ? "Sequences are flows now: write 'flow <id> { … }' with a step for each thing that happens ('step save \"Save the order\" in api') and arrows between the steps (spec §6.1)."
+          : "State machines are flows now: write 'flow <id> { … }' with 'state' nodes ('state live \"Live\" in db') and arrows between them (spec §6.1).",
+      span: kw.span,
     });
-    node.span = { start: head.kw.span.start, end: lastEnd() };
-    return node;
+    while (!at("eof") && !at("lbrace") && peek().span.start.line === kw.span.start.line) next();
+    if (!at("lbrace")) return;
+    let depth = 0;
+    do {
+      const t = next();
+      if (t.type === "lbrace") depth++;
+      else if (t.type === "rbrace") depth--;
+    } while (depth > 0 && !at("eof"));
   };
 
   const MODIFIERS = new Set(["pk", "unique", "optional"]);
@@ -833,12 +767,10 @@ export function parse(source: string): ParseResult {
         doc.components.push(parseComponent());
       } else if (startsPlane()) {
         parsePlane(top);
-      } else if (startsSequence()) {
-        doc.sequences.push(parseSequence());
+      } else if (startsRetired()) {
+        skipRetired();
       } else if (startsView("flow")) {
         doc.flows.push(parseFlow());
-      } else if (startsView("states")) {
-        doc.machines.push(parseMachine());
       } else if (startsView("entities")) {
         doc.models.push(parseModel());
       } else if (at("ident", "layout")) {
@@ -847,7 +779,7 @@ export function parse(source: string): ParseResult {
         doc.connections.push(parseConnection());
       } else {
         fail(
-          `Expected 'component', 'import', 'plane', 'sequence', 'flow', 'states', 'entities', 'layout', or a connection, got ${describe(peek())}.`,
+          `Expected 'component', 'import', 'plane', 'flow', 'entities', 'layout', or a connection, got ${describe(peek())}.`,
           peek().span,
         );
       }

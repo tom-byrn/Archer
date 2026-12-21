@@ -29,9 +29,13 @@ api.checkout -> api.ledger
 api.checkout -> stripe
 web -> stripe
 
-sequence pay "Pay" {
-  web -> api.checkout : "pay"
-  api.checkout -> stripe
+flow pay "Pay" {
+  start begin "Pay" in web
+  step take "Take the payment" in api.checkout
+  step charge "Charge" in stripe
+
+  begin -> take : "pay"
+  take -> charge
 }
 
 layout {
@@ -144,7 +148,8 @@ web -> api.checkout : "pay"`,
   it("takes what the part drops out of the views", () => {
     const { doc: out } = writeComponentPart(doc(), ["api"], `component api "API" { component ledger "Ledger" }\nweb -> api.ledger`);
     expect(errors(out)).toEqual([]);
-    expect(out.sequences[0]!.steps).toEqual([]);
+    // Its node stays, done by no component.
+    expect(out.flows[0]!.nodes.map((n) => n.actor?.join("."))).toEqual(["web", undefined, "stripe"]);
   });
 
   it("refuses connections with no end in the part", () => {
@@ -155,7 +160,7 @@ web -> api.checkout : "pay"`,
 
   it("refuses more than one component, views and layout", () => {
     expect(() => writeComponentPart(doc(), ["stripe"], `component stripe\ncomponent other`)).toThrow(/exactly one component/);
-    expect(() => writeComponentPart(doc(), ["stripe"], `component stripe\nsequence s { }`)).toThrow(/Views/);
+    expect(() => writeComponentPart(doc(), ["stripe"], `component stripe\nflow s { }`)).toThrow(/Views/);
     expect(() => writeComponentPart(doc(), ["stripe"], `component stripe\nlayout { stripe: { at: [0, 0] } }`)).toThrow(/layout/);
   });
 
@@ -184,22 +189,24 @@ describe("view parts", () => {
   it("reads and writes a view by id", () => {
     const d = doc();
     const part = readViewPart(d, "pay");
-    expect(part.kind).toBe("sequence");
-    expect(part.source).toBe(`sequence pay "Pay" {\n  web -> api.checkout : "pay"\n  api.checkout -> stripe\n}\n`);
+    expect(part.kind).toBe("flow");
+    expect(part.source).toBe(
+      `flow pay "Pay" {\n  start begin "Pay" in web\n  step take "Take the payment" in api.checkout\n  step charge "Charge" in stripe\n\n  begin -> take : "pay"\n  take -> charge\n}\n`,
+    );
     expect(format(writeViewPart(d, "pay", part.source))).toBe(format(d));
-    const edited = writeViewPart(d, "pay", `sequence pay "Pay" {\n  web -> stripe\n}`);
-    expect(format(edited)).toContain("sequence pay \"Pay\" {\n  web -> stripe\n}");
+    const edited = writeViewPart(d, "pay", `flow pay "Pay" {\n  step a in web\n  step b in stripe\n  a -> b\n}`);
+    expect(format(edited)).toContain("flow pay \"Pay\" {\n  step a in web\n  step b in stripe\n\n  a -> b\n}");
   });
 
   it("adds a new view and deletes one", () => {
     const added = writeViewPart(doc(), "orders", `entities orders on api.ledger {\n  entity order {\n    id uuid pk\n  }\n}`);
     expect(added.models.map((m) => m.id)).toEqual(["orders"]);
-    expect(writeViewPart(doc(), "pay", "").sequences).toEqual([]);
+    expect(writeViewPart(doc(), "pay", "").flows).toEqual([]);
   });
 
   it("keeps ids and kinds", () => {
-    expect(() => writeViewPart(doc(), "pay", `sequence other { }`)).toThrow(/keep their ids/);
-    expect(() => writeViewPart(doc(), "pay", `flow pay { }`)).toThrow(/sequence view/);
+    expect(() => writeViewPart(doc(), "pay", `flow other { }`)).toThrow(/keep their ids/);
+    expect(() => writeViewPart(doc(), "pay", `entities pay { }`)).toThrow(/flow view/);
     expect(() => writeViewPart(doc(), "pay", `component x`)).toThrow(/exactly one view/);
   });
 });
@@ -212,7 +219,7 @@ api "API" @service — on Backend, 2 parts, 3 connections
   api.ledger "Ledger" @postgres — 1 connection
 stripe "Stripe" — 2 connections
 
-sequence pay "Pay"`);
+flow pay "Pay"`);
   });
 
   it("stops at a depth", () => {

@@ -193,9 +193,7 @@ export function expandFiles(root: string, read: ReadFile): Expanded {
     });
     for (const sub of extra) {
       doc.connections.push(...sub.connections);
-      doc.sequences.push(...sub.sequences);
       doc.flows.push(...sub.flows);
-      doc.machines.push(...sub.machines);
       doc.models.push(...sub.models);
       doc.layout.push(...sub.layout);
       doc.viewLayout.push(...sub.viewLayout);
@@ -218,9 +216,7 @@ const emptyDoc = (title: string, version: string): ArchDoc => ({
   components: [],
   planes: [],
   connections: [],
-  sequences: [],
   flows: [],
-  machines: [],
   models: [],
   layout: [],
   viewLayout: [],
