@@ -15,8 +15,7 @@ export function FlowPlayBar({
   flow,
   path,
   playing,
-  onPath,
-  onPlayingChange,
+  onWalk,
   onClose,
   switchLabel,
   onSwitch,
@@ -27,8 +26,12 @@ export function FlowPlayBar({
   /** Node ids visited so far; the last is the current one. */
   path: string[];
   playing: boolean;
-  onPath: (path: string[]) => void;
-  onPlayingChange: (playing: boolean) => void;
+  /**
+   * Where the walk is now. The path and whether it is playing change together
+   * (a choice moves on and resumes; Back steps and pauses), so they arrive as
+   * one update: two callbacks would let the second undo the first.
+   */
+  onWalk: (walk: { path: string[]; playing: boolean }) => void;
   onClose: () => void;
   /** Take the walk to the other canvas ("On the architecture", "Open the flow"). */
   switchLabel?: string;
@@ -47,12 +50,12 @@ export function FlowPlayBar({
     if (!playing) return;
     if (only === undefined) {
       // The end, or a choice: nothing to wait for.
-      if (next.length === 0) onPlayingChange(false);
+      if (next.length === 0) onWalk({ path, playing: false });
       return;
     }
-    const t = setTimeout(() => onPath([...path, only]), STEP_MS);
+    const t = setTimeout(() => onWalk({ path: [...path, only], playing: true }), STEP_MS);
     return () => clearTimeout(t);
-  }, [playing, path, only, next.length, onPath, onPlayingChange]);
+  }, [playing, path, only, next.length, onWalk]);
 
   useEffect(() => {
     if (compact) return;
@@ -60,19 +63,15 @@ export function FlowPlayBar({
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === "ArrowLeft" && path.length > 1) onPath(path.slice(0, -1));
-      else if (e.key === "ArrowRight" && only !== undefined) onPath([...path, only]);
-      else if (e.key === " " && only !== undefined) {
-        e.preventDefault();
-        onPlayingChange(!playing);
-        return;
-      } else return;
+      if (e.key === "ArrowLeft" && path.length > 1) onWalk({ path: path.slice(0, -1), playing: false });
+      else if (e.key === "ArrowRight" && only !== undefined) onWalk({ path: [...path, only], playing: false });
+      else if (e.key === " " && only !== undefined) onWalk({ path, playing: !playing });
+      else return;
       e.preventDefault();
-      onPlayingChange(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [compact, path, only, playing, onPath, onPlayingChange]);
+  }, [compact, path, only, playing, onWalk]);
 
   if (!node) return null;
   const done = next.length === 0;
@@ -83,26 +82,24 @@ export function FlowPlayBar({
         aria-label="Playback"
         className="pointer-events-auto flex max-w-full items-center gap-2 rounded-xl border border-line bg-surface py-1.5 pl-1.5 pr-2 shadow-md"
       >
-        <IconButton label="Back to the start" disabled={path.length <= 1} onClick={() => { onPath(path.slice(0, 1)); onPlayingChange(false); }}>
+        <IconButton label="Back to the start" disabled={path.length <= 1} onClick={() => onWalk({ path: path.slice(0, 1), playing: false })}>
           <Icon.Restart />
         </IconButton>
-        <IconButton label="Back (←)" disabled={path.length <= 1} onClick={() => { onPath(path.slice(0, -1)); onPlayingChange(false); }}>
+        <IconButton label="Back (←)" disabled={path.length <= 1} onClick={() => onWalk({ path: path.slice(0, -1), playing: false })}>
           <Icon.ChevronLeft />
         </IconButton>
         <button
           type="button"
           aria-label={done ? "Play again" : playing ? "Pause" : "Play"}
           onClick={() => {
-            if (done) {
-              onPath(path.slice(0, 1));
-              onPlayingChange(true);
-            } else onPlayingChange(!playing);
+            if (done) onWalk({ path: path.slice(0, 1), playing: true });
+            else onWalk({ path, playing: !playing });
           }}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink transition-colors hover:bg-accent-hover"
         >
           {done ? <Icon.Restart className="h-3.5 w-3.5" /> : playing && only !== undefined ? <Icon.Pause className="h-3.5 w-3.5" /> : <Icon.Play className="h-3.5 w-3.5" />}
         </button>
-        <IconButton label="Next (→)" disabled={only === undefined} onClick={() => { if (only !== undefined) onPath([...path, only]); onPlayingChange(false); }}>
+        <IconButton label="Next (→)" disabled={only === undefined} onClick={() => { if (only !== undefined) onWalk({ path: [...path, only], playing: false }); }}>
           <Icon.ChevronRight />
         </IconButton>
         <span className="mx-0.5 h-5 w-px shrink-0 bg-line" />
@@ -118,7 +115,7 @@ export function FlowPlayBar({
         {next.length > 1 && (
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             {next.map((n) => (
-              <Button key={n.index} size="sm" variant="secondary" className={cx("max-w-[220px]")} onClick={() => { onPath([...path, n.edge.to]); onPlayingChange(true); }}>
+              <Button key={n.index} size="sm" variant="secondary" className={cx("max-w-[220px]")} onClick={() => onWalk({ path: [...path, n.edge.to], playing: true })}>
                 <span className="truncate">{choiceLabel(flow, n)}</span>
               </Button>
             ))}

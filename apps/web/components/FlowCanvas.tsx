@@ -626,6 +626,16 @@ function Inner({
   );
   const addAfter = useCallback((id: string) => add("step", id), [add]);
 
+  /** A new arrow from one node to another. */
+  const connect = (source: string, target: string) => {
+    if (!mutateWith || source === target || isGroupId(source) || isGroupId(target)) return;
+    const index = mutateWith((d) => {
+      const r = addFlowEdge(d, flowId, source, target);
+      return { doc: r.doc, value: r.index };
+    });
+    if (index !== undefined) select(edgeKey(index));
+  };
+
   const remove = useCallback(
     (ids: string[], edges: number[]) => {
       if (!mutateWith || (ids.length === 0 && edges.length === 0)) return;
@@ -905,19 +915,18 @@ function Inner({
             dragStart.current = { boxes: new Map(boxesRef.current), groups: groupsRef.current };
           }}
           onNodeDragStop={(_e, node, dragged) => onNodeDragStop(dragged.length > 0 ? dragged : [node])}
-          onConnect={(c) => {
-            if (!mutateWith || c.source === c.target || isGroupId(c.source) || isGroupId(c.target)) return;
-            const index = mutateWith((d) => {
-              const r = addFlowEdge(d, flowId, c.source, c.target);
-              return { doc: r.doc, value: r.index };
-            });
-            if (index !== undefined) select(edgeKey(index));
-          }}
+          onConnect={(c) => connect(c.source, c.target)}
           onConnectEnd={(event, state) => {
-            // Let go over empty canvas: a new step there, joined on.
+            // React Flow joined it to a handle already (onConnect).
             if (!editable || state.toNode || !state.fromNode) return;
-            if (!(event.target as Element | null)?.closest(".react-flow__pane")) return;
+            // A touch ends on the element it began on: ask what is under it.
             const p = "changedTouches" in event ? event.changedTouches[0]! : event;
+            const under = document.elementFromPoint(p.clientX, p.clientY);
+            if (!under?.closest(".react-flow__pane")) return;
+            // Let go on a node, away from its handles: an arrow to it.
+            const over = under.closest<HTMLElement>(".react-flow__node")?.dataset.id;
+            if (over !== undefined && !isGroupId(over)) return connect(state.fromNode.id, over);
+            // Let go over empty canvas: a new step there, joined on.
             add("step", state.fromNode.id, rf.screenToFlowPosition({ x: p.clientX, y: p.clientY }));
           }}
           onDelete={({ nodes: gone, edges }) => remove(gone.map((n) => n.id), edges.map((e) => Number(e.id.slice(1))))}
@@ -1004,8 +1013,7 @@ function Inner({
             flow={flow}
             path={path}
             playing={walk.playing}
-            onPath={(next) => setWalk({ path: next, playing: walk.playing })}
-            onPlayingChange={(playing) => setWalk({ path, playing })}
+            onWalk={setWalk}
             onClose={() => setWalk(null)}
             compact={embedded}
             actorName={(() => {

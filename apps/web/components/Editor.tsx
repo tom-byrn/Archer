@@ -2367,8 +2367,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
                 flow={playingFlow}
                 path={flowPlay.path}
                 playing={flowPlay.playing}
-                onPath={(path) => setFlowPlay((p) => (p ? { ...p, path } : p))}
-                onPlayingChange={(on) => setFlowPlay((p) => (p ? { ...p, playing: on } : p))}
+                onWalk={(w) => setFlowPlay((p) => (p ? { ...p, ...w } : p))}
                 actorName={playMotion ? nameOf(playMotion.to.split(".")) : undefined}
                 switchLabel="Open the flow"
                 onSwitch={() => {
