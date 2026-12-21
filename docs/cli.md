@@ -213,7 +213,8 @@ Starts a project in the current directory:
 
 - Writes a starter document to `architecture.arch`, or to `file`, which must
   end in `.arch`. The starter is valid, canonical, and uses each construct
-  once. An existing file is never overwritten.
+  once: components, a plane, nesting, connections and a flow. An existing
+  file is never overwritten.
 - Adds the hosted MCP server to `.mcp.json` as `archer` (see
   [Files](#mcpjson)), so agents that read that file find it. Other servers in
   the file are kept, and so is an existing `archer` entry. `--no-mcp` skips

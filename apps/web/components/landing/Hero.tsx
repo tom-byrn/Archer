@@ -59,7 +59,7 @@ export function Hero() {
       <figure id="sandbox" className="mt-12 scroll-mt-6">
         <SandboxLoader />
         <figcaption className="px-3 pt-4 text-center text-base text-ink-3">
-          Select a component to inspect it, or switch views to explore all five diagrams.
+          Select a component to inspect it, or switch views to play the checkout flow and open the data model.
         </figcaption>
       </figure>
     </section>

@@ -21,6 +21,7 @@ const FOOTER_COLUMNS: { title: string; links: [label: string, href: string][] }[
     links: [
       ["Explore the canvas", "#sandbox"],
       ["Product", "#product"],
+      ["Flows", "#flows"],
       ["How it works", "#how"],
       ["FAQ", "#faq"],
     ],

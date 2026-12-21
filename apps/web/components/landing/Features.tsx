@@ -3,6 +3,9 @@ import { CATALOG } from "@archer/catalog";
 import { cx } from "../ui";
 import {
   CodeCheck,
+  DataModel,
+  FlowKinds,
+  Handoff,
   Nesting,
   Payload,
   Share,
@@ -11,6 +14,7 @@ import {
 } from "./illustrations";
 import { CatalogPreview } from "./CatalogPreview";
 import { ChangePreview, TracePreview } from "./ChangePreview";
+import { FlowPreview } from "./FlowPreview";
 import { Card, Section, SectionHeader } from "./Section";
 
 // Rounded down, so the claim stays true as the catalog grows ("80+").
@@ -58,6 +62,34 @@ const SECTIONS: FeatureSection[] = [
         body: "Attach a schema, an API contract or notes to any component. JSON, YAML and tables are validated as you type, and your agent gets all of it.",
         visual: <Payload />,
         span: 2,
+      },
+    ],
+  },
+  {
+    id: "flows",
+    eyebrow: "Flows",
+    title: "See what happens, step by step.",
+    lede: "A flow walks one scenario through your system. Every step carries the icon and color of the component that does it, so you can read who does what at a glance. Press play to follow it.",
+    preview: <FlowPreview />,
+    columns: 3,
+    cards: [
+      {
+        title: "One view for behavior",
+        body: "Steps, decisions, states and outcomes share one flow. It says what a sequence diagram, a flowchart and a state machine would each say, without the notation.",
+        visual: <FlowKinds />,
+        span: 1,
+      },
+      {
+        title: "Tied to the architecture",
+        body: "Each step names the component that does it. When a flow hands work to a component nothing connects it to, Archer warns you and offers the missing connection.",
+        visual: <Handoff />,
+        span: 1,
+      },
+      {
+        title: "Data models beside it",
+        body: "Draw a store's tables, fields and references as another view of the same document, next to the components that use them.",
+        visual: <DataModel />,
+        span: 1,
       },
     ],
   },
@@ -131,7 +163,7 @@ function FeatureSectionView({ section }: { section: FeatureSection }) {
   );
 }
 
-/** What Archer does, in three themed sections. */
+/** What Archer does, in four themed sections. */
 export function Features() {
   return SECTIONS.map((section) => <FeatureSectionView key={section.id} section={section} />);
 }

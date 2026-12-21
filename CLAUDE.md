@@ -117,7 +117,11 @@ Router + React Flow + Convex).
   open view's block and what's selected or playing (`lib/sourceLines.ts`).
   The sample (`lib/landingSample.ts`) keeps one view of each kind, hands off
   along its connections and fits a desktop sandbox
-  (`test/landingSample.test.ts`). Absolute URLs come from `lib/site.ts`
+  (`test/landingSample.test.ts`). The Flows feature section (`#flows` in
+  `Features.tsx`) draws that sample's checkout flow in plain HTML
+  (`FlowPreview.tsx`, `landing-flow-*` in `landing.css`, the look of
+  `flow.css`): choosing a way at its decision lights that path, and it links
+  to `/sandbox/acme#view=checkout`. Absolute URLs come from `lib/site.ts`
   (`NEXT_PUBLIC_SITE_URL`, default `https://tryarcher.dev`). Outside the
   sandbox (`Sandbox*.tsx`, `SandboxLoader.tsx`, `SourcePane.tsx`) the landing
   sets nothing in monospace and draws nothing as a terminal, code block or

@@ -71,7 +71,7 @@ component web "Web App" @vercel.nextjs {
       shape document
       icon flow
       color indigo
-      desc "React Flow, fed by toFlow(doc): components drawn as their shape with their icon, else their logo or glyph, tinted in their color; planes as titled regions; a component with parts as a box with a count badge that opens to its own canvas (outside ends as ctx:<path> context nodes); connections routed by edgeRoute with labels on hover or selection; snap-back for dangling arrows (E101 can't happen from the UI); diff marks, drift markers, spotlight and highlighted edges for playback and trace."
+      desc "React Flow, fed by toFlow(doc): components drawn as their shape with their icon, else their logo or glyph, tinted in their color; planes as titled regions; a component with parts as a box with a count badge that opens to its own canvas (outside ends as ctx:<path> context nodes); connections routed by edgeRoute with labels on hover or selection; snap-back for dangling arrows (E101 can't happen from the UI); diff marks, drift markers, and the spotlight and highlighted edges of a trace."
       src "apps/web/components/ArchCanvas.tsx"
       src "apps/web/components/nodes.tsx"
       src "apps/web/components/canvas.css"
@@ -114,7 +114,7 @@ component web "Web App" @vercel.nextjs {
     component views "Views" {
       icon stack
       color indigo
-      desc "Flows and data models: a view is a place, not a tab. The header's view switcher moves between the architecture and every view; each kind has its diagram and inspector, and a flow plays step by step, on itself or on the architecture canvas."
+      desc "Flows and data models: a view is a place, not a tab. The header's view switcher moves between the architecture and every view; each kind has its diagram and inspector, and a flow plays step by step on its own canvas."
       component switcher "View Switcher" {
         icon list
         color indigo
@@ -126,7 +126,7 @@ component web "Web App" @vercel.nextjs {
       component flows "Flows" {
         icon flow_arrow
         color indigo
-        desc "FlowCanvas draws a flow as cards joined by arrows: every node carries the icon and color of the component that does it, groups are titled regions, and the geometry comes from flowLayout. FlowInspector edits the selected node, arrow or group through the flow transforms (addFlowNode, setFlowNode, addFlowEdge, addFlowGroup…) and adds the connection a hand-off needs. A dragged node is kept as view <id> { node: { at } } in the layout block (placeViewNode)."
+        desc "FlowCanvas draws a flow as cards joined by arrows: every node carries the icon and color of the component that does it, groups are titled regions, and the geometry comes from flowLayout. Who takes part is a legend in the corner; pressing a name spotlights its nodes. Drag a node, pull an arrow from a handle, double-click to rename, Tab for the next step. FlowInspector edits the selected node, arrow or group through the flow transforms (addFlowNode, setFlowNode, addFlowEdge, addFlowGroup…) and adds the connection a hand-off needs. A dragged node is kept as view <id> { node: { at } } in the layout block (placeViewNode)."
         src "apps/web/components/FlowCanvas.tsx"
         src "apps/web/components/FlowInspector.tsx"
       }
@@ -141,7 +141,7 @@ component web "Web App" @vercel.nextjs {
       component playback "Playback" {
         icon monitor_play
         color indigo
-        desc "PlaybackBar walks a flow from its start, one step at a time, along ->, --> and ~>; where several arrows lead on, the reader picks. It plays on the flow itself, or on the architecture canvas, where the component doing the step is lit and so is the connection that carried the hand-off (edgeHandoff). lib/playback.ts is shared with the landing sandbox."
+        desc "FlowPlayBar walks a flow from its start, one step at a time, along ->, --> and ~>, on the flow's own canvas: one fixed-width bar (back, play, next, the current step, close) and, where several arrows lead on, a Which way? list above it. Playing shows with color and opacity alone: the current node outlined, the way it came lit, the rest faded. lib/playback.ts (the walk and the arrows it has been along) is shared with the landing sandbox."
         src "apps/web/components/PlaybackBar.tsx"
         src "apps/web/lib/playback.ts"
       }
@@ -183,7 +183,7 @@ component web "Web App" @vercel.nextjs {
       shape browser
       icon rocket
       color sky
-      desc "/welcome (signed-out /): a sectioned product page (hero with the agent prompt, how it works, agents, features, FAQ with one answer open at a time) with no terminal styling outside the sandbox. The sandbox is the real ArchCanvas in embedded mode on a local useArchDoc, lazy-loaded after first paint, with tabs for the sample's views, playback, and a code pane that lights the open view's block. Plus the OG image, drawn with the shared shape geometry."
+      desc "/welcome (signed-out /): a sectioned product page (hero with the agent prompt, how it works, agents, features with a flows section whose checkout flow takes either way at its decision, FAQ with one answer open at a time) with no terminal styling outside the sandbox. The sandbox is the real ArchCanvas in embedded mode on a local useArchDoc, lazy-loaded after first paint, with tabs for the sample's views, playback, and a code pane that lights the open view's block. Plus the OG image, drawn with the shared shape geometry."
       src "apps/web/app/welcome"
       src "apps/web/components/landing"
       src "apps/web/lib/landingSample.ts"
@@ -254,7 +254,7 @@ component web "Web App" @vercel.nextjs {
       shape hexagon
       icon flow_arrow
       color cyan
-      desc "flowLayout (a flow's cards, groups and right-angled arrows, arranged left to right by the layered engine on a 20px grid), flowLook (each node's icon and color, taken from its component) and graphLayout (entity tables and the routes between them), shared by the editor's view diagrams and viewSvg."
+      desc "flowLayout (a flow's cards, groups and right-angled arrows, read top to bottom on a 20px grid: a node's first arrow carries straight on below it and the others branch right), flowLook (each node's icon and color, taken from its component) and graphLayout (entity tables and the routes between them), shared by the editor's view diagrams and viewSvg."
       src "apps/web/lib/flowLayout.ts"
       src "apps/web/lib/flowLook.ts"
       src "apps/web/lib/graphLayout.ts"
@@ -806,7 +806,7 @@ web.editor.core -> web.editor.palette : "edit mode"
 web.editor.core -> web.editor.trace : "trace + deep link"
 web.editor.core -> web.editor.views.flows : "flows"
 web.editor.core -> web.editor.views.models : "data models"
-web.editor.core -> web.editor.views.playback : "plays a flow, on itself or on the canvas"
+web.editor.core -> web.editor.views.playback : "FlowPlayback: the walk the editor owns"
 web.editor.core -> web.editor.views.switcher : "the header's view switcher"
 web.editor.core -> web.render.view_svg : "Export → Download SVG"
 web.editor.core -> web.repo_sync.ui : "storage button, Move to GitHub"
@@ -830,8 +830,6 @@ web.editor.views.flows -> web.render.view_layout : "layoutFlow, nodeLook"
 web.editor.views.models -> web.editor.canvas : "Glyph"
 web.editor.views.models -> web.editor.inspector : "CommitInput"
 web.editor.views.models -> web.render.view_layout : "layoutModel"
-web.editor.views.playback -> web.editor.canvas : "CanvasPlayback: lights the step"
-web.editor.views.playback -> web.editor.trace : "reach() for the spotlight"
 web.editor.views.switcher -> web.editor.views.models : "ComponentPicker for New view…"
 web.mcp_route -> mcp.remote
 web.mcp_route -> web.render.svg : "renderSvg for render_project"

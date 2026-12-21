@@ -34,5 +34,24 @@ plane backend "Backend" {
 web -> api @http : "fetch"
 api -> db @sql
 api.auth -> db @sql : "sessions"
+
+flow sign_in "Sign in" {
+  start open "Open the app" in web
+  step check "Check the session" in api.auth
+  step read "Read the session" in db
+  decision known "Signed in?" in api.auth
+  end home "Show the dashboard" in web {
+    color green
+  }
+  end login "Show the sign-in page" in web
+  note tip "A flow walks one scenario. Each node names the component that does it."
+
+  open -> check @http : "fetch"
+  check -> read @sql : "sessions"
+  read --> known : "row or nothing"
+  known --> home : "yes"
+  known --> login : "no"
+  tip -- open
+}
 `).doc,
   );
