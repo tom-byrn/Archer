@@ -8,7 +8,7 @@ import {
 } from "./scope";
 import { SHAPES, isShape } from "./shapes";
 import { COLORS, isColor } from "./colors";
-import { messageConnection, sequenceRows } from "./sequence";
+import { edgeHandoff, flowNumbers } from "./flow";
 import { VIEW_LABELS, allViews, placeableIds } from "./views";
 import { resolveFile } from "./files";
 import {
@@ -253,8 +253,6 @@ export function validate(doc: ArchDoc, opts: ValidateOptions = {}): Diagnostic[]
     }
   }
 
-  // E002 (unique sequence ids), E101 (participants resolve), W307 (every call
-  // travels on a connection), W301 for message types
   // Views share one id namespace (E002).
   const viewIds = new Map<string, string>();
   for (const v of allViews(doc)) {
@@ -272,7 +270,7 @@ export function validate(doc: ArchDoc, opts: ValidateOptions = {}): Diagnostic[]
     } else viewIds.set(v.node.id, v.kind);
   }
 
-  /** E101 for a component a view names (a lane, what a machine or model is of). */
+  /** E101 for a component a view names (who does a flow's node, the store a model is on). */
   const component = (path: readonly string[], where: string, span: Diagnostic["span"]) => {
     const key = pathToString(path);
     if (paths.has(key)) return;
@@ -288,7 +286,7 @@ export function validate(doc: ArchDoc, opts: ValidateOptions = {}): Diagnostic[]
       ...(span ? { span } : {}),
     });
   };
-  /** E002 within a view: its nodes, states, entities or fields. */
+  /** E002 within a view: its nodes and groups, entities or fields. */
   const unique = <T>(items: readonly T[], idOf: (x: T) => string, spanOf: (x: T) => Diagnostic["span"], what: string) => {
     const seen = new Set<string>();
     for (const x of items) {
@@ -305,28 +303,78 @@ export function validate(doc: ArchDoc, opts: ValidateOptions = {}): Diagnostic[]
   const dangling = (message: string, span: Diagnostic["span"]) =>
     diagnostics.push({ code: "E102", severity: "error", message, ...(span ? { span } : {}) });
 
+  // Flows: E002 (node and group ids), E101 (who does a node), E102 (arrows
+  // join nodes), W301/W305/W306 (types, icons, colors), W307 (a hand-off
+  // between components travels on a connection).
   for (const f of doc.flows) {
     const where = `Flow '${f.id}'`;
     const ids = unique(f.nodes, (n) => n.id, (n) => n.span, `node id in flow '${f.id}'`);
-    for (const n of f.nodes) if (n.lane) component(n.lane, `${where}, node '${n.id}'`, n.span);
-    for (const e of f.edges)
-      for (const end of [e.from, e.to])
-        if (!ids.has(end)) dangling(`${where}: '${end}' is not a node of this flow.`, e.span);
-  }
-
-  for (const m of doc.machines) {
-    const where = `State machine '${m.id}'`;
-    if (m.of) component(m.of, where, m.span);
-    const ids = unique(m.states, (st) => st.id, (st) => st.span, `state id in '${m.id}'`);
-    for (const t of m.transitions)
-      for (const end of [t.from, t.to])
-        if (!ids.has(end)) dangling(`${where}: '${end}' is not a state of this machine.`, t.span);
-    if (m.states.length > 0 && !m.states.some((st) => st.initial)) {
+    const groups = new Set<string>();
+    for (const g of f.groups) {
+      if (ids.has(g.id) || groups.has(g.id))
+        diagnostics.push({
+          code: "E002",
+          severity: "error",
+          message: `Duplicate id '${g.id}' in flow '${f.id}': groups and nodes share their ids.`,
+          span: g.span,
+        });
+      groups.add(g.id);
+    }
+    for (const n of f.nodes) {
+      if (n.actor) component(n.actor, `${where}, node '${n.id}'`, n.span);
+      if (n.icon !== undefined && opts.knownIcons && !opts.knownIcons.has(n.icon))
+        diagnostics.push({
+          code: "W305",
+          severity: "warning",
+          message: `Unknown icon '${n.icon}' on node '${n.id}' of flow '${f.id}' — ignoring it. Icons are Phosphor names in snake case (list_types lists them).`,
+          span: n.span,
+        });
+      if (n.color !== undefined && !isColor(n.color))
+        diagnostics.push({
+          code: "W306",
+          severity: "warning",
+          message: `Unknown color '${n.color}' on node '${n.id}' of flow '${f.id}' — ignoring it. Colors: ${COLORS.join(", ")}, or "#rrggbb".`,
+          span: n.span,
+        });
+    }
+    const numbers = flowNumbers(f);
+    for (const e of f.edges) {
+      let ok = true;
+      for (const end of [e.from, e.to]) {
+        if (ids.has(end)) continue;
+        ok = false;
+        dangling(
+          groups.has(end)
+            ? `${where}: '${end}' is a group, and arrows join nodes: point it at a node in the group.`
+            : paths.has(end)
+              ? `${where}: '${end}' is a component, not a node of this flow. Arrows join the flow's nodes: declare one for what '${end}' does (step <id> "…" in ${end}) and join that.`
+              : `${where}: '${end}' is not a node of this flow.`,
+          e.span,
+        );
+      }
+      if (e.type && connectionTypes && !connectionTypes.has(e.type))
+        diagnostics.push({
+          code: "W301",
+          severity: "warning",
+          message: `Unknown connection type '@${e.type}' in flow '${f.id}'.`,
+          span: e.span,
+        });
+      if (!ok) continue;
+      // An end is an outcome, not something its component is asked to do:
+      // reaching one is no hand-off to police.
+      if (f.nodes.find((n) => n.id === e.to)?.node === "end") continue;
+      const hand = edgeHandoff(doc.connections, f, e);
+      if (!hand || hand.connection >= 0) continue;
+      // Only for components that exist: an unresolved one has its E101 already.
+      const from = pathToString(hand.from);
+      const to = pathToString(hand.to);
+      if (!paths.has(from) || !paths.has(to)) continue;
+      const step = numbers.get(e.to);
       diagnostics.push({
-        code: "W308",
+        code: "W307",
         severity: "warning",
-        message: `${where} has no initial state. Mark the one it starts in: state <id> initial.`,
-        span: m.span,
+        message: `${where}${step !== undefined ? `, step ${step}` : ""}: '${e.from}' hands over to '${e.to}', from ${from} to ${to}, but no connection joins them. Add one (${from} -> ${to}) so the architecture shows it.`,
+        span: e.span,
       });
     }
   }
@@ -343,53 +391,6 @@ export function validate(doc: ArchDoc, opts: ValidateOptions = {}): Diagnostic[]
         if (!target) dangling(`${where}: '${e.id}.${f.name}' refers to '${f.ref.entity}', which is not an entity of this model.`, e.span);
         else if (f.ref.field !== undefined && !target.fields.some((x) => x.name === f.ref!.field))
           dangling(`${where}: '${e.id}.${f.name}' refers to '${f.ref.entity}.${f.ref.field}', which is not a field of '${f.ref.entity}'.`, e.span);
-      }
-    }
-  }
-
-  for (const seq of doc.sequences) {
-    const resolves = (path: readonly string[], span: Diagnostic["span"]): boolean => {
-      const key = pathToString(path);
-      if (paths.has(key)) return true;
-      const meant = withoutPlanes(doc, path);
-      diagnostics.push({
-        code: "E101",
-        severity: "error",
-        message: planes.has(key)
-          ? `Sequence '${seq.id}': '${key}' is a plane, and only components take part in sequences.`
-          : meant
-            ? `Sequence '${seq.id}': '${key}' does not resolve to a declared component. Planes aren't part of paths: did you mean '${pathToString(meant)}'?`
-            : `Sequence '${seq.id}': '${key}' does not resolve to a declared component.`,
-        ...(span ? { span } : {}),
-      });
-      return false;
-    };
-    for (const row of sequenceRows(seq)) {
-      if (row.kind === "note") {
-        for (const p of row.step.over) resolves(p, row.step.span);
-        continue;
-      }
-      if (row.kind !== "message") continue;
-      const m = row.step;
-      const ok = [resolves(m.from, m.span), resolves(m.to, m.span)].every(Boolean);
-      if (m.type && connectionTypes && !connectionTypes.has(m.type)) {
-        diagnostics.push({
-          code: "W301",
-          severity: "warning",
-          message: `Unknown connection type '@${m.type}' in sequence '${seq.id}'.`,
-          span: m.span,
-        });
-      }
-      if (!ok || m.arrow === "-->" || pathToString(m.from) === pathToString(m.to)) continue;
-      if (messageConnection(doc.connections, m) === -1) {
-        const from = pathToString(m.from);
-        const to = pathToString(m.to);
-        diagnostics.push({
-          code: "W307",
-          severity: "warning",
-          message: `Sequence '${seq.id}', step ${row.number}: ${from} calls ${to}, but no connection joins them. Add one (${from} -> ${to}) so the architecture shows it.`,
-          span: m.span,
-        });
       }
     }
   }

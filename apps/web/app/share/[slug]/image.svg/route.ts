@@ -39,7 +39,7 @@ export async function GET(
   if (!doc) return svgResponse(NOT_SHARED, 404, false);
   const params2 = new URL(req.url).searchParams;
   const theme = params2.get("theme") === "dark" ? "dark" : "light";
-  // ?view=<id>: one of the document's views (a sequence, flow, state machine or data model).
+  // ?view=<id>: one of the document's views (a flow or data model).
   const view = params2.get("view");
   return svgResponse(
     view ? renderViewSvg(doc.source, view, { theme, logos: LOGOS }) : renderArchSvg(doc.source, { theme, logos: LOGOS }),

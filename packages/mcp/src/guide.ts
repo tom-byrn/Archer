@@ -184,10 +184,13 @@ For a change that spans many components, use \`get_project\`/\`update_project\`.
 2. Plan the top level first: the five to nine boxes that tell the story,
    then what goes inside each (see "Keep every canvas readable"). Give
    components colors by role as you write them (see "Colors").
-3. \`create_project\` with your source. Same validation gates as update.
+3. Write a \`flow\` for each scenario that matters (the main request, the
+   sign-up, the job that runs at night): it is what the user plays to see
+   the system work (see "Write what happens as flows").
+4. \`create_project\` with your source. Same validation gates as update.
    If the result has \`hints\` (a crowded canvas, or a mostly grey
    diagram), fix them with \`update_project\`.
-4. The result includes an editor URL — share it with the user.
+5. The result includes an editor URL — share it with the user.
 
 ### Use a worked example
 1. \`list_examples\` — the worked examples from the docs, each with the
@@ -326,40 +329,89 @@ The full language specification is at the end of this guide. Key habits:
         \`\`\`
       }
 
-- **Write the important flows as sequences.** Connections say who talks
-  to whom; a \`sequence\` says in what order, for one scenario (sign-up,
-  checkout, a cache miss). Its participants are the components you
-  declared, and every call should travel on a connection (W307 warns
-  otherwise, so add the connection rather than leaving it out). The human
-  opens it as a sequence diagram and can play it back on the canvas;
-  agents read it as a test scenario:
+- **Write what happens as flows.** Connections say who talks to whom; a
+  \`flow\` says what happens, step by step, for one scenario: a sign-up, a
+  checkout, a cache miss, the life of an order. It is the one view for
+  behavior, and often the first thing a human opens: every node is a card
+  with the icon and color of the component that does it, and the flow
+  plays one step at a time. Agents read it as a test scenario:
 
-      sequence checkout "Check out" {
-        web -> orders.api @http : "POST /orders"
-        orders.api -> orders.db @sql : "INSERT order"
-        orders.api ~> order_events @queue : "order placed"
-        orders.api --> web : "201 Created"
+      flow checkout "Check out" {
+        start pay "Shopper clicks Pay" in web
+        step create "Create the order" in orders.api
+        step insert "Save the order" in orders.db
+        decision saved "Saved?" in orders.api
+        step accept "Accept the order" in orders.api
+        step announce "Publish order placed" in order_events
+        end placed "Order placed" in web {
+          color green
+        }
+        end failed "Order failed" in web {
+          color red
+        }
+
+        pay -> create @http : "POST /orders"
+        create -> insert @sql : "INSERT order"
+        insert --> saved : "row or error"
+        saved -> accept : "yes"
+        accept ~> announce @queue : "order placed"
+        accept --> placed : "201 Created"
+        saved --> failed : "no"
       }
 
-  \`->\` is a call, \`-->\` its reply, \`~>\` an async call. Group steps with
-  \`alt "…" { } else "…" { }\`, \`opt\`, \`loop\` and \`par\`, and annotate with
-  \`note over a, b "…"\`. Keep one scenario per sequence, under ~20 steps.
-- **Other views, when they carry real detail.** A \`flow\` is an activity
-  diagram (\`start\`/\`step\`/\`decision\`/\`end\` nodes \`in\` the component
-  that does them, joined by \`a -> b : "label"\`); a \`states\` block is a
-  component's state machine (\`state x initial\`, \`state y final\`,
-  \`x -> y : "event"\`); an \`entities\` block is a store's data model
-  (\`entity link { id uuid pk; slug text unique; owner_id uuid -> user.id }\`,
-  one field per line). All views share one id namespace, name components
-  by path, and hold no layout:
+  - **Nodes first, then arrows.** A node is
+    \`<kind> <id> "Name" in <component path>\`. The kinds: \`start\` (what
+    sets it off), \`step\` (something a component does), \`decision\` (a
+    question; the labels of the arrows out of it are the answers),
+    \`state\` (a status something rests in until an event moves it on),
+    \`end\` (an outcome; a flow can have several) and \`note\` (a remark,
+    tied to a node with \`--\`).
+  - **Arrows join node ids, never component paths** (E102). \`a -> b\` is
+    "then", and a call when the two nodes are done by different
+    components; \`b --> a\` is the reply; \`a ~> b\` is handed off without
+    waiting (an event, a queued job); \`a -- b\` ties a note to a node and
+    is never followed. Each takes an optional \`@type\` and \`: "label"\`.
+  - **Say who does it.** \`in\` names the most specific component that does
+    the step (\`in orders.api\`, not \`in orders\`). Leave it off only for
+    something no component does.
+  - **A reply goes to the node where the caller carries on**: a new step,
+    decision or end, not back to the node that made the call. A loop is an
+    arrow back to an earlier node, labelled with why ("retry").
+  - **Hand-offs travel on connections.** An arrow between nodes done by
+    two different components needs a connection joining them, in either
+    direction (W307 warns otherwise). Add the connection rather than
+    dropping the step: the flow found something the architecture left out.
+  - **The life of a thing is a flow too.** Write each status as a
+    \`state\` \`in\` the store that holds it, a \`start\` for what creates it,
+    \`end\`s for where it stops, and label each arrow with the event:
 
-      states order_status "Order status" of orders.db {
-        state placed initial
-        state paid
-        state shipped final
-        placed -> paid : "payment captured"
-        paid -> shipped : "label printed"
-      }
+        flow order_status "Order status" {
+          start created "Order created" in orders.api
+          state placed "Placed" in orders.db
+          state paid "Paid" in orders.db
+          end shipped "Shipped" in orders.db
+
+          created -> placed @sql : "INSERT order"
+          placed -> paid : "payment captured"
+          paid -> shipped : "label printed"
+        }
+
+  - **Write the main path's arrow first.** A flow is drawn top to bottom:
+    the first arrow out of a node carries straight on below it and the
+    others branch off to the right. Out of a decision, write the arrow
+    for the way things usually go first, then the exceptions.
+  - **Frame a phase with a group**: \`group payment "Payment" { … }\` around
+    the nodes of one phase, transaction or retry loop. One level only, and
+    arrows are written after the nodes, never inside a group.
+  - **Name nodes the way a person would say them** ("Charge the card",
+    "Paid?", "Awaiting the bank"), not after functions. A node's body takes
+    \`desc\`, \`icon\` and \`color\`; use them sparingly: \`color red\` on the
+    end where it failed, \`color green\` where it worked.
+  - One scenario per flow, about 20 nodes at most. What you would draw
+    elsewhere as a sequence diagram, an activity diagram or a state machine
+    is a flow here; \`sequence\` and \`states\` blocks don't parse.
+- **Data models, when a store's tables matter.** An \`entities\` block is a
+  store's data model, one field per line:
 
       entities orders_schema "Orders" on orders.db {
         entity order {
@@ -372,6 +424,10 @@ The full language specification is at the end of this guide. Key habits:
           email text unique
         }
       }
+
+  Flows and data models are views: they share one id namespace, name
+  components by path, and are arranged for you (leave them out of
+  \`layout\`).
 - **Use \`desc\` on every non-obvious component** — it is what humans read in
   the detail panel and what agents rely on when implementing.
 - **Add \`src\` when you know where a component lives in code** — it is how
@@ -497,12 +553,12 @@ The full language specification is at the end of this guide. Key habits:
 
 | Code | Meaning | Fix |
 | ---- | ------- | --- |
-| E001 | Syntax error | Follow the message; check fences and quotes |
-| E002 | Duplicate id in one scope (components and planes share ids), two views with one id, or a duplicate inside a view | Rename one of them |
+| E001 | Syntax error, including a \`sequence\` or \`states\` block (write a \`flow\`) | Follow the message; check fences and quotes |
+| E002 | Duplicate id in one scope (components and planes share ids), two views with one id, or a duplicate inside a view (a flow's nodes and groups share ids) | Rename one of them |
 | E003 | Duplicate payload name on one component or connection | Rename one payload |
-| E004 | More than one \`shape\`, \`icon\` or \`color\` on a component | Keep one |
-| E101 | Connection endpoint, sequence participant, lane, \`of\` or \`on\` doesn't resolve, or is a plane | Declare the component, fix the path, or use a component on the plane |
-| E102 | A flow edge, transition or entity reference names something that isn't in its view | Declare the node, state, entity or field, or fix the id |
+| E004 | More than one \`shape\`, \`icon\` or \`color\` on a component, or \`icon\` or \`color\` on a flow node | Keep one |
+| E101 | A connection endpoint, the component after a flow node's \`in\` or a data model's \`on\` doesn't resolve, or is a plane | Declare the component, fix the path, or use a component on the plane |
+| E102 | An arrow in a flow has an end that isn't a node of that flow (a component path or a group id is not one), or an entity reference names something that isn't in its model | Declare the node, entity or field, or fix the id |
 | E201 | json/yaml/table payload doesn't parse | Fix the payload content |
 | E401 | A file named by \`use\` / \`import\` doesn't exist | Create it, or fix the relative path |
 | E402 | Files use each other in a loop | Remove one of the \`use\` lines |
@@ -515,8 +571,7 @@ The full language specification is at the end of this guide. Key habits:
 | W304 | Unknown shape (warning) | Optional: use one of the shapes the message lists |
 | W305 | Unknown icon (warning) | Optional: use an icon \`list_types\` lists |
 | W306 | Unknown color (warning) | Optional: use a color \`list_types\` lists, or \`"#rrggbb"\` |
-| W307 | A call in a sequence has no connection to travel on (warning) | Add the connection (\`a -> b\`), or fix the step |
-| W308 | A state machine has no initial state (warning) | Mark one: \`state x initial\` |
+| W307 | A hand-off in a flow (an arrow between nodes done by two components) has no connection to travel on (warning) | Add the connection (\`a -> b\`), or fix the node's \`in\` |
 | W309 | A \`src\` path doesn't exist in the repository (warning, \`archer check --code\` only) | Fix the path, or remove the line if the code is gone |
 | W310 | Code imports another component's code, and no connection joins them (warning, \`archer check --code\` only) | Add the connection, or move the code to the component it belongs to |
 

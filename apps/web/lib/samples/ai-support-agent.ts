@@ -112,13 +112,30 @@ knowledge.retriever -> knowledge.vectors @sql : "similarity"
 refunds -> team @event : "needs approval"
 widget -> guardrails @http : "chat"
 
-sequence refund "Refund request" {
-  widget -> guardrails @http : "Send message"
-  guardrails -> agent @http : "Validate request"
-  agent -> refunds @mcp : "Create refund"
-  refunds --> agent : "Return confirmation"
-  agent --> guardrails : "Check reply"
-  guardrails --> widget : "Stream reply"
+flow refund "Refund request" {
+  start ask "Customer asks for a refund" in widget
+  step screen "Screen the message" in guardrails
+  step decide "Work out what to do" in agent
+  decision allowed "Allowed without approval?" in refunds {
+    desc "Up to $50, inside the return window."
+  }
+  step issue "Issue the refund" in refunds
+  step hold "Hold the refund" in refunds
+  state pending "Waiting for a person" in team
+  step reply "Write the reply" in agent
+  step review "Check the reply" in guardrails
+  end answered "Reply in the chat" in widget
+
+  ask -> screen @http : "chat"
+  screen -> decide @http : "safe to answer"
+  decide -> allowed @mcp : "create_refund"
+  allowed -> issue : "yes"
+  allowed -> hold : "no"
+  hold ~> pending @event : "needs approval"
+  issue --> reply : "refunded"
+  hold --> reply : "waiting for approval"
+  reply --> review : "draft"
+  review --> answered : "stream reply"
 }
 
 layout {

@@ -49,11 +49,8 @@ import {
   type ComponentNode,
   type PlaneNode,
   type Shape,
-  addSequence,
-  messageConnection,
-  pathToString,
-  sequenceMessages,
-  stepsFromConnections,
+  addFlowFromConnections,
+  flowStart,
   addView,
   allViews,
   findView,
@@ -117,21 +114,13 @@ import { EditorTour } from "./Tour";
 import { LogoProvider } from "./logos";
 import { Explorer } from "./Explorer";
 import { Palette } from "./Palette";
-import { SequenceNavContext, type SequenceNav } from "./InSequences";
-import { SequenceInspector } from "./SequenceInspector";
-import { SequenceView } from "./SequenceView";
-import { FlowPlaybackBar, PlaybackBar } from "./PlaybackBar";
+import { ViewNavContext, type ViewNav } from "./InFlows";
+import { FlowCanvas } from "./FlowCanvas";
+import { FlowInspector } from "./FlowInspector";
 import { NewViewDialog, ViewSwitcher, type EditorView, type NewViewRequest } from "./ViewSwitcher";
 import { VIEW_ICONS } from "./viewKinds";
 import { ViewCanvas } from "./ViewCanvas";
-import {
-  flowStart,
-  playbackMotion,
-  playbackSpotlight,
-  type FlowPlayback,
-  type PlaybackStep,
-  type SequencePlayback,
-} from "@/lib/playback";
+import type { FlowPlayback } from "@/lib/playback";
 import type { LinkState, TraceDirection } from "@/lib/deepLink";
 import { reach, reachCount, withHolders } from "@/lib/reach";
 import { linkReveal, linkTo, useDeepLink } from "@/lib/useDeepLink";
@@ -202,9 +191,7 @@ const EMPTY_DOC = (like: ArchDoc): ArchDoc => ({
   components: [],
   planes: [],
   connections: [],
-  sequences: [],
   flows: [],
-  machines: [],
   models: [],
   layout: [],
   viewLayout: [],
@@ -282,6 +269,8 @@ interface EditorActions {
   toggleEditMode: () => void;
   paletteOpen: boolean;
   hasSelection: boolean;
+  /** A view is open: the architecture's shortcuts stay off. */
+  inView: boolean;
   togglePalette: () => void;
   find: () => void;
   undo: () => void;
@@ -456,23 +445,21 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   /**
    * What the selected component reaches, what reaches it, or both, lit on
    * the canvas (lib/reach.ts). Ends when the selection moves to something
-   * else, on Esc, and when playback starts.
+   * else and on Esc.
    */
   const [trace, setTrace] = useState<Trace | null>(null);
   const [focus, setFocus] = useState<string[]>([]);
-  /** The architecture canvas, or one of the document's sequences. */
+  /** The architecture canvas, or one of the document's views. */
   const [view, setView] = useState<EditorView>({ kind: "architecture" });
-  /** The selected step of the open sequence (its address key). */
+  /** What is selected in the open view (a key: lib/viewKeys.ts). */
   const [stepSel, setStepSel] = useState<string | null>(null);
-  /** A view's inspector (sequence, flow, state machine, data model) is shown; hiding it widens the diagram. */
+  /** A view's inspector (flow, data model) is shown; hiding it widens the diagram. */
   const [viewPanel, setViewPanel] = useState(true);
   // Picking something in a view brings its inspector back, like the architecture's does.
   useEffect(() => {
     if (stepSel !== null) setViewPanel(true);
   }, [stepSel]);
-  /** A sequence playing on the architecture: which, and the index of the message it's on. */
-  const [playback, setPlayback] = useState<SequencePlayback | null>(null);
-  /** A flow playing on the architecture: the nodes stepped through so far. */
+  /** A flow playing, on its own canvas: the nodes stepped through so far. */
   const [flowPlay, setFlowPlay] = useState<FlowPlayback | null>(null);
   /** "New view…" is open, starting on this kind. */
   const [newView, setNewView] = useState<ViewKind | null>(null);
@@ -537,22 +524,13 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
     [focus, derived],
   );
 
-  // The sequence open, or playing; one that stopped resolving (deleted,
-  // renamed) falls back to the architecture.
+  // The view open; one that stopped resolving (deleted, renamed) falls back
+  // to the architecture.
   const openRef = view.kind === "architecture" ? undefined : findView(derived.doc, view.id);
-  const openSequence =
-    openRef?.kind === "sequence" ? derived.doc.sequences.find((q) => q.id === openRef.node.id) : undefined;
-  /** A flow, state machine or data model open. */
-  const openGraph =
-    openRef?.kind === "flow"
-      ? { kind: "flow" as const, node: derived.doc.flows.find((f) => f.id === openRef.node.id)! }
-      : openRef?.kind === "states"
-        ? { kind: "states" as const, node: derived.doc.machines.find((m) => m.id === openRef.node.id)! }
-        : openRef?.kind === "entities"
-          ? { kind: "entities" as const, node: derived.doc.models.find((m) => m.id === openRef.node.id)! }
-          : undefined;
+  const openFlow = openRef?.kind === "flow" ? derived.doc.flows.find((f) => f.id === openRef.node.id) : undefined;
+  const openModel = openRef?.kind === "entities" ? derived.doc.models.find((m) => m.id === openRef.node.id) : undefined;
   /** An open view has an inspector on the right (not on the landing page's embedded editor). */
-  const viewInspector = !preview && !!(openSequence || openGraph);
+  const viewInspector = !preview && !!(openFlow || openModel);
   const viewPanelShown = viewPanel && !(panel && stored);
   const toggleViewPanel = () => {
     // The activity panel takes the same column: asking for the view's panel closes it.
@@ -564,82 +542,36 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   // A view that stopped resolving (deleted, renamed in the code) falls back to
   // the architecture; one whose kind changed in the code follows it.
   const liveView: EditorView = openRef ? { kind: openRef.kind, id: openRef.node.id } : { kind: "architecture" };
-  const playing = playback ? derived.doc.sequences.find((q) => q.id === playback.id) : undefined;
-  const playMessage = playing && playback ? sequenceMessages(playing)[playback.step] : undefined;
-  const playingFlow = flowPlay ? derived.doc.flows.find((f) => f.id === flowPlay.id) : undefined;
-  /** The step playing on the architecture, if any: a flow's node or a sequence's message. */
-  const playStep = useMemo((): PlaybackStep | null => {
-    if (playingFlow && flowPlay) return { kind: "flow", flow: playingFlow, path: flowPlay.path };
-    if (playing && playback) return { kind: "sequence", sequence: playing, step: playback.step };
-    return null;
-  }, [playingFlow, flowPlay, playing, playback]);
-  /** What the canvas shows for it: the connection that fills in and the receiver it reaches. */
-  const playMotion = useMemo(
-    () => (playStep ? playbackMotion(derived.doc, playStep) : null),
-    [playStep, derived.doc],
-  );
-  /** While playing: the participants and everything they sit in, so the rest fades. */
-  const playNodes = useMemo(() => (playStep ? playbackSpotlight(playStep) : null), [playStep]);
-  /** The open sequence's calls that no connection carries (W307), by address key. */
-  const warnedSteps = useMemo(() => {
-    const out = new Set<string>();
-    if (!openSequence) return out;
-    const paths = componentPaths(derived.doc);
-    for (const m of sequenceMessages(openSequence)) {
-      const { from, to, arrow } = m.step;
-      if (arrow === "-->" || pathToString(from) === pathToString(to)) continue;
-      if (!paths.has(pathToString(from)) || !paths.has(pathToString(to))) continue;
-      if (messageConnection(derived.doc.connections, m.step) === -1) out.add(m.address.join("."));
-    }
-    return out;
-  }, [openSequence, derived.doc]);
-
   const goToView = useCallback((next: EditorView) => {
     if (preview) setSel(NONE);
     setView(next);
     setStepSel(null);
-    setPlayback(null);
     setFlowPlay(null);
   }, [preview]);
-  /** Play a flow on the architecture, from its start (or what nothing leads to). */
+  /** Play a flow on its own canvas, from its start (or what nothing leads to). */
   const playFlow = useCallback(
     (id: string) => {
       const flow = derived.doc.flows.find((f) => f.id === id);
       const first = flow && flowStart(flow);
       if (!first) return;
-      setView({ kind: "architecture" });
-      setFocus([]);
-      setSel(NONE);
+      setView({ kind: "flow", id });
       setStepSel(null);
-      setPlayback(null);
       setFlowPlay({ id, path: [first], playing: true });
     },
     [derived.doc.flows],
   );
-  const sequenceNav: SequenceNav = useMemo(
+  const viewNav: ViewNav = useMemo(
     () => ({
-      open: (id, step) => {
+      open: (id, key) => {
         const ref = findView(derived.doc, id);
         if (!ref) return;
-        const seq = derived.doc.sequences.find((q) => q.id === id);
         setView({ kind: ref.kind, id });
-        setPlayback(null);
-        const m = seq && step !== undefined ? sequenceMessages(seq).find((x) => x.number === step) : undefined;
-        setStepSel(m ? m.address.join(".") : null);
-      },
-      play: (id, step) => {
-        const seq = derived.doc.sequences.find((q) => q.id === id);
-        if (!seq || sequenceMessages(seq).length === 0) return;
-        const i = step === undefined ? 0 : Math.max(0, sequenceMessages(seq).findIndex((x) => x.number === step));
-        setView({ kind: "architecture" });
-        setFocus([]);
-        setSel(NONE);
-        setStepSel(null);
         setFlowPlay(null);
-        setPlayback({ id, step: i, playing: true });
+        setStepSel(key ?? null);
       },
+      play: playFlow,
     }),
-    [derived.doc],
+    [derived.doc, playFlow],
   );
 
   // Diff mode: the doc to draw plus per-path/per-connection statuses.
@@ -895,8 +827,8 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   useEffect(() => {
     if (pickerFor !== null && pickerFor.path !== selectedId) setPickerFor(null);
     if (spotlight !== null && spotlight.path !== selectedId) setSpotlight(null);
-    if (trace !== null && (trace.path !== selectedId || playStep !== null)) setTrace(null);
-  }, [pickerFor, spotlight, trace, selectedId, playStep]);
+    if (trace !== null && trace.path !== selectedId) setTrace(null);
+  }, [pickerFor, spotlight, trace, selectedId]);
   /** The one component selected, if that's what is. */
   const single = liveSelection?.kind === "component" ? liveSelection.path : null;
   const pickerOpened = useCallback(() => setPickerFor(null), []);
@@ -1037,6 +969,8 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
         return;
       }
       if (!a.editable) return;
+      // A view has its own keys; only undo and redo reach it from here.
+      if (a.inView && !(mod && key === "z")) return;
       if (mod && key === "z") {
         e.preventDefault();
         if (e.shiftKey) a.redo();
@@ -1065,7 +999,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       isTyping(e.target) || (window.getSelection()?.toString() ?? "") !== "";
     const onCopy = (e: ClipboardEvent) => {
       const a = actions.current;
-      if (!a || a.paletteOpen || textCopy(e)) return;
+      if (!a || a.paletteOpen || a.inView || textCopy(e)) return;
       const text = a.copyText();
       if (text === null) return;
       e.clipboardData?.setData("text/plain", text);
@@ -1075,7 +1009,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
     };
     const onPaste = (e: ClipboardEvent) => {
       const a = actions.current;
-      if (!a || !a.editable || a.paletteOpen || isTyping(e.target)) return;
+      if (!a || !a.editable || a.paletteOpen || a.inView || isTyping(e.target)) return;
       const fragment = parseFragment(e.clipboardData?.getData("text/plain") ?? "");
       if (!fragment) return;
       e.preventDefault();
@@ -1148,9 +1082,9 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   // Lit only while the list it was picked from shows (the form doesn't list connections).
   const spotlit = spotlight !== null && spotlight.path === selectedPath && !editing ? spotlight.key : null;
   // The trace shows on the architecture canvas of the document itself (not
-  // over a diff), from the component still selected, with nothing playing.
+  // over a diff), from the component still selected.
   const liveTrace =
-    trace !== null && trace.path === single && playStep === null && diff === null && liveView.kind === "architecture"
+    trace !== null && trace.path === single && diff === null && liveView.kind === "architecture"
       ? trace
       : null;
   const traced = useMemo(
@@ -1163,7 +1097,6 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
    * Playback and a trace share the canvas, so playback stops.
    */
   const traceFrom = (path: string, direction: TraceDirection | null) => {
-    setPlayback(null);
     setFlowPlay(null);
     setTrace(direction ? { path, direction } : null);
     if (direction) revealLink({ focus: liveFocus, selected: { kind: "component", path }, trace: direction });
@@ -1175,13 +1108,12 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   };
   /** Connections the canvas draws picked out: the trace's, and the one picked in the inspector's list. */
   const litEdges = useMemo((): ReadonlySet<string> | null => {
-    if (playMotion) return null;
     if (!traced) return spotlit ? new Set([spotlit]) : null;
     return spotlit ? new Set([...traced.connections, spotlit]) : traced.connections;
-  }, [playMotion, traced, spotlit]);
+  }, [traced, spotlit]);
   const litNodes = useMemo(
-    () => playNodes ?? (traced ? withHolders(traced.components) : null),
-    [playNodes, traced],
+    () => (traced ? withHolders(traced.components) : null),
+    [traced],
   );
 
   // Where the reader is, kept in the URL's hash: a view, or a canvas with
@@ -1205,7 +1137,6 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
     const ref = link.view ? findView(derived.doc, link.view) : undefined;
     setView(ref ? { kind: ref.kind, id: ref.node.id } : { kind: "architecture" });
     setStepSel(null);
-    setPlayback(null);
     setFlowPlay(null);
     setDiffView(null);
     setFocus((f) => (f.join(".") === link.focus.join(".") ? f : link.focus));
@@ -1448,7 +1379,6 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   };
   const escape = () => {
     if (menu) setMenu(null);
-    else if (playback) setPlayback(null);
     else if (flowPlay) setFlowPlay(null);
     else if (liveView.kind !== "architecture") {
       if (stepSel !== null) setStepSel(null);
@@ -1465,12 +1395,11 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
     [liveSel.nodes, derived.doc],
   );
 
-  /** "New sequence…": a sequence, seeded from the selected components' connections when asked, opened. */
+  /** "New view…": a flow (seeded from the selected components' connections when asked) or a data model, opened. */
   const createView = (req: NewViewRequest) => {
     const id = mutateWith((d) => {
-      if (req.kind === "sequence") {
-        const steps = req.fromSelection ? stepsFromConnections(d, liveSel.nodes.map((p) => p.split("."))) : [];
-        const r = addSequence(d, { name: req.name, steps });
+      if (req.kind === "flow" && req.fromSelection) {
+        const r = addFlowFromConnections(d, { name: req.name }, newViewSelection);
         return { doc: r.doc, value: r.id };
       }
       const r = addView(d, req.kind, { name: req.name, ...(req.subject ? { subject: req.subject } : {}) });
@@ -1485,6 +1414,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
     toggleEditMode,
     paletteOpen: palette !== null,
     hasSelection: selCount > 0,
+    inView: liveView.kind !== "architecture",
     togglePalette: () => {
       addAt.current = null;
       setPalette((p) => (p ? null : "all"));
@@ -1551,7 +1481,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       ? [{ label: selCount > 1 ? "Re-layout selection" : "Re-layout inside", icon: <Icon.Layout />, onSelect: relayoutSelection }]
       : []),
     ...(selCount > 1
-      ? [{ label: "New sequence from these…", hint: "Their connections, as first steps", icon: <Icon.Sequence />, onSelect: () => setNewView("sequence") }]
+      ? [{ label: "New flow from these…", hint: "Their connections, as first steps", icon: <Icon.Flow />, onSelect: () => setNewView("flow") }]
       : []),
     "separator",
     {
@@ -1766,12 +1696,10 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       .flatMap((v) => {
         const KindIcon = VIEW_ICONS[v.kind];
         return [
-          { id: `view:${v.node.id}`, label: `Open ${VIEW_LABELS[v.kind].one}: ${v.node.name ?? v.node.id}`, keywords: "view diagram sequence flow activity state machine data model entities", icon: <KindIcon />, run: () => goToView({ kind: v.kind, id: v.node.id }) },
-          ...(v.kind === "sequence"
-            ? [{ id: `play:${v.node.id}`, label: `Play ${v.node.name ?? v.node.id} on the architecture`, keywords: "sequence playback animate", icon: <Icon.Play />, run: () => sequenceNav.play(v.node.id) }]
-            : v.kind === "flow"
-              ? [{ id: `play:${v.node.id}`, label: `Play ${v.node.name ?? v.node.id} on the architecture`, keywords: "flow playback animate", icon: <Icon.Play />, run: () => playFlow(v.node.id) }]
-              : []),
+          { id: `view:${v.node.id}`, label: `Open ${VIEW_LABELS[v.kind].one}: ${v.node.name ?? v.node.id}`, keywords: "view diagram flow sequence process steps states data model entities", icon: <KindIcon />, run: () => goToView({ kind: v.kind, id: v.node.id }) },
+          ...(v.kind === "flow"
+            ? [{ id: `play:${v.node.id}`, label: `Play ${v.node.name ?? v.node.id}`, keywords: "flow playback animate walk through", icon: <Icon.Play />, run: () => playFlow(v.node.id) }]
+            : []),
         ];
       }),
     ...(liveView.kind !== "architecture"
@@ -1779,10 +1707,8 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       : []),
     ...(editable
       ? [
-          { id: "new-sequence", label: "New sequence…", keywords: "sequence diagram scenario plantuml", icon: <Icon.Sequence />, run: () => setNewView("sequence") },
-          { id: "new-flow", label: "New flow…", keywords: "activity diagram process plantuml", icon: <Icon.Flow />, run: () => setNewView("flow") },
-          { id: "new-states", label: "New state machine…", keywords: "states lifecycle plantuml", icon: <Icon.States />, run: () => setNewView("states") },
-          { id: "new-entities", label: "New data model…", keywords: "entities schema er erd tables plantuml", icon: <Icon.Entities />, run: () => setNewView("entities") },
+          { id: "new-flow", label: "New flow…", keywords: "sequence process steps decisions states lifecycle scenario", icon: <Icon.Flow />, run: () => setNewView("flow") },
+          { id: "new-entities", label: "New data model…", keywords: "entities schema er erd tables", icon: <Icon.Entities />, run: () => setNewView("entities") },
         ]
       : []),
     { id: "find", label: "Find a component", keywords: "search go to jump", icon: <Icon.Search />, shortcut: `${MOD}F`, run: () => openPalette("find") },
@@ -1879,7 +1805,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
   const viewingRevisionId = diffView?.kind === "revision" ? diffView.id : null;
 
   return (
-    <SequenceNavContext.Provider value={sequenceNav}>
+    <ViewNavContext.Provider value={viewNav}>
     <div className={cx("arch-editor flex h-dvh flex-col bg-bg", !preview && "overscroll-none")}>
       <header className="flex h-11 md:h-14 shrink-0 items-center gap-1 border-b border-line bg-surface px-2 md:px-4">
         {!codeOpen && !panel && (
@@ -1921,7 +1847,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
           view={liveView}
           doc={derived.doc}
           onChange={goToView}
-          onNew={editable ? () => setNewView("sequence") : undefined}
+          onNew={editable ? () => setNewView("flow") : undefined}
         />
         {!stored && <span className="hidden md:contents"><Chip className="ml-1 shrink-0">{preview ? "View only" : "Sandbox"}</Chip></span>}
         <IconButton
@@ -2164,30 +2090,32 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               view={openRef}
               selected={stepSel}
               onSelect={setStepSel}
-              onPlay={() => openRef.kind === "sequence" ? sequenceNav.play(openRef.node.id) : playFlow(openRef.node.id)}
+              resolveType={resolveType}
+              walk={openFlow && flowPlay?.id === openFlow.id ? flowPlay : null}
+              onWalk={(w) => setFlowPlay(w && openFlow ? { id: openFlow.id, ...w } : null)}
             />
-          ) : openSequence ? (
-            <SequenceView
+          ) : openFlow ? (
+            <FlowCanvas
+              key={openFlow.id}
               doc={derived.doc}
-              sequence={openSequence}
+              flow={openFlow}
               selected={stepSel}
               onSelect={setStepSel}
-              warned={warnedSteps}
               mutateWith={mutateWith}
               readOnly={!editable}
-              onPlay={() => sequenceNav.play(openSequence.id)}
-              onError={notify}
+              resolveType={resolveType}
+              walk={flowPlay?.id === openFlow.id ? flowPlay : null}
+              onWalk={(w) => setFlowPlay(w ? { id: openFlow.id, ...w } : null)}
             />
-          ) : openGraph ? (
+          ) : openModel ? (
             <ViewCanvas
-              key={openGraph.node.id}
+              key={openModel.id}
               doc={derived.doc}
-              view={openGraph}
+              model={openModel}
               selected={stepSel}
               onSelect={setStepSel}
               mutateWith={mutateWith}
               readOnly={!editable}
-              onPlay={openGraph.kind === "flow" ? () => playFlow(openGraph.node.id) : undefined}
             />
           ) : (
           <>
@@ -2390,10 +2318,8 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
               readOnly={!editable}
               highlightedEdges={litEdges}
               spotlightNodes={litNodes}
-              playback={playMotion}
               embedded={!!preview}
               inspecting={inspecting}
-              fitBottom={preview && playStep ? 104 : 0}
             />
             {liveTrace && (
               <TraceBar
@@ -2404,60 +2330,33 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
                 onClose={() => setTrace(null)}
               />
             )}
-            {playingFlow && flowPlay && (
-              <FlowPlaybackBar
-                doc={derived.doc}
-                flow={playingFlow}
-                path={flowPlay.path}
-                playing={flowPlay.playing}
-                onPath={(path) => setFlowPlay((p) => (p ? { ...p, path } : p))}
-                onPlayingChange={(on) => setFlowPlay((p) => (p ? { ...p, playing: on } : p))}
-                onOpen={() => {
-                  const last = flowPlay.path[flowPlay.path.length - 1];
-                  goToView({ kind: "flow", id: playingFlow.id });
-                  if (last) setStepSel(`n:${last}`);
-                }}
-                onClose={() => setFlowPlay(null)}
-              />
-            )}
-            {playing && playback && (
-              <PlaybackBar
-                doc={derived.doc}
-                sequence={playing}
-                step={playback.step}
-                playing={playback.playing}
-                onStep={(step) => setPlayback((p) => (p ? { ...p, step } : p))}
-                onPlayingChange={(on) => setPlayback((p) => (p ? { ...p, playing: on } : p))}
-                onOpen={() => sequenceNav.open(playing.id, playMessage?.number)}
-                onClose={() => setPlayback(null)}
-              />
-            )}
           </div>
           </>
           )}
         </main>
-        {preview && openRef ? null : openRef && !(panel && stored) && !viewPanel ? null : openSequence && !(panel && stored) ? (
-          <SequenceInspector
-            key={openSequence.id}
+        {preview && openRef ? null : openRef && !(panel && stored) && !viewPanel ? null : openFlow && !(panel && stored) ? (
+          <FlowInspector
+            key={openFlow.id}
             doc={derived.doc}
-            sequence={openSequence}
+            flow={openFlow}
             selected={stepSel}
             onSelect={setStepSel}
             mutate={mutate}
             readOnly={!editable}
+            resolveType={resolveType}
             onShowConnection={(key) => {
               goToView({ kind: "architecture" });
               setFocus([]);
               setSel({ nodes: [], edges: [key] });
             }}
-            onPlay={(from) => sequenceNav.play(openSequence.id, from)}
+            onPlay={() => playFlow(openFlow.id)}
             onDeleted={() => goToView({ kind: "architecture" })}
           />
-        ) : openGraph && !(panel && stored) ? (
+        ) : openModel && !(panel && stored) ? (
           <ViewInspector
-            key={openGraph.node.id}
+            key={openModel.id}
             doc={derived.doc}
-            view={openGraph}
+            model={openModel}
             selected={stepSel}
             onSelect={setStepSel}
             mutate={mutate}
@@ -2576,7 +2475,7 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
       )}
       <NewViewDialog
         open={newView !== null}
-        initialKind={newView ?? "sequence"}
+        initialKind={newView ?? "flow"}
         onClose={() => setNewView(null)}
         doc={derived.doc}
         selected={newViewSelection}
@@ -2606,6 +2505,6 @@ function EditorView({ initialSource, library, session, tour }: EditorProps) {
         />
       )}
     </div>
-    </SequenceNavContext.Provider>
+    </ViewNavContext.Provider>
   );
 }

@@ -33,21 +33,21 @@ const PREAMBLE = `# This is an Archer architecture document — a complete, mach
 #   A connection may carry its own payload blocks in a \`{ ... }\` body — the
 #   message schema on a queue, the request shape on an API call. Implement the
 #   edge exactly as those payloads describe it.
-# - \`sequence <id> "Name" { ... }\` is one scenario, step by step: the order
-#   in which components exchange messages. \`a -> b\` is a call, \`b --> a\` its
-#   reply, \`a ~> b\` a call nobody waits on; each has an optional \`@type\` and
-#   \`: "label"\`. \`alt "x" { } else "y" { }\`, \`opt\`, \`loop\` and \`par\` group
-#   steps that run conditionally, repeatedly or concurrently, and
-#   \`note over a, b "…"\` is a remark. Calls travel on the connections above.
-#   Implement each sequence as written, and treat it as an end-to-end test
-#   scenario: it is behavior the system must have.
-# - \`flow <id> "Name" { ... }\` is an activity diagram: \`start\`, \`step\`,
-#   \`decision\` and \`end\` nodes, each \`in\` the component that does it, joined
-#   by \`a -> b : "label"\` (a decision's labels are its outcomes). Implement
-#   the process it describes.
-# - \`states <id> "Name" of <component> { ... }\` is a state machine: the
-#   \`state\`s that component moves through (one \`initial\`, any \`final\`) and
-#   \`a -> b : "event"\` transitions. Enforce exactly these transitions.
+# - \`flow <id> "Name" { ... }\` is one scenario, step by step: what happens,
+#   who does it, what is decided, where things wait and how it ends. Its nodes
+#   are \`start\` (what sets it off), \`step\` (something a component does),
+#   \`decision\` (a question; each arrow out is an answer), \`state\` (where
+#   things rest until something happens), \`end\` (an outcome) and \`note\` (a
+#   remark), each with an id, an optional "Name" and \`in <component>\` for
+#   who does it. \`group <id> "Name" { ... }\` titles a part of the flow.
+#   Arrows join nodes by id: \`a -> b\` then (a call, when it crosses to
+#   another component), \`b --> a\` back with an answer, \`a ~> b\` handed off
+#   without waiting (an event, a queued job), \`a -- b\` tied to it but never
+#   followed; each takes an optional \`@type\` and \`: "label"\` (a decision's
+#   labels are its answers, a state's the events that leave it). Hand-offs
+#   between components travel on the connections above. Implement each flow
+#   as written, and treat it as an end-to-end test scenario: it is behavior
+#   the system must have.
 # - \`entities <id> "Name" on <component> { ... }\` is a data model of that
 #   store: \`entity\` blocks of \`field type [pk] [unique] [optional]\`, with
 #   \`-> entity[.field]\` for a reference. Build the schema from it.

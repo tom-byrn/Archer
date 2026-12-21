@@ -66,13 +66,13 @@ describe("parts", () => {
     const add = await mcp.call("update_part", {
       project_id,
       view: "order",
-      source: "sequence order \"Order\" {\n  web -> api\n  api -> db\n}",
+      source: 'flow order "Order" {\n  start buy "Buy" in web\n  step save "Save the order" in api\n  step insert "Insert the row" in db\n\n  buy -> save\n  save -> insert\n}',
     });
     expect(add.isError, add.text).toBe(false);
     const read = await mcp.call("get_part", { project_id, view: "order" });
-    expect(read.json).toMatchObject({ view: "order", kind: "sequence", version: add.json.version });
+    expect(read.json).toMatchObject({ view: "order", kind: "flow", version: add.json.version });
     const outline = await mcp.call("get_outline", { project_id });
-    expect(outline.json.outline).toMatch(/\n\nsequence order "Order"$/);
+    expect(outline.json.outline).toMatch(/\n\nflow order "Order"$/);
   });
 
   it("wants exactly one of path and view", async () => {
@@ -103,7 +103,7 @@ describe("parts", () => {
   });
 
   it("keeps a renamed component where it was, and says which views changed", async () => {
-    const ex = EXAMPLES.find((e) => e.slug === "sequences")!;
+    const ex = EXAMPLES.find((e) => e.slug === "flows")!;
     const id = (await mcp.call("create_project", { source: ex.source })).json.id;
     const at = async (p: string) => layoutMap(parse((await mcp.call("get_project", { project_id: id })).json.source).doc).get(p)?.at;
     const was = await at("cache");

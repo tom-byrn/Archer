@@ -6,9 +6,9 @@ description: Keep a repository's Archer architecture file (.arch) true to its co
 # Archer
 
 An `.arch` file is an Archer architecture document: components nested to any
-depth, the connections between them, and views (sequences, flows, state
-machines, data models). The canvas at tryarcher.dev is drawn from it. Keep it
-true to the code, in the same commit as the code.
+depth, the connections between them, and views: flows (what happens, step by
+step, for one scenario) and data models. The canvas at tryarcher.dev is drawn
+from it. Keep it true to the code, in the same commit as the code.
 
 Run the CLI as `archer`, or as `npx -y archerctl` when it isn't installed.
 `check` and `fmt` need no sign-in.
@@ -29,8 +29,8 @@ something it names:
   provider;
 - a connection: a call, query, message or import from one component to another;
 - a `src` path: where a component's code lives;
-- a view: a scenario a `sequence` or `flow` walks through, the states of a
-  `states` block, the tables and fields of an `entities` block.
+- a view: a scenario a `flow` walks through (its steps, decisions and
+  states), the tables and fields of an `entities` block.
 
 Leave it alone for work inside one component: a bug fix, a refactor, a new
 function in an existing module. Match the document's level of detail: if it
@@ -51,16 +51,19 @@ The mistakes agents make:
    the root: `orders.api -> orders.db @sql`. A `plane` is never part of a path
    and never a connection end. Every endpoint must be declared (`E101`).
 3. **Renames ripple.** Renaming or moving a component changes its path.
-   Update every connection and every view that names it (sequence steps, flow
-   `in` lanes, `states … of`, `entities … on`), in every file. Search for the
-   old path before you finish.
+   Update every connection and every view that names it (a flow node's
+   `in <path>`, `entities … on <path>`), in every file. Search for the old
+   path before you finish.
 4. **`src` is where the component is implemented:** a repo-relative folder or
    file, one `src` line per place (`src "apps/api/src/billing"`). Not the
    libraries and helpers it imports. When you move code, move its `src`.
-5. **Views come after the connections** and name components by path. Every
-   call in a `sequence` must travel on a declared connection (`W307`): add the
-   connection rather than drop the step. A `states` block needs one
-   `state <id> initial` (`W308`).
+5. **Flows come after the connections.** Nodes first
+   (`step charge "Charge the card" in stripe`; also `start`, `decision`,
+   `state`, `end`, `note`), then arrows between node ids, never component
+   paths: `->` then, `-->` reply, `~>` async, `--` a note's tie. An arrow
+   between nodes done by two components must travel on a declared connection
+   (`W307`): add the connection rather than drop the step. `sequence` and
+   `states` blocks don't parse; write a `flow`.
 6. **Several files.** `use "./billing/billing.arch"` in a component's body
    keeps its inside in that file, where paths are relative to it
    (`checkout -> ledger`). A connection that leaves it goes in the file above,

@@ -8,14 +8,13 @@ import {
   type PayloadFormat,
   type PayloadNode,
   type PlaneNode,
-  type FragmentKind,
-  type MessageArrow,
-  type MessageStep,
-  type SequenceNode,
-  type StepNode,
-  FRAGMENT_KINDS,
+  FLOW_ARROWS,
   FLOW_NODE_KINDS,
   type EntityField,
+  type FlowArrow,
+  type FlowEdgeDecl,
+  type FlowNode,
+  type FlowNodeDecl,
   type FlowNodeKind,
   type ViewKind,
   type ViewNode,
@@ -43,8 +42,8 @@ import {
   planePathOf,
 } from "./layout";
 import { isColor } from "./colors";
-import { allViews, findView, remapViewPaths, viewsOf } from "./views";
-import { stepAt, stepList, type StepAddress, type StepSlot } from "./sequence";
+import { allViews, findView, placeableIds, remapViewPaths, viewsOf } from "./views";
+import { isWalkable } from "./flow";
 
 /**
  * Pure AST transforms — the single mutation path for every canvas edit.
@@ -827,9 +826,7 @@ export function extractFragment(doc: ArchDoc, paths: Paths): ArchDoc {
     components: [],
     planes: [],
     connections: [],
-    sequences: [],
     flows: [],
-    machines: [],
     models: [],
     layout: [],
     viewLayout: [],
@@ -1216,9 +1213,7 @@ export function relayoutComponents(doc: ArchDoc, paths: Paths): ArchDoc {
       connections: laid.connections
         .filter((c) => under(c.source) && under(c.target))
         .map((c) => ({ ...clone(c), source: strip(c.source), target: strip(c.target) })),
-      sequences: [],
       flows: [],
-      machines: [],
       models: [],
       layout: [],
       viewLayout: [],
@@ -1284,313 +1279,7 @@ export function duplicateComponents(
   );
 }
 
-/* ------------------------------------------------------------ Sequences */
-
-const sequenceIn = (doc: ArchDoc, id: string): SequenceNode => {
-  const seq = doc.sequences.find((q) => q.id === id);
-  if (!seq) throw new Error(`No sequence '${id}'.`);
-  return seq;
-};
-
-const listIn = (seq: SequenceNode, list: StepAddress): StepNode[] => {
-  const steps = stepList(seq, list);
-  if (!steps) throw new Error(`No step list at [${list.join(", ")}] in sequence '${seq.id}'.`);
-  return steps;
-};
-
-/** A message's ends must be components: sequences, like connections, never auto-create one. */
-const checkMessage = (doc: ArchDoc, m: Pick<MessageStep, "from" | "to">): void => {
-  for (const p of [m.from, m.to]) {
-    const key = pathToString(p);
-    if (componentPaths(doc).has(key)) continue;
-    throw new Error(
-      planePaths(doc).has(key)
-        ? `'${key}' is a plane: only components take part in sequences.`
-        : `No component '${key}'.`,
-    );
-  }
-};
-
-const checkStep = (doc: ArchDoc, step: StepNode): void => {
-  if (step.kind === "message") checkMessage(doc, step);
-  else if (step.kind === "note") step.over.forEach((p) => checkMessage(doc, { from: p, to: p }));
-  else {
-    if (!FRAGMENT_KINDS.includes(step.fragment)) throw new Error(`Unknown fragment '${step.fragment}'.`);
-    if (step.branches.length === 0) throw new Error("A fragment needs at least one branch.");
-    if (step.branches.length > 1 && step.fragment !== "alt" && step.fragment !== "par")
-      throw new Error(`Only alt and par take else branches.`);
-    step.branches.forEach((b) => b.steps.forEach((x) => checkStep(doc, x)));
-  }
-};
-
-export interface AddSequenceOptions {
-  id?: string;
-  name?: string;
-  steps?: StepNode[];
-}
-
-/** Add a sequence at the end of the document's list. Returns its id. */
-export function addSequence(doc: ArchDoc, opts: AddSequenceOptions = {}): { doc: ArchDoc; id: string } {
-  const taken = new Set(allViews(doc).map((v) => v.node.id));
-  const id = opts.id ?? uniqueId(taken, opts.name ?? "sequence");
-  if (!NAME_RE.test(id)) throw new Error(`Invalid id '${id}' (need snake_case).`);
-  if (taken.has(id)) throw new Error(`Duplicate view id '${id}'.`);
-  const steps = structuredClone(opts.steps ?? []);
-  steps.forEach((x) => checkStep(doc, x));
-  const next = clone(doc);
-  next.sequences.push({
-    kind: "sequence",
-    id,
-    ...(opts.name !== undefined ? { name: opts.name } : {}),
-    steps,
-    span: ZERO_SPAN,
-  });
-  return { doc: next, id };
-}
-
-export function removeSequence(doc: ArchDoc, id: string): ArchDoc {
-  sequenceIn(doc, id);
-  const next = clone(doc);
-  next.sequences = next.sequences.filter((q) => q.id !== id);
-  return next;
-}
-
-export interface SequenceMeta {
-  /** A new id (snake_case, unique among sequences). */
-  id?: string;
-  /** null clears it (the id is shown instead). */
-  name?: string | null;
-}
-
-export function setSequenceMeta(doc: ArchDoc, id: string, meta: SequenceMeta): ArchDoc {
-  const next = clone(doc);
-  const seq = sequenceIn(next, id);
-  if (meta.id !== undefined && meta.id !== id) {
-    if (!NAME_RE.test(meta.id)) throw new Error(`Invalid id '${meta.id}' (need snake_case).`);
-    if (findView(next, meta.id)) throw new Error(`Duplicate view id '${meta.id}'.`);
-    seq.id = meta.id;
-  }
-  if (meta.name === null || meta.name === "") delete seq.name;
-  else if (meta.name !== undefined) seq.name = meta.name;
-  return next;
-}
-
-/** Insert a step (a message, a note or a fragment) at `slot`. Returns the new step's address. */
-export function insertStep(
-  doc: ArchDoc,
-  id: string,
-  slot: StepSlot,
-  step: StepNode,
-): { doc: ArchDoc; address: number[] } {
-  checkStep(doc, step);
-  const next = clone(doc);
-  const steps = listIn(sequenceIn(next, id), slot.list);
-  const index = Math.max(0, Math.min(slot.index, steps.length));
-  steps.splice(index, 0, { ...structuredClone(step), span: ZERO_SPAN });
-  return { doc: next, address: [...slot.list, index] };
-}
-
-export function removeStep(doc: ArchDoc, id: string, address: StepAddress): ArchDoc {
-  const next = clone(doc);
-  const seq = sequenceIn(next, id);
-  const steps = listIn(seq, address.slice(0, -1));
-  const index = address[address.length - 1]!;
-  if (!steps[index]) throw new Error(`No step at [${address.join(", ")}].`);
-  steps.splice(index, 1);
-  return next;
-}
-
-export interface MessageMeta {
-  from?: string[];
-  to?: string[];
-  arrow?: MessageArrow;
-  /** null clears it. */
-  type?: string | null;
-  label?: string | null;
-}
-
-export function setMessageMeta(doc: ArchDoc, id: string, address: StepAddress, meta: MessageMeta): ArchDoc {
-  const next = clone(doc);
-  const step = stepAt(sequenceIn(next, id), address);
-  if (step?.kind !== "message") throw new Error(`No message at [${address.join(", ")}].`);
-  if (meta.from !== undefined) step.from = [...meta.from];
-  if (meta.to !== undefined) step.to = [...meta.to];
-  checkMessage(next, step);
-  if (meta.arrow !== undefined) {
-    if (!["->", "-->", "~>"].includes(meta.arrow)) throw new Error(`Invalid message arrow '${meta.arrow}'.`);
-    step.arrow = meta.arrow;
-  }
-  for (const key of ["type", "label"] as const) {
-    const v = meta[key];
-    if (v === undefined) continue;
-    if (v === null || v === "") delete step[key];
-    else {
-      if (key === "type" && !/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/.test(v)) throw new Error(`Invalid type '${v}'.`);
-      step[key] = v;
-    }
-  }
-  return next;
-}
-
-export function setNoteText(doc: ArchDoc, id: string, address: StepAddress, text: string): ArchDoc {
-  const next = clone(doc);
-  const step = stepAt(sequenceIn(next, id), address);
-  if (step?.kind !== "note") throw new Error(`No note at [${address.join(", ")}].`);
-  step.text = text;
-  return next;
-}
-
-/** Change a fragment's kind, or one branch's guard (null clears it). */
-export function setFragmentMeta(
-  doc: ArchDoc,
-  id: string,
-  address: StepAddress,
-  meta: { fragment?: FragmentKind; branch?: number; guard?: string | null },
-): ArchDoc {
-  const next = clone(doc);
-  const step = stepAt(sequenceIn(next, id), address);
-  if (step?.kind !== "fragment") throw new Error(`No fragment at [${address.join(", ")}].`);
-  if (meta.fragment !== undefined) {
-    if (!FRAGMENT_KINDS.includes(meta.fragment)) throw new Error(`Unknown fragment '${meta.fragment}'.`);
-    if (step.branches.length > 1 && meta.fragment !== "alt" && meta.fragment !== "par")
-      throw new Error(`Only alt and par take else branches: remove the others first.`);
-    step.fragment = meta.fragment;
-  }
-  if (meta.guard !== undefined) {
-    const b = step.branches[meta.branch ?? 0];
-    if (!b) throw new Error(`No branch ${meta.branch}.`);
-    if (meta.guard === null || meta.guard === "") delete b.guard;
-    else b.guard = meta.guard;
-  }
-  return next;
-}
-
-/** Add an `else` branch to an alt or par fragment. Returns the fragment's address. */
-export function addBranch(doc: ArchDoc, id: string, address: StepAddress, guard?: string): ArchDoc {
-  const next = clone(doc);
-  const step = stepAt(sequenceIn(next, id), address);
-  if (step?.kind !== "fragment") throw new Error(`No fragment at [${address.join(", ")}].`);
-  if (step.fragment !== "alt" && step.fragment !== "par") throw new Error("Only alt and par take else branches.");
-  step.branches.push({ ...(guard !== undefined ? { guard } : {}), steps: [] });
-  return next;
-}
-
-/** Remove one branch of a fragment, with its steps; removing the last one removes the fragment. */
-export function removeBranch(doc: ArchDoc, id: string, address: StepAddress, branch: number): ArchDoc {
-  const next = clone(doc);
-  const step = stepAt(sequenceIn(next, id), address);
-  if (step?.kind !== "fragment") throw new Error(`No fragment at [${address.join(", ")}].`);
-  if (!step.branches[branch]) throw new Error(`No branch ${branch}.`);
-  if (step.branches.length === 1) return removeStep(doc, id, address);
-  step.branches.splice(branch, 1);
-  return next;
-}
-
-/**
- * Take a fragment apart: its steps (every branch's, in order) take its place.
- */
-export function unwrapFragment(doc: ArchDoc, id: string, address: StepAddress): ArchDoc {
-  const next = clone(doc);
-  const seq = sequenceIn(next, id);
-  const steps = listIn(seq, address.slice(0, -1));
-  const index = address[address.length - 1]!;
-  const step = steps[index];
-  if (step?.kind !== "fragment") throw new Error(`No fragment at [${address.join(", ")}].`);
-  steps.splice(index, 1, ...step.branches.flatMap((b) => b.steps));
-  return next;
-}
-
-/**
- * Move a step one place up or down. At the edge of a fragment's branch it
- * steps out of the fragment (above or below it); next to a fragment it
- * steps over the whole fragment, so order stays easy to reason about.
- */
-export function moveStep(doc: ArchDoc, id: string, address: StepAddress, delta: -1 | 1): { doc: ArchDoc; address: number[] } {
-  const next = clone(doc);
-  const seq = sequenceIn(next, id);
-  const listAddr = address.slice(0, -1);
-  const steps = listIn(seq, listAddr);
-  const index = address[address.length - 1]!;
-  const step = steps[index];
-  if (!step) throw new Error(`No step at [${address.join(", ")}].`);
-  const to = index + delta;
-  if (to >= 0 && to < steps.length) {
-    steps.splice(index, 1);
-    steps.splice(to, 0, step);
-    return { doc: next, address: [...listAddr, to] };
-  }
-  if (listAddr.length === 0) return { doc, address: [...address] };
-  // Out of the branch, beside its fragment.
-  steps.splice(index, 1);
-  const fragAddr = listAddr.slice(0, -1);
-  const parent = listIn(seq, fragAddr.slice(0, -1));
-  const fragIndex = fragAddr[fragAddr.length - 1]!;
-  const at = delta < 0 ? fragIndex : fragIndex + 1;
-  parent.splice(at, 0, step);
-  return { doc: next, address: [...fragAddr.slice(0, -1), at] };
-}
-
-/** Wrap consecutive steps of one list in a new fragment. Returns the fragment's address. */
-export function wrapInFragment(
-  doc: ArchDoc,
-  id: string,
-  slot: StepSlot,
-  count: number,
-  fragment: FragmentKind,
-  guard?: string,
-): { doc: ArchDoc; address: number[] } {
-  if (!FRAGMENT_KINDS.includes(fragment)) throw new Error(`Unknown fragment '${fragment}'.`);
-  const next = clone(doc);
-  const steps = listIn(sequenceIn(next, id), slot.list);
-  const taken = steps.splice(slot.index, Math.max(0, count));
-  steps.splice(slot.index, 0, {
-    kind: "fragment",
-    fragment,
-    branches: [{ ...(guard !== undefined ? { guard } : {}), steps: taken }],
-    span: ZERO_SPAN,
-  });
-  return { doc: next, address: [...slot.list, slot.index] };
-}
-
-/**
- * Calls along the connections among some components, as starting steps for
- * a new sequence: breadth-first from the ones nothing in the set calls, in
- * document order, so a selection on the canvas reads left to right.
- */
-export function stepsFromConnections(doc: ArchDoc, paths: readonly (readonly string[])[]): MessageStep[] {
-  const keys = new Set(paths.map(pathToString));
-  const inside = doc.connections.filter((c) => keys.has(pathToString(c.source)) && keys.has(pathToString(c.target)));
-  const called = new Set(inside.map((c) => pathToString(c.target)));
-  const order = [...keys].filter((k) => !called.has(k));
-  const queue = order.length > 0 ? order : [...keys].slice(0, 1);
-  const seen = new Set(queue);
-  const used = new Set<number>();
-  const out: MessageStep[] = [];
-  while (queue.length > 0) {
-    const k = queue.shift()!;
-    inside.forEach((c, i) => {
-      if (used.has(i) || pathToString(c.source) !== k) return;
-      used.add(i);
-      out.push({
-        kind: "message",
-        from: [...c.source],
-        to: [...c.target],
-        arrow: "->",
-        ...(c.type !== undefined ? { type: c.type } : {}),
-        ...(c.label !== undefined ? { label: c.label } : {}),
-        span: ZERO_SPAN,
-      });
-      const t = pathToString(c.target);
-      if (!seen.has(t)) {
-        seen.add(t);
-        queue.push(t);
-      }
-    });
-  }
-  return out;
-}
-
-/* --------------------------------------------- Views: flows, states, models */
+/* ------------------------------------------------- Views: flows, data models */
 
 const viewIn = (doc: ArchDoc, id: string): { kind: ViewKind; node: ViewNode } => {
   const v = findView(doc, id);
@@ -1607,13 +1296,12 @@ const checkComponent = (doc: ArchDoc, path: readonly string[]): void => {
 export interface AddViewOptions {
   id?: string;
   name?: string;
-  /** What a state machine is of, or a data model on; a flow's first lane. */
+  /** The store a data model is on. */
   subject?: string[];
 }
 
-/** Add an empty view of any kind. Returns its id (unique among all views). */
+/** Add an empty view of either kind. Returns its id (unique among all views). */
 export function addView(doc: ArchDoc, kind: ViewKind, opts: AddViewOptions = {}): { doc: ArchDoc; id: string } {
-  if (kind === "sequence") return addSequence(doc, { ...(opts.id ? { id: opts.id } : {}), ...(opts.name ? { name: opts.name } : {}) });
   const taken = new Set(allViews(doc).map((v) => v.node.id));
   const id = opts.id ?? uniqueId(taken, opts.name ?? kind);
   if (!NAME_RE.test(id)) throw new Error(`Invalid id '${id}' (need snake_case).`);
@@ -1621,9 +1309,7 @@ export function addView(doc: ArchDoc, kind: ViewKind, opts: AddViewOptions = {})
   if (opts.subject) checkComponent(doc, opts.subject);
   const next = clone(doc);
   const base = { id, ...(opts.name !== undefined ? { name: opts.name } : {}), span: ZERO_SPAN };
-  if (kind === "flow") next.flows.push({ kind: "flow", ...base, nodes: [], edges: [] });
-  else if (kind === "states")
-    next.machines.push({ kind: "machine", ...base, ...(opts.subject ? { of: [...opts.subject] } : {}), states: [], transitions: [] });
+  if (kind === "flow") next.flows.push({ kind: "flow", ...base, nodes: [], groups: [], edges: [] });
   else next.models.push({ kind: "model", ...base, ...(opts.subject ? { on: [...opts.subject] } : {}), entities: [] });
   return { doc: next, id };
 }
@@ -1641,7 +1327,7 @@ export interface ViewMeta {
   id?: string;
   /** null clears it. */
   name?: string | null;
-  /** A state machine's `of` or a data model's `on`; null clears it. */
+  /** A data model's `on`; null clears it. */
   subject?: string[] | null;
 }
 
@@ -1657,223 +1343,392 @@ export function setViewMeta(doc: ArchDoc, id: string, meta: ViewMeta): ArchDoc {
   if (meta.name === null || meta.name === "") delete node.name;
   else if (meta.name !== undefined) node.name = meta.name;
   if (meta.subject !== undefined) {
-    if (kind !== "states" && kind !== "entities") throw new Error("Only state machines and data models are of a component.");
-    const key = kind === "states" ? "of" : "on";
-    const target = node as { of?: string[]; on?: string[] };
-    if (meta.subject === null) delete target[key];
+    if (kind !== "entities") throw new Error("Only a data model is on a component: a flow's nodes each name their own.");
+    const target = node as { on?: string[] };
+    if (meta.subject === null) delete target.on;
     else {
       checkComponent(next, meta.subject);
-      target[key] = [...meta.subject];
+      target.on = [...meta.subject];
     }
   }
   return next;
 }
 
-/* Flows and state machines are both small graphs: nodes by id, edges by index. */
+/* ------------------------------------------------------------------ Flows */
 
-type GraphKind = "flow" | "states";
-interface GraphNodeLike {
-  id: string;
-  name?: string;
-}
-interface GraphEdgeLike {
-  from: string;
-  to: string;
-  label?: string;
-}
-
-const graphIn = (doc: ArchDoc, id: string, kind: GraphKind) => {
+const flowIn = (doc: ArchDoc, id: string): FlowNode => {
   const v = viewIn(doc, id);
-  if (v.kind !== kind) throw new Error(`'${id}' is not a ${kind === "flow" ? "flow" : "state machine"}.`);
-  if (kind === "flow") {
-    const f = v.node as ArchDoc["flows"][number];
-    return { nodes: f.nodes as GraphNodeLike[], edges: f.edges as GraphEdgeLike[], what: "node" };
-  }
-  const m = v.node as ArchDoc["machines"][number];
-  return { nodes: m.states as GraphNodeLike[], edges: m.transitions as GraphEdgeLike[], what: "state" };
+  if (v.kind !== "flow") throw new Error(`'${id}' is not a flow.`);
+  return v.node as FlowNode;
 };
 
-function renameGraphNode(g: ReturnType<typeof graphIn>, from: string, to: string) {
-  if (from === to) return;
-  if (!NAME_RE.test(to)) throw new Error(`Invalid id '${to}' (need snake_case).`);
-  if (g.nodes.some((n) => n.id === to)) throw new Error(`Duplicate ${g.what} id '${to}'.`);
-  g.nodes.find((n) => n.id === from)!.id = to;
-  for (const e of g.edges) {
-    if (e.from === from) e.from = to;
-    if (e.to === from) e.to = to;
-  }
-}
+/** Every id in use in a flow: its nodes' and its groups'. */
+const flowIds = (f: FlowNode): Set<string> => new Set([...f.nodes.map((n) => n.id), ...f.groups.map((g) => g.id)]);
 
-function addGraphEdge(g: ReturnType<typeof graphIn>, from: string, to: string, label?: string, span = ZERO_SPAN) {
-  for (const end of [from, to]) if (!g.nodes.some((n) => n.id === end)) throw new Error(`No ${g.what} '${end}'.`);
-  const kind = g.what === "node" ? "flow-edge" : "transition";
-  g.edges.push({ kind, from, to, ...(label !== undefined && label !== "" ? { label } : {}), span } as GraphEdgeLike);
-  return g.edges.length - 1;
-}
+const nodeIn = (f: FlowNode, id: string): FlowNodeDecl => {
+  const n = f.nodes.find((x) => x.id === id);
+  if (!n) throw new Error(f.groups.some((g) => g.id === id) ? `'${id}' is a group, not a node.` : `No node '${id}'.`);
+  return n;
+};
+
+const checkArrow = (arrow: string): void => {
+  if (!FLOW_ARROWS.includes(arrow as FlowArrow)) throw new Error(`Unknown arrow '${arrow}' (use ${FLOW_ARROWS.join(" | ")}).`);
+};
+
+const checkGroup = (f: FlowNode, group: string): void => {
+  if (!f.groups.some((g) => g.id === group)) throw new Error(`No group '${group}' in flow '${f.id}'.`);
+};
 
 export interface FlowNodeOptions {
   node: FlowNodeKind;
   id?: string;
   name?: string;
-  lane?: string[];
+  /** The component that does it (`in <path>`). */
+  actor?: string[];
+  group?: string;
+  desc?: string;
+  icon?: string;
+  color?: string;
 }
 
-/** Add a node to a flow; with `after`, joined from that node. Returns its id. */
-export function addFlowNode(doc: ArchDoc, flowId: string, opts: FlowNodeOptions, after?: string): { doc: ArchDoc; id: string } {
-  if (!FLOW_NODE_KINDS.includes(opts.node)) throw new Error(`Unknown node kind '${opts.node}'.`);
-  if (opts.lane) checkComponent(doc, opts.lane);
-  const next = clone(doc);
-  const g = graphIn(next, flowId, "flow");
-  const id = opts.id ?? uniqueId(new Set(g.nodes.map((n) => n.id)), opts.name ?? opts.node);
-  if (g.nodes.some((n) => n.id === id)) throw new Error(`Duplicate node id '${id}'.`);
-  g.nodes.push({
+export interface FlowEdgeOptions {
+  arrow?: FlowArrow;
+  type?: string;
+  label?: string;
+}
+
+/** The arrow into a new node: from which node, and how. */
+export interface FlowJoin extends FlowEdgeOptions {
+  from: string;
+}
+
+const makeEdge = (from: string, to: string, opts: FlowEdgeOptions = {}): FlowEdgeDecl => {
+  const arrow = opts.arrow ?? "->";
+  checkArrow(arrow);
+  return {
+    kind: "flow-edge",
+    from,
+    to,
+    arrow,
+    ...(opts.type !== undefined && opts.type !== "" ? { type: opts.type.replace(/^@/, "") } : {}),
+    ...(opts.label !== undefined && opts.label !== "" ? { label: opts.label } : {}),
+    span: ZERO_SPAN,
+  };
+};
+
+const makeNode = (doc: ArchDoc, f: FlowNode, opts: FlowNodeOptions): FlowNodeDecl => {
+  if (!FLOW_NODE_KINDS.includes(opts.node)) throw new Error(`Unknown node kind '${opts.node}' (use ${FLOW_NODE_KINDS.join(" | ")}).`);
+  if (opts.actor) checkComponent(doc, opts.actor);
+  if (opts.group !== undefined) checkGroup(f, opts.group);
+  if (opts.icon !== undefined) checkIcon(opts.icon);
+  if (opts.color !== undefined) checkColor(opts.color);
+  const taken = flowIds(f);
+  const id = opts.id ?? uniqueId(taken, opts.name ?? opts.node);
+  if (!NAME_RE.test(id)) throw new Error(`Invalid id '${id}' (need snake_case).`);
+  if (taken.has(id)) throw new Error(`Duplicate id '${id}' in flow '${f.id}'.`);
+  return {
     kind: "flow-node",
     node: opts.node,
     id,
-    ...(opts.name !== undefined ? { name: opts.name } : {}),
-    ...(opts.lane ? { lane: [...opts.lane] } : {}),
+    ...(opts.name !== undefined && opts.name !== "" ? { name: opts.name } : {}),
+    ...(opts.actor ? { actor: [...opts.actor] } : {}),
+    ...(opts.group !== undefined ? { group: opts.group } : {}),
+    ...(opts.desc !== undefined && opts.desc !== "" ? { desc: opts.desc } : {}),
+    ...(opts.icon !== undefined ? { icon: opts.icon } : {}),
+    ...(opts.color !== undefined ? { color: opts.color } : {}),
     span: ZERO_SPAN,
-  } as GraphNodeLike);
-  if (after !== undefined) addGraphEdge(g, after, id);
-  return { doc: next, id };
+  };
+};
+
+/**
+ * Add a node to a flow; with `after`, an arrow into it from that node (and
+ * it's written right after it, so the source reads in order). Returns its id.
+ */
+export function addFlowNode(
+  doc: ArchDoc,
+  flowId: string,
+  opts: FlowNodeOptions,
+  after?: string | FlowJoin,
+): { doc: ArchDoc; id: string } {
+  const next = clone(doc);
+  const f = flowIn(next, flowId);
+  const join = typeof after === "string" ? { from: after } : after;
+  if (join) nodeIn(f, join.from);
+  const node = makeNode(next, f, opts);
+  const at = join ? f.nodes.findIndex((n) => n.id === join.from) : -1;
+  if (at >= 0) f.nodes.splice(at + 1, 0, node);
+  else f.nodes.push(node);
+  if (join) f.edges.push(makeEdge(join.from, node.id, join));
+  return { doc: next, id: node.id };
+}
+
+/**
+ * Put a new node in the middle of an arrow: `a -> b` becomes `a -> new -> b`.
+ * The first half keeps the arrow's kind, type and label. Returns its id.
+ */
+export function insertFlowNode(doc: ArchDoc, flowId: string, index: number, opts: FlowNodeOptions): { doc: ArchDoc; id: string } {
+  const next = clone(doc);
+  const f = flowIn(next, flowId);
+  const e = f.edges[index];
+  if (!e) throw new Error(`No arrow ${index}.`);
+  const node = makeNode(next, f, opts);
+  const at = f.nodes.findIndex((n) => n.id === e.from);
+  f.nodes.splice(at + 1, 0, node);
+  const to = e.to;
+  e.to = node.id;
+  f.edges.splice(index + 1, 0, makeEdge(node.id, to));
+  return { doc: next, id: node.id };
 }
 
 export interface FlowNodeMeta {
   id?: string;
+  /** null (or "") clears it, here and below. */
   name?: string | null;
   node?: FlowNodeKind;
-  lane?: string[] | null;
+  actor?: string[] | null;
+  group?: string | null;
+  desc?: string | null;
+  icon?: string | null;
+  color?: string | null;
 }
 
 export function setFlowNode(doc: ArchDoc, flowId: string, nodeId: string, meta: FlowNodeMeta): ArchDoc {
   const next = clone(doc);
-  const g = graphIn(next, flowId, "flow");
-  const n = (g.nodes as ArchDoc["flows"][number]["nodes"]).find((x) => x.id === nodeId);
-  if (!n) throw new Error(`No node '${nodeId}'.`);
+  const f = flowIn(next, flowId);
+  const n = nodeIn(f, nodeId);
   if (meta.node !== undefined) {
     if (!FLOW_NODE_KINDS.includes(meta.node)) throw new Error(`Unknown node kind '${meta.node}'.`);
     n.node = meta.node;
   }
   if (meta.name === null || meta.name === "") delete n.name;
   else if (meta.name !== undefined) n.name = meta.name;
-  if (meta.lane === null) delete n.lane;
-  else if (meta.lane !== undefined) {
-    checkComponent(next, meta.lane);
-    n.lane = [...meta.lane];
+  if (meta.actor === null) delete n.actor;
+  else if (meta.actor !== undefined) {
+    checkComponent(next, meta.actor);
+    n.actor = [...meta.actor];
   }
-  if (meta.id !== undefined) {
-    renameGraphNode(g, nodeId, meta.id);
+  if (meta.group === null) delete n.group;
+  else if (meta.group !== undefined) {
+    checkGroup(f, meta.group);
+    n.group = meta.group;
+  }
+  if (meta.desc === null || meta.desc === "") delete n.desc;
+  else if (meta.desc !== undefined) n.desc = meta.desc;
+  if (meta.icon === null || meta.icon === "") delete n.icon;
+  else if (meta.icon !== undefined) {
+    checkIcon(meta.icon);
+    n.icon = meta.icon;
+  }
+  if (meta.color === null || meta.color === "") delete n.color;
+  else if (meta.color !== undefined) {
+    checkColor(meta.color);
+    n.color = meta.color;
+  }
+  if (meta.id !== undefined && meta.id !== nodeId) {
+    if (!NAME_RE.test(meta.id)) throw new Error(`Invalid id '${meta.id}' (need snake_case).`);
+    if (flowIds(f).has(meta.id)) throw new Error(`Duplicate id '${meta.id}' in flow '${f.id}'.`);
+    n.id = meta.id;
+    for (const e of f.edges) {
+      if (e.from === nodeId) e.from = meta.id;
+      if (e.to === nodeId) e.to = meta.id;
+    }
     renamePlaced(next, flowId, nodeId, meta.id);
   }
   return next;
 }
 
-export interface StateOptions {
-  id?: string;
-  name?: string;
-  initial?: boolean;
-  final?: boolean;
-}
-
-/** Add a state; with `after`, a transition into it from that state. Returns its id. */
-export function addState(doc: ArchDoc, machineId: string, opts: StateOptions = {}, after?: string): { doc: ArchDoc; id: string } {
-  const next = clone(doc);
-  const g = graphIn(next, machineId, "states");
-  const id = opts.id ?? uniqueId(new Set(g.nodes.map((n) => n.id)), opts.name ?? "state");
-  if (g.nodes.some((n) => n.id === id)) throw new Error(`Duplicate state id '${id}'.`);
-  g.nodes.push({
-    kind: "state",
-    id,
-    ...(opts.name !== undefined ? { name: opts.name } : {}),
-    ...(opts.initial ? { initial: true } : {}),
-    ...(opts.final ? { final: true } : {}),
-    span: ZERO_SPAN,
-  } as GraphNodeLike);
-  if (after !== undefined) addGraphEdge(g, after, id);
-  return { doc: next, id };
-}
-
-export interface StateMeta {
-  id?: string;
-  name?: string | null;
-  initial?: boolean;
-  final?: boolean;
-}
-
-export function setState(doc: ArchDoc, machineId: string, stateId: string, meta: StateMeta): ArchDoc {
-  const next = clone(doc);
-  const g = graphIn(next, machineId, "states");
-  const st = (g.nodes as ArchDoc["machines"][number]["states"]).find((x) => x.id === stateId);
-  if (!st) throw new Error(`No state '${stateId}'.`);
-  if (meta.name === null || meta.name === "") delete st.name;
-  else if (meta.name !== undefined) st.name = meta.name;
-  for (const flag of ["initial", "final"] as const) {
-    if (meta[flag] === undefined) continue;
-    if (meta[flag]) st[flag] = true;
-    else delete st[flag];
-  }
-  if (meta.id !== undefined) {
-    renameGraphNode(g, stateId, meta.id);
-    renamePlaced(next, machineId, stateId, meta.id);
-  }
-  return next;
-}
-
-/** Remove a flow node or a state, with every edge touching it. */
-export function removeGraphNode(doc: ArchDoc, viewId: string, nodeId: string): ArchDoc {
-  const next = clone(doc);
-  const kind = viewIn(next, viewId).kind;
-  if (kind !== "flow" && kind !== "states") throw new Error(`'${viewId}' is not a flow or a state machine.`);
-  const g = graphIn(next, viewId, kind);
-  const i = g.nodes.findIndex((n) => n.id === nodeId);
-  if (i < 0) throw new Error(`No ${g.what} '${nodeId}'.`);
-  g.nodes.splice(i, 1);
-  next.viewLayout = next.viewLayout.filter((e) => !(e.view === viewId && e.node === nodeId));
-  for (let k = g.edges.length - 1; k >= 0; k--)
-    if (g.edges[k]!.from === nodeId || g.edges[k]!.to === nodeId) g.edges.splice(k, 1);
-  return next;
-}
-
-/** Join two nodes of a flow, or two states, by an edge. Returns its index. */
-export function addGraphEdgeTo(doc: ArchDoc, viewId: string, from: string, to: string, label?: string): { doc: ArchDoc; index: number } {
-  const next = clone(doc);
-  const kind = viewIn(next, viewId).kind;
-  if (kind !== "flow" && kind !== "states") throw new Error(`'${viewId}' is not a flow or a state machine.`);
-  const index = addGraphEdge(graphIn(next, viewId, kind), from, to, label);
-  return { doc: next, index };
-}
-
-export function setGraphEdge(
+/**
+ * Remove nodes with every arrow touching them. With `heal`, a node that had
+ * one arrow in and one out leaves its neighbours joined, so taking a step
+ * out of a chain doesn't break the chain.
+ */
+export function removeFlowNodes(
   doc: ArchDoc,
-  viewId: string,
-  index: number,
-  meta: { from?: string; to?: string; label?: string | null },
+  flowId: string,
+  ids: readonly string[],
+  opts: { heal?: boolean } = {},
 ): ArchDoc {
   const next = clone(doc);
-  const kind = viewIn(next, viewId).kind;
-  if (kind !== "flow" && kind !== "states") throw new Error(`'${viewId}' is not a flow or a state machine.`);
-  const g = graphIn(next, viewId, kind);
-  const e = g.edges[index];
-  if (!e) throw new Error(`No edge ${index}.`);
+  const f = flowIn(next, flowId);
+  for (const id of ids) {
+    nodeIn(f, id);
+    const ins = f.edges.filter((e) => e.to === id && e.from !== id);
+    const outs = f.edges.filter((e) => e.from === id && e.to !== id);
+    const heal =
+      opts.heal && ins.length === 1 && outs.length === 1 && isWalkable(f, ins[0]!) && isWalkable(f, outs[0]!)
+        ? { from: ins[0]!.from, to: outs[0]!.to, edge: ins[0]! }
+        : null;
+    const at = heal ? f.edges.indexOf(heal.edge) : -1;
+    f.nodes.splice(f.nodes.findIndex((n) => n.id === id), 1);
+    if (heal && heal.from !== heal.to && !f.edges.some((e) => e.from === heal.from && e.to === heal.to)) {
+      // The arrow in stays where it was written, now reaching past the node.
+      f.edges[at] = { ...heal.edge, to: heal.to };
+    }
+    f.edges = f.edges.filter((e) => e.from !== id && e.to !== id);
+    next.viewLayout = next.viewLayout.filter((e) => !(e.view === flowId && e.node === id));
+  }
+  return next;
+}
+
+export const removeFlowNode = (doc: ArchDoc, flowId: string, id: string, opts: { heal?: boolean } = {}): ArchDoc =>
+  removeFlowNodes(doc, flowId, [id], opts);
+
+/** Join two nodes of a flow by an arrow. Returns its index. */
+export function addFlowEdge(
+  doc: ArchDoc,
+  flowId: string,
+  from: string,
+  to: string,
+  opts: FlowEdgeOptions = {},
+): { doc: ArchDoc; index: number } {
+  const next = clone(doc);
+  const f = flowIn(next, flowId);
+  nodeIn(f, from);
+  nodeIn(f, to);
+  f.edges.push(makeEdge(from, to, opts));
+  return { doc: next, index: f.edges.length - 1 };
+}
+
+export interface FlowEdgeMeta {
+  from?: string;
+  to?: string;
+  arrow?: FlowArrow;
+  /** null (or "") clears it, here and below. */
+  type?: string | null;
+  label?: string | null;
+}
+
+export function setFlowEdge(doc: ArchDoc, flowId: string, index: number, meta: FlowEdgeMeta): ArchDoc {
+  const next = clone(doc);
+  const f = flowIn(next, flowId);
+  const e = f.edges[index];
+  if (!e) throw new Error(`No arrow ${index}.`);
   for (const end of ["from", "to"] as const) {
     const v = meta[end];
     if (v === undefined) continue;
-    if (!g.nodes.some((n) => n.id === v)) throw new Error(`No ${g.what} '${v}'.`);
+    nodeIn(f, v);
     e[end] = v;
   }
+  if (meta.arrow !== undefined) {
+    checkArrow(meta.arrow);
+    e.arrow = meta.arrow;
+  }
+  if (meta.type === null || meta.type === "") delete e.type;
+  else if (meta.type !== undefined) e.type = meta.type.replace(/^@/, "");
   if (meta.label === null || meta.label === "") delete e.label;
   else if (meta.label !== undefined) e.label = meta.label;
   return next;
 }
 
-export function removeGraphEdge(doc: ArchDoc, viewId: string, index: number): ArchDoc {
+export function removeFlowEdge(doc: ArchDoc, flowId: string, index: number): ArchDoc {
   const next = clone(doc);
-  const kind = viewIn(next, viewId).kind;
-  if (kind !== "flow" && kind !== "states") throw new Error(`'${viewId}' is not a flow or a state machine.`);
-  const g = graphIn(next, viewId, kind);
-  if (!g.edges[index]) throw new Error(`No edge ${index}.`);
-  g.edges.splice(index, 1);
+  const f = flowIn(next, flowId);
+  if (!f.edges[index]) throw new Error(`No arrow ${index}.`);
+  f.edges.splice(index, 1);
   return next;
+}
+
+/** Add a group to a flow, around `members` if given. Returns its id. */
+export function addFlowGroup(
+  doc: ArchDoc,
+  flowId: string,
+  opts: { id?: string; name?: string } = {},
+  members: readonly string[] = [],
+): { doc: ArchDoc; id: string } {
+  const next = clone(doc);
+  const f = flowIn(next, flowId);
+  const taken = flowIds(f);
+  const id = opts.id ?? uniqueId(taken, opts.name ?? "group");
+  if (!NAME_RE.test(id)) throw new Error(`Invalid id '${id}' (need snake_case).`);
+  if (taken.has(id)) throw new Error(`Duplicate id '${id}' in flow '${f.id}'.`);
+  f.groups.push({ kind: "flow-group", id, ...(opts.name !== undefined && opts.name !== "" ? { name: opts.name } : {}), span: ZERO_SPAN });
+  for (const m of members) nodeIn(f, m).group = id;
+  return { doc: next, id };
+}
+
+export function setFlowGroup(doc: ArchDoc, flowId: string, groupId: string, meta: { id?: string; name?: string | null }): ArchDoc {
+  const next = clone(doc);
+  const f = flowIn(next, flowId);
+  const g = f.groups.find((x) => x.id === groupId);
+  if (!g) throw new Error(`No group '${groupId}' in flow '${f.id}'.`);
+  if (meta.name === null || meta.name === "") delete g.name;
+  else if (meta.name !== undefined) g.name = meta.name;
+  if (meta.id !== undefined && meta.id !== groupId) {
+    if (!NAME_RE.test(meta.id)) throw new Error(`Invalid id '${meta.id}' (need snake_case).`);
+    if (flowIds(f).has(meta.id)) throw new Error(`Duplicate id '${meta.id}' in flow '${f.id}'.`);
+    g.id = meta.id;
+    for (const n of f.nodes) if (n.group === groupId) n.group = meta.id;
+  }
+  return next;
+}
+
+/** Remove a group; what was in it stays, in no group. */
+export function removeFlowGroup(doc: ArchDoc, flowId: string, groupId: string): ArchDoc {
+  const next = clone(doc);
+  const f = flowIn(next, flowId);
+  const i = f.groups.findIndex((x) => x.id === groupId);
+  if (i < 0) throw new Error(`No group '${groupId}' in flow '${f.id}'.`);
+  f.groups.splice(i, 1);
+  for (const n of f.nodes) if (n.group === groupId) delete n.group;
+  return next;
+}
+
+/**
+ * A new flow along the connections among some components, as a start to
+ * edit: a node for each component (a `start` where nothing in the set calls
+ * it, a `step` otherwise, named after the connection that reaches it) and an
+ * arrow for each connection, breadth-first so a selection on the canvas reads
+ * left to right. Returns its id.
+ */
+export function addFlowFromConnections(
+  doc: ArchDoc,
+  opts: { id?: string; name?: string },
+  paths: readonly (readonly string[])[],
+): { doc: ArchDoc; id: string } {
+  const made = addView(doc, "flow", opts);
+  const f = flowIn(made.doc, made.id);
+  const keys = [...new Set(paths.map(pathToString))].filter((k) => componentPaths(doc).has(k));
+  const inside = doc.connections.filter((c) => keys.includes(pathToString(c.source)) && keys.includes(pathToString(c.target)));
+  const called = new Set(inside.map((c) => pathToString(c.target)));
+  const roots = keys.filter((k) => !called.has(k));
+  const queue = roots.length > 0 ? [...roots] : keys.slice(0, 1);
+  const nodeOf = new Map<string, string>();
+  const add = (key: string, kind: FlowNodeKind, name: string | undefined) => {
+    const path = key.split(".");
+    const node = makeNode(made.doc, f, {
+      node: kind,
+      id: uniqueId(flowIds(f), path[path.length - 1]!),
+      name: name ?? findComponent(doc, path)?.name ?? path[path.length - 1]!,
+      actor: path,
+    });
+    f.nodes.push(node);
+    nodeOf.set(key, node.id);
+  };
+  // What nothing calls starts the flow; a component joined to none of the others is just a step.
+  const calls = new Set(inside.map((c) => pathToString(c.source)));
+  for (const k of queue) add(k, calls.has(k) ? "start" : "step", undefined);
+  const used = new Set<number>();
+  while (queue.length > 0) {
+    const k = queue.shift()!;
+    inside.forEach((c, i) => {
+      if (used.has(i) || pathToString(c.source) !== k) return;
+      used.add(i);
+      const t = pathToString(c.target);
+      const fresh = !nodeOf.has(t);
+      if (fresh) {
+        add(t, "step", c.label);
+        queue.push(t);
+      }
+      f.edges.push(
+        makeEdge(nodeOf.get(k)!, nodeOf.get(t)!, {
+          ...(c.type !== undefined ? { type: c.type } : {}),
+          // The label is the node's name where it named one.
+          ...(c.label !== undefined && !fresh ? { label: c.label } : {}),
+        }),
+      );
+    });
+  }
+  return made;
 }
 
 /* Data models */
@@ -1957,23 +1812,28 @@ function renamePlaced(doc: ArchDoc, viewId: string, from: string, to: string) {
 }
 
 /**
- * Place a node of a flow, state machine or data model at `at` (grid cells)
- * in its view's diagram, or (null) hand it back to automatic layout.
+ * Place nodes of a flow (or entities of a data model) in their view's
+ * diagram: `at` by node id, in grid cells, or null to hand one back to
+ * automatic layout.
  */
-export function placeViewNode(doc: ArchDoc, viewId: string, nodeId: string, at: [number, number] | null): ArchDoc {
-  const v = viewIn(doc, viewId);
-  if (v.kind === "sequence") throw new Error("A sequence has no placed nodes: its order is its layout.");
-  const ids =
-    v.kind === "flow"
-      ? (v.node as ArchDoc["flows"][number]).nodes.map((n) => n.id)
-      : v.kind === "states"
-        ? (v.node as ArchDoc["machines"][number]).states.map((s) => s.id)
-        : (v.node as ArchDoc["models"][number]).entities.map((e) => e.id);
-  if (!ids.includes(nodeId)) throw new Error(`No '${nodeId}' in '${viewId}'.`);
+export function placeViewNodes(
+  doc: ArchDoc,
+  viewId: string,
+  at: Readonly<Record<string, readonly [number, number] | null>>,
+): ArchDoc {
+  viewIn(doc, viewId);
+  const ids = placeableIds(doc, viewId);
+  for (const id of Object.keys(at)) if (!ids.has(id)) throw new Error(`No '${id}' in '${viewId}'.`);
   const next = clone(doc);
-  next.viewLayout = next.viewLayout.filter((e) => !(e.view === viewId && e.node === nodeId));
-  if (at) next.viewLayout.push({ kind: "view-layout", view: viewId, node: nodeId, at: [Math.round(at[0]), Math.round(at[1])], span: ZERO_SPAN });
+  next.viewLayout = next.viewLayout.filter((e) => !(e.view === viewId && e.node in at));
+  for (const [node, to] of Object.entries(at))
+    if (to) next.viewLayout.push({ kind: "view-layout", view: viewId, node, at: [Math.round(to[0]), Math.round(to[1])], span: ZERO_SPAN });
   return next;
+}
+
+/** Place one node (see placeViewNodes). */
+export function placeViewNode(doc: ArchDoc, viewId: string, nodeId: string, at: [number, number] | null): ArchDoc {
+  return placeViewNodes(doc, viewId, { [nodeId]: at });
 }
 
 /** Forget every placed node of a view: its diagram is laid out automatically again. */

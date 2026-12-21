@@ -12,7 +12,7 @@ const capital = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 
 /**
  * The architecture, then each of the document's views, named for its kind
- * ("Sequence", "State machine"): on the landing page what a visitor needs to
+ * ("Flow", "Data model"): on the landing page what a visitor needs to
  * see is which kinds of diagram there are. Two of a kind go by their names.
  */
 export function sandboxTabs(doc: ArchDoc): SandboxTab[] {

@@ -33,9 +33,7 @@ const empty = (title: string, version: string): ArchDoc => ({
   components: [],
   planes: [],
   connections: [],
-  sequences: [],
   flows: [],
-  machines: [],
   models: [],
   layout: [],
   viewLayout: [],
@@ -205,7 +203,7 @@ export function writeViewPart(doc: ArchDoc, id: string, source: string): ArchDoc
   if (errors.length > 0) throw new PartError(errors);
   const views = allViews(frag);
   if (views.length !== 1 || frag.components.length > 0 || frag.planes.length > 0 || frag.connections.length > 0)
-    throw new Error("A view part is exactly one view (sequence, flow, states or entities) and nothing else.");
+    throw new Error("A view part is exactly one view (a flow or an entities block) and nothing else.");
   const v = views[0]!;
   if (v.node.id !== id)
     throw new Error(`The part declares view '${v.node.id}' but you named '${id}': views keep their ids.`);

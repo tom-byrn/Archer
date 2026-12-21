@@ -366,7 +366,7 @@ function mergeConnections(
 }
 
 /**
- * Views (sequences, flows, state machines, data models) merge whole, matched
+ * Views (flows, data models) merge whole, matched
  * by id: their contents are an ordered story or a small graph, and two sides
  * rearranging one differently has no sensible combination. One side's edit
  * wins over the other's no-change; both editing it differently is a conflict
@@ -416,19 +416,17 @@ export function mergeDocs(base: ArchDoc, ours: ArchDoc, theirs: ArchDoc): MergeR
     components: top.components,
     planes: top.planes,
     connections: [],
-    sequences: mergeViews("sequence", base.sequences, ours.sequences, theirs.sequences, conflicts),
     flows: mergeViews("flow", base.flows, ours.flows, theirs.flows, conflicts),
-    machines: mergeViews("states", base.machines, ours.machines, theirs.machines, conflicts),
     models: mergeViews("entities", base.models, ours.models, theirs.models, conflicts),
     layout: [],
     viewLayout: [],
   };
   const paths = componentPaths(merged);
   // Like connections, views can't name a component the other side removed.
-  for (const kind of ["sequence", "flow", "states", "entities"] as const) {
+  for (const kind of ["flow", "entities"] as const) {
     for (const v of viewsOf(merged, kind) as ViewNode[]) {
       const before = formatView(kind, v);
-      const one = { ...merged, sequences: [], flows: [], machines: [], models: [] } as ArchDoc;
+      const one = { ...merged, flows: [], models: [] } as ArchDoc;
       (viewsOf(one, kind) as ViewNode[]).push(v);
       remapViewPaths(one, (p) => (paths.has(pathToString(p)) ? p : null));
       if (formatView(kind, v) !== before) conflicts.add("view", v.id, "names a component the other side removed");

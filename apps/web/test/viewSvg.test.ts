@@ -4,11 +4,12 @@ import { findExample } from "@archer/mcp/examples";
 import { renderViewSvg } from "../lib/viewSvg";
 
 const views = findExample("flows-states-and-data")!.source;
-const seqs = findExample("sequences")!.source;
+const flows = findExample("flows")!.source;
 
 describe("view SVGs", () => {
   it.each([
-    [seqs, "shorten", ["Shorten a link", "POST /links", "alt [slug is free]"]],
+    [flows, "shorten", ["Shorten a link", "POST /links", "Slug free?", "Slugs are unique per"]],
+    [flows, "resolve", ["Resolve a link", "CACHE MISS", "clicked"]],
     [views, "publish", ["Publish a link", "Valid URL?", "yes"]],
     [views, "lifecycle", ["Link lifecycle", "Pending", "slug reserved"]],
     [views, "schema", ["Links schema", "owner_id", "varchar(2048)"]],
@@ -28,7 +29,15 @@ describe("view SVGs", () => {
   });
 
   it("draws placed nodes where they were put", () => {
-    const placed = `${views.trimEnd()}\n\nlayout {\n  view lifecycle {\n    expired: { at: [20, 8] }\n  }\n}\n`;
-    expect(renderViewSvg(placed, "lifecycle")).toContain(`x="800" y="320"`);
+    // Cells are 20px; the drawing is moved so its top-left corner is clear.
+    const at = (source: string, id: string) => {
+      const m = /<rect x="(-?\d+)" y="(-?\d+)" width="160" height="40" rx="20"/.exec(renderViewSvg(source, id))!;
+      return [Number(m[1]), Number(m[2])] as const;
+    };
+    const placed = (x: number) => `${views.trimEnd()}\n\nlayout {\n  view lifecycle {\n    expired: { at: [${x}, 30] }\n  }\n}\n`;
+    const [x1, y1] = at(placed(20), "lifecycle");
+    const [x2, y2] = at(placed(45), "lifecycle");
+    expect(x2 - x1).toBe(25 * 20);
+    expect(y2).toBe(y1);
   });
 });

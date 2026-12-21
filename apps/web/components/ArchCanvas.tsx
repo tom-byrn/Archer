@@ -115,21 +115,6 @@ export interface CanvasApi {
   fitView: () => void;
 }
 
-/**
- * One step of a sequence or flow playing on the canvas, from `from` to `to`
- * (component paths) along the connection `edge` (its key; null when no
- * connection carries it), against the connection's direction when `reverse`.
- * The connection fills with colour from the sender's end, then the receiver
- * is outlined. A new `token` refills it.
- */
-export interface CanvasPlayback {
-  token: string;
-  from: string;
-  to: string;
-  edge: string | null;
-  reverse: boolean;
-}
-
 export interface ArchCanvasProps {
   nodes: ArchNode[];
   edges: ArchEdge[];
@@ -150,14 +135,12 @@ export interface ArchCanvasProps {
   highlightedEdges?: ReadonlySet<string> | null;
   /**
    * Keep these components (paths; the planes they sit on too) lit and fade
-   * the rest, while nothing is hovered: a sequence playing shows only its
+   * the rest, while nothing is hovered: a flow playing shows only its
    * participants, a trace what it reached. A context node stays lit when
    * its outside component does. Connections between lit nodes stay lit, or
    * only the highlighted ones when there are any.
    */
   spotlightNodes?: ReadonlySet<string> | null;
-  /** A playback step to show: its connection fills in, then the receiver is outlined. */
-  playback?: CanvasPlayback | null;
   /**
    * Pan and zoom to these nodes once they're on the canvas (paths; a context
    * node stands for its outside component). Bump `nonce` to repeat.
@@ -176,12 +159,6 @@ export interface ArchCanvasProps {
    */
   embedded?: boolean;
   inspecting?: boolean;
-  /**
-   * Room (px) to keep clear under the diagram for a bar laid over the
-   * canvas's bottom edge (the sandbox's playback). When it changes the
-   * diagram is fitted again, into what's left.
-   */
-  fitBottom?: number;
 }
 
 type Hover = { kind: "node"; id: string } | { kind: "edge"; id: string } | null;
@@ -227,7 +204,7 @@ const isAdditive = (e: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }
   e.shiftKey || e.metaKey || e.ctrlKey;
 
 /** React Flow's zoom and fit-view buttons, drawn with the app's icons instead of its own. */
-function CanvasControls() {
+export function CanvasControls() {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   const maxZoomReached = useStore((s) => s.transform[2] >= s.maxZoom);
   const minZoomReached = useStore((s) => s.transform[2] <= s.minZoom);
@@ -272,7 +249,6 @@ function CanvasInner({
   selection,
   highlightedEdges = null,
   spotlightNodes = null,
-  playback = null,
   reveal,
   onRevealed,
   exportRef,
@@ -280,7 +256,6 @@ function CanvasInner({
   readOnly = false,
   embedded = false,
   inspecting = false,
-  fitBottom = 0,
 }: ArchCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<ArchNode>(derivedNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<ArchEdge>(derivedEdges);
@@ -401,7 +376,7 @@ function CanvasInner({
   const canvasSize = useStore(s => `${s.width}x${s.height}`);
   const picked = selEdges.length === 1 && !selNodes.length ? selEdges[0] :
     !spotlightNodes && highlightedEdges?.size === 1 ? [...highlightedEdges][0] : undefined;
-  const route = picked && !playback ? edges.find(e => e.data?.key === picked) : undefined;
+  const route = picked ? edges.find(e => e.data?.key === picked) : undefined;
   const singleNode = selNodes.length === 1 && !selEdges.length ? selNodes[0] : undefined;
   useEffect(() => {
     if (embedded || !initialized || (!reveal && !route && !singleNode)) return;
@@ -449,16 +424,13 @@ function CanvasInner({
     const width = canvas.parentElement.clientWidth;
     const height = canvas.clientHeight;
     if (!width || !height) return;
-    const padding = fitBottom
-      ? { x: 0.2, top: 0.2, bottom: `${Math.max(Math.round(height / 12), fitBottom + 12)}px` as const }
-      : 0.2;
-    const next = getViewportForBounds(boundsOf(getNodes()), width, height, 0.15, 1, padding);
+    const next = getViewportForBounds(boundsOf(getNodes()), width, height, 0.15, 1, 0.2);
     void setViewport(next, {
       duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320,
       interpolate: "linear",
       ease: (t) => 1 - (1 - t) ** 3,
     });
-  }, [embedded, initialized, inspecting, canvasSize, fitBottom, boundsOf, getNodes, setViewport]);
+  }, [embedded, initialized, inspecting, canvasSize, boundsOf, getNodes, setViewport]);
 
   // Hover highlighting: the hovered node/edge and what it connects stay lit
   // (lit edges show their label chips); everything else fades.
@@ -518,23 +490,6 @@ function CanvasInner({
     [selNodeSet, selectedPath],
   );
 
-  // The node standing for the receiver on this canvas: the component itself,
-  // its context node, or the box it's nested in.
-  const playTo = useMemo(() => {
-    if (!playback) return undefined;
-    let best: string | undefined;
-    let len = -1;
-    for (const n of nodes) {
-      const p = pathOf(n.id);
-      if ((playback.to === p || playback.to.startsWith(p + ".")) && p.length > len) {
-        best = n.id;
-        len = p.length;
-      }
-    }
-    return best;
-  }, [playback, nodes]);
-  const travels = !!playback?.edge && edges.some((e) => e.data?.key === playback.edge);
-
   const styledNodes = useMemo(
     () =>
       nodes.map((n) => {
@@ -547,11 +502,10 @@ function CanvasInner({
           className: joinCls(
             lit !== null && !lit.nodes.has(n.id) && "dim",
             selectedPath === n.id && "arch-selected",
-            playTo === n.id && (travels ? "arch-play-receive" : "arch-play-receive-now"),
           ),
         };
       }),
-    [nodes, lit, selectedPath, soleSelected, dropTarget, playTo, travels],
+    [nodes, lit, selectedPath, soleSelected, dropTarget],
   );
   // React Flow stacks edges by z-index, then in array order, and lifts an edge
   // touching a component on a plane one level per plane. Selected, highlighted
@@ -571,20 +525,12 @@ function CanvasInner({
       const on = lit === null ? undefined : lit.edges.has(e.id);
       const ends = !route && (selectedEnds.has(e.source) || selectedEnds.has(e.target));
       const spot = highlightedEdges !== null && e.data !== undefined && highlightedEdges.has(e.data.key);
-      const travel =
-        playback?.edge != null && e.data?.key === playback.edge
-          ? { token: playback.token, reverse: playback.reverse }
-          : undefined;
-      const raised = !!e.selected || spot || on === true || travel !== undefined;
+      const raised = !!e.selected || spot || on === true;
       return {
         ...e,
         ...(e.data &&
-        (on !== e.data.lit ||
-          ends !== !!e.data.endSelected ||
-          spot !== !!e.data.highlighted ||
-          travel?.token !== e.data.travel?.token ||
-          travel?.reverse !== e.data.travel?.reverse)
-          ? { data: { ...e.data, lit: on, endSelected: ends, highlighted: spot, travel } }
+        (on !== e.data.lit || ends !== !!e.data.endSelected || spot !== !!e.data.highlighted)
+          ? { data: { ...e.data, lit: on, endSelected: ends, highlighted: spot } }
           : {}),
         ...(raised ? { zIndex: nodeDepth } : {}),
         className: joinCls(on === false && "dim"),
@@ -592,7 +538,7 @@ function CanvasInner({
     });
     const top = styled.filter((e) => e.zIndex !== undefined);
     return top.length === 0 ? styled : [...styled.filter((e) => e.zIndex === undefined), ...top];
-  }, [edges, lit, selectedEnds, highlightedEdges, nodeDepth, playback, route]);
+  }, [edges, lit, selectedEnds, highlightedEdges, nodeDepth, route]);
 
   /** Report where dragged nodes landed: absolute position in this view, center, and grid size. */
   /** Top-left of a node in the canvas's own coordinates (positions are relative to its plane). */
@@ -744,7 +690,7 @@ function CanvasInner({
         <ReactFlow
           ref={wrapper}
           style={embedded ? { minWidth: "calc(100% + var(--preview-inset, 0px))" } : undefined}
-          className={playback ? "arch-playing" : route ? "arch-focused" : undefined}
+          className={route ? "arch-focused" : undefined}
           nodes={stableNodes}
           edges={stableEdges}
           nodeTypes={nodeTypes}

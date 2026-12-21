@@ -1,9 +1,8 @@
 /**
  * The document the landing-page sandbox starts from: small enough to read at
- * a glance, with one view of each kind (spec §6) over the same components,
- * each sized to fit the sandbox without scrolling on a desktop. Every call in
- * the sequence and every lane change in the flow travels along a connection
- * (in its direction), so both light their path when played on the canvas.
+ * a glance, with one view of each kind (spec §6) over the same components:
+ * a flow that uses every kind of node and arrow a checkout needs, and a data
+ * model. Every hand-off in the flow travels along a connection.
  */
 const BODY = `arch "Acme Store" v0.2
 
@@ -43,42 +42,21 @@ web -> auth @http : "sign in"
 api -> db @sql
 api -> billing @http : "checkout"
 
-sequence checkout "Check out" {
-  web -> api : "POST /checkout"
-  api -> billing : "create payment"
-  alt "paid" {
-    billing --> api : "succeeded"
-    api -> db : "INSERT order"
-    api --> web : "receipt"
-  } else "declined" {
-    billing --> api : "declined"
-    api --> web : "try another card"
-  }
-}
+flow checkout "Check out" {
+  start begin "Check out" in web
+  step cart "Check the cart" in api
+  step charge "Charge the card" in billing
+  decision paid "Paid?" in api
+  state placed "Order placed" in db
+  end receipt "Show the receipt" in web
+  end retry "Try another card" in web
 
-flow plan "Choose a plan" {
-  start begin "Sign up" in web
-  decision paid "Paid plan?" in api
-  step subscribe "Subscribe" in billing
-  step free "Save free plan" in db
-  end subscribed in billing
-  end saved in db
-  begin -> paid
-  paid -> subscribe : "yes"
-  paid -> free : "no"
-  subscribe -> subscribed
-  free -> saved
-}
-
-states payment "Payment" of billing {
-  state pending "Pending" initial
-  state processing "Processing"
-  state succeeded "Succeeded" final
-  state failed "Failed"
-  pending -> processing : "confirm"
-  processing -> succeeded : "paid"
-  processing -> failed : "declined"
-  failed -> processing : "retry"
+  begin -> cart @http : "POST /checkout"
+  cart -> charge @http : "create payment"
+  charge --> paid : "result"
+  paid -> placed @sql : "yes"
+  paid --> retry : "no"
+  placed -> receipt
 }
 
 entities schema "Orders" on db {

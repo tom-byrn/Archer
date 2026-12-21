@@ -1,8 +1,8 @@
 "use client";
 
 import { ArcherLogo } from "@/components/ArcherLogo";
-import { allViews, findView, type SequenceNode } from "@archer/lang";
-import { SequenceDiagram } from "./SequenceDiagram";
+import { allViews, findView, type FlowNode, type ModelNode } from "@archer/lang";
+import { FlowCanvas } from "./FlowCanvas";
 import { ViewCanvas } from "./ViewCanvas";
 import { ViewSwitcher, type EditorView } from "./ViewSwitcher";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -323,17 +323,21 @@ function DocumentView({
         )}
         <main className="relative flex min-w-0 flex-1 flex-col">
           {openRef ? (
-            openRef.kind === "sequence" ? (
-              <div className="relative min-h-0 flex-1 overflow-auto bg-ground" style={{ backgroundImage: "radial-gradient(var(--dot) 1px, transparent 1px)", backgroundSize: "20px 20px" }}>
-                <div className="inline-block min-w-full px-10 pb-16 pt-8">
-                  <SequenceDiagram spacious className="mx-auto" doc={derived.doc} sequence={openRef.node as SequenceNode} selected={viewSel} onSelect={setViewSel} />
-                </div>
-              </div>
+            openRef.kind === "flow" ? (
+              <FlowCanvas
+                key={openRef.node.id}
+                doc={derived.doc}
+                flow={openRef.node as FlowNode}
+                selected={viewSel}
+                onSelect={setViewSel}
+                readOnly
+                resolveType={resolveType}
+              />
             ) : (
               <ViewCanvas
                 key={openRef.node.id}
                 doc={derived.doc}
-                view={{ kind: openRef.kind, node: openRef.node } as Parameters<typeof ViewCanvas>[0]["view"]}
+                model={openRef.node as ModelNode}
                 selected={viewSel}
                 onSelect={setViewSel}
                 mutateWith={() => undefined}

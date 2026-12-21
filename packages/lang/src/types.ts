@@ -149,136 +149,84 @@ export interface LayoutEntry {
   span: Span;
 }
 
-/** A message arrow in a sequence: a call, the reply to one, or a call nobody waits on. */
-export type MessageArrow = "->" | "-->" | "~>";
+/* ------------------------------------------------------------ Flows (§6.1) */
 
-export const MESSAGE_KINDS = { "->": "call", "-->": "reply", "~>": "async" } as const;
-export type MessageKind = (typeof MESSAGE_KINDS)[MessageArrow];
+/**
+ * What a flow's node is: what sets it off (`start`), something a component
+ * does (`step`), a question with several answers (`decision`), where things
+ * rest until something happens (`state`), an outcome (`end`), or a remark
+ * (`note`).
+ */
+export type FlowNodeKind = "start" | "step" | "decision" | "state" | "end" | "note";
+export const FLOW_NODE_KINDS: readonly FlowNodeKind[] = ["start", "step", "decision", "state", "end", "note"];
 
-/** One message between two components (or a component and itself). */
-export interface MessageStep {
-  kind: "message";
-  from: string[];
-  to: string[];
-  arrow: MessageArrow;
+/**
+ * How one node leads to another: `->` then (a call, when it crosses to
+ * another component), `-->` back with an answer (a reply), `~>` without
+ * waiting (an event, a queued job), `--` tied to it but never followed (a
+ * note's tether).
+ */
+export type FlowArrow = "->" | "-->" | "~>" | "--";
+export const FLOW_ARROWS: readonly FlowArrow[] = ["->", "-->", "~>", "--"];
+
+/** A node of a flow, done by (or resting in) the component it names (`in api`). */
+export interface FlowNodeDecl {
+  kind: "flow-node";
+  node: FlowNodeKind;
+  id: string;
+  /** What it says on the canvas; defaults to the id. A note's text. */
+  name?: string;
+  /** `in <path>`: the component that does it. Its icon and color are the node's. */
+  actor?: string[];
+  /** The group it sits in, by id; absent outside every group. */
+  group?: string;
+  desc?: string;
+  /** Its own icon, instead of its component's (as on a component, §3.3). */
+  icon?: string;
+  /** Its own color, instead of its component's: a palette name or "#rrggbb". */
+  color?: string;
+  span: Span;
+}
+
+/** `a -> b @http : "POST /orders"`: what happens next, and what carries it. */
+export interface FlowEdgeDecl {
+  kind: "flow-edge";
+  from: string;
+  to: string;
+  arrow: FlowArrow;
   /** Connection type tag without `@`, e.g. "http". */
   type?: string;
   label?: string;
   span: Span;
 }
 
-export type FragmentKind = "alt" | "opt" | "loop" | "par";
-export const FRAGMENT_KINDS: readonly FragmentKind[] = ["alt", "opt", "loop", "par"];
-
-/** One branch of a fragment: its guard (`"slug is free"`) and its steps. */
-export interface FragmentBranch {
-  guard?: string;
-  steps: StepNode[];
+/** `group retry "Retry three times" { … }`: a titled part of a flow, for readers. */
+export interface FlowGroupDecl {
+  kind: "flow-group";
+  id: string;
+  name?: string;
+  span: Span;
 }
 
 /**
- * `alt "a" { … } else "b" { … }`, `opt`, `loop`, `par`: a group of steps that
- * runs conditionally, repeatedly or concurrently. Only alt and par have more
- * than one branch.
+ * A flow: what happens, step by step, for one scenario — who does what, what
+ * is decided, where things wait and how it ends. One kind of diagram for
+ * what used to be sequences, activity flows and state machines. Nodes name
+ * the components that do them, so a flow can't drift from the architecture.
  */
-export interface FragmentStep {
-  kind: "fragment";
-  fragment: FragmentKind;
-  branches: FragmentBranch[];
-  span: Span;
-}
-
-/** `note over a, b "text"`: a remark spanning one or more lifelines. */
-export interface NoteStep {
-  kind: "note";
-  over: string[][];
-  text: string;
-  span: Span;
-}
-
-export type StepNode = MessageStep | FragmentStep | NoteStep;
-
-/**
- * A sequence: the order in which components exchange messages for one
- * scenario. Connections say who talks to whom; a sequence says when. Every
- * participant is a declared component, so it can't drift from the
- * architecture.
- */
-export interface SequenceNode {
-  kind: "sequence";
-  id: string;
-  /** Display name; defaults to id when absent. */
-  name?: string;
-  steps: StepNode[];
-  span: Span;
-}
-
-/* ------------------------------------------------------------ Flows (§6.2) */
-
-export type FlowNodeKind = "start" | "step" | "decision" | "end";
-export const FLOW_NODE_KINDS: readonly FlowNodeKind[] = ["start", "step", "decision", "end"];
-
-/** A node of an activity flow, in the lane of the component that does it (`in api`). */
-export interface FlowNodeDecl {
-  kind: "flow-node";
-  node: FlowNodeKind;
-  id: string;
-  name?: string;
-  lane?: string[];
-  span: Span;
-}
-
-/** `a -> b : "yes"`: control passes from one node to the next. */
-export interface FlowEdgeDecl {
-  kind: "flow-edge";
-  from: string;
-  to: string;
-  label?: string;
-  span: Span;
-}
-
-/** An activity diagram: the steps and decisions of a process, one lane per component. */
 export interface FlowNode {
   kind: "flow";
   id: string;
+  /** Display name; defaults to id when absent. */
   name?: string;
+  /** In document order; a group's nodes are together. */
   nodes: FlowNodeDecl[];
+  groups: FlowGroupDecl[];
   edges: FlowEdgeDecl[];
   span: Span;
 }
 
-/* ------------------------------------------------------- State machines (§6.3) */
-
-export interface StateDecl {
-  kind: "state";
-  id: string;
-  name?: string;
-  initial?: true;
-  final?: true;
-  span: Span;
-}
-
-/** `a -> b : "event"`: what moves the machine from one state to another. */
-export interface TransitionDecl {
-  kind: "transition";
-  from: string;
-  to: string;
-  label?: string;
-  span: Span;
-}
-
-/** The states one component (`of db`) moves through, and what moves it. */
-export interface MachineNode {
-  kind: "machine";
-  id: string;
-  name?: string;
-  of?: string[];
-  states: StateDecl[];
-  transitions: TransitionDecl[];
-  span: Span;
-}
-
-/* --------------------------------------------------------- Data models (§6.4) */
+/* --------------------------------------------------------- Data models (§6.2) */
 
 export interface EntityField {
   name: string;
@@ -310,20 +258,19 @@ export interface ModelNode {
 }
 
 /** Every kind of view (diagram) a document can hold besides its architecture. */
-export type ViewKind = "sequence" | "flow" | "states" | "entities";
-export type ViewNode = SequenceNode | FlowNode | MachineNode | ModelNode;
+export type ViewKind = "flow" | "entities";
+export type ViewNode = FlowNode | ModelNode;
 
 /**
- * Where a node of a flow, state machine or data model sits in its view's
+ * Where a node of a flow or an entity of a data model sits in its view's
  * diagram, when someone placed it (`view <id> { <node>: { at: [x, y] } }` in
- * the layout block). Presentation only, like component layout; in a flow
- * only `x` counts, since a node's lane is its row.
+ * the layout block). Presentation only, like component layout.
  */
 export interface ViewLayoutEntry {
   kind: "view-layout";
   view: string;
   node: string;
-  /** Grid cells of the view's diagram (40px, like the canvas). */
+  /** Its top-left corner, in the grid cells of the view's diagram (20px). */
   at: [number, number];
   span: Span;
 }
@@ -338,12 +285,8 @@ export interface ArchDoc {
   /** Top-level planes. */
   planes: PlaneNode[];
   connections: ConnectionNode[];
-  /** Sequences, in document order (the order the switcher lists them). */
-  sequences: SequenceNode[];
-  /** Activity flows, in document order. */
+  /** Flows, in document order (the order the switcher lists them). */
   flows: FlowNode[];
-  /** State machines (`states` blocks), in document order. */
-  machines: MachineNode[];
   /** Data models (`entities` blocks), in document order. */
   models: ModelNode[];
   layout: LayoutEntry[];

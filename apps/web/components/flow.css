@@ -1,0 +1,505 @@
+/* The flow canvas (FlowCanvas.tsx): a flow's nodes as cards that carry the
+   icon and colour of the component that does them. `--c` is that colour,
+   set per node; everything tints from it, so dark mode comes for free. */
+
+.flow-canvas .react-flow__node {
+  cursor: pointer;
+}
+.flow-canvas .react-flow__node.draggable:active {
+  cursor: grabbing;
+}
+
+.flow-wrap,
+.flow-cast-chip {
+  --c: var(--ink-3);
+}
+.flow-node {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--ink);
+  transition:
+    box-shadow 140ms ease,
+    border-color 140ms ease,
+    opacity 200ms ease;
+}
+
+/* ---- Step: something a component does ---- */
+.flow-step {
+  gap: 10px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--c) 30%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--c) 5%, var(--surface));
+  box-shadow: var(--shadow-sm);
+}
+.flow-tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--c) 14%, var(--surface));
+  color: var(--c);
+}
+.flow-tile-mini {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+}
+.flow-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+}
+.flow-actor {
+  overflow: hidden;
+  color: color-mix(in srgb, var(--c) 72%, var(--ink));
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.flow-name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 17px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.flow-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  padding-top: 2px;
+  color: var(--ink-2);
+  font-size: 11px;
+  line-height: 14px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* ---- Decision: a question, on a six-sided plate ---- */
+.flow-decision {
+  gap: 9px;
+  padding: 0 26px;
+}
+.flow-plate {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.07));
+}
+.flow-plate path {
+  fill: color-mix(in srgb, var(--c) 9%, var(--surface));
+  stroke: color-mix(in srgb, var(--c) 55%, var(--line-2));
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  transition: stroke 140ms ease;
+}
+.flow-decision > :not(.flow-plate, .flow-number) {
+  position: relative;
+}
+.flow-decision .flow-tile {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 18%, var(--surface));
+}
+
+/* ---- State: something that is, for a while ---- */
+.flow-state {
+  gap: 9px;
+  padding: 0 18px 0 12px;
+  border: 1px solid color-mix(in srgb, var(--c) 55%, var(--line-2));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 10%, var(--surface));
+  box-shadow: var(--shadow-sm);
+}
+.flow-state .flow-tile {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 20%, var(--surface));
+}
+
+/* ---- Start and end ---- */
+.flow-cap {
+  justify-content: center;
+  gap: 7px;
+  padding: 0 16px 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.flow-cap > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.flow-start {
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: var(--shadow-sm);
+}
+.flow-start.flow-colored {
+  background: var(--c);
+  color: #fff;
+}
+.flow-end {
+  border: 1.5px solid color-mix(in srgb, var(--c) 80%, var(--ink-2));
+  background: color-mix(in srgb, var(--c) 10%, var(--surface));
+  box-shadow: var(--shadow-sm);
+}
+.flow-end svg {
+  color: color-mix(in srgb, var(--c) 80%, var(--ink-2));
+}
+
+/* ---- Note ---- */
+.flow-note {
+  align-items: flex-start;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 1px dashed color-mix(in srgb, var(--warn) 45%, var(--line-2));
+  border-radius: 3px 12px 12px 12px;
+  background: color-mix(in srgb, var(--warn) 9%, var(--surface));
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 18px;
+}
+.flow-note svg {
+  flex: none;
+  margin-top: 2px;
+  color: color-mix(in srgb, var(--warn) 70%, var(--ink-3));
+}
+
+/* ---- The step's number, in reading order ---- */
+.flow-number {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--c) 40%, var(--line-2));
+  border-radius: 999px;
+  background: var(--surface);
+  color: color-mix(in srgb, var(--c) 70%, var(--ink));
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.flow-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- Selection, hover ---- */
+.react-flow__node.selected .flow-step,
+.react-flow__node.selected .flow-note {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    var(--shadow-sm);
+}
+.react-flow__node.selected .flow-state {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    var(--shadow-sm);
+}
+.react-flow__node.selected .flow-plate path {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.react-flow__node.selected .flow-cap {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.flow-canvas .react-flow__node:not(.selected):hover .flow-step,
+.flow-canvas .react-flow__node:not(.selected):hover .flow-state {
+  border-color: color-mix(in srgb, var(--c) 70%, var(--line-2));
+}
+.flow-canvas .react-flow__node:not(.selected):hover .flow-plate path {
+  stroke: color-mix(in srgb, var(--c) 75%, var(--line-2));
+}
+
+/* ---- Inline rename ---- */
+.flow-rename {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  padding: 1px 4px;
+}
+
+/* ---- Groups ---- */
+.flow-group {
+  width: 100%;
+  height: 100%;
+  border: 1.5px dashed var(--line-2);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--ink) 2.5%, transparent);
+  transition:
+    border-color 140ms ease,
+    background 140ms ease;
+}
+.flow-group-title {
+  position: absolute;
+  top: 10px;
+  left: 16px;
+  max-width: calc(100% - 32px);
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.react-flow__node.selected .flow-group {
+  border-color: var(--accent);
+  border-style: solid;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+/* ---- Arrows ---- */
+.flow-edge-line {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  transition: stroke 140ms ease;
+}
+.flow-edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16;
+  cursor: pointer;
+}
+.flow-edge-head {
+  fill: var(--edge);
+  stroke: var(--edge);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  transition:
+    fill 140ms ease,
+    stroke 140ms ease;
+}
+/* A hand-off between components carries more weight than a step to the next. */
+.flow-edge-handoff .flow-edge-line {
+  stroke: var(--edge-strong);
+  stroke-width: 2;
+}
+.flow-edge-handoff .flow-edge-head {
+  fill: var(--edge-strong);
+  stroke: var(--edge-strong);
+}
+/* A reply: dashed, with an open head. */
+.flow-edge-reply .flow-edge-line {
+  stroke-dasharray: 6 5;
+}
+.flow-edge-reply .flow-edge-head {
+  fill: none;
+  stroke-linecap: round;
+}
+/* Async: dots, drifting the way it goes. */
+.flow-edge-async .flow-edge-line {
+  stroke-dasharray: 1 6;
+  stroke-width: 2.4;
+}
+/* A tie: a thin tether, no head. */
+.flow-edge-tie .flow-edge-line {
+  stroke: var(--line-2);
+  stroke-dasharray: 3 4;
+  stroke-width: 1.4;
+}
+.flow-edge-warn .flow-edge-line {
+  stroke: var(--warn);
+}
+.flow-edge-warn .flow-edge-head {
+  fill: var(--warn);
+  stroke: var(--warn);
+}
+.flow-edge-warn.flow-edge-reply .flow-edge-head {
+  fill: none;
+}
+.flow-edge:hover .flow-edge-line,
+.flow-edge-selected .flow-edge-line,
+.flow-edge-lit .flow-edge-line {
+  stroke: var(--accent);
+}
+.flow-edge:hover .flow-edge-head,
+.flow-edge-selected .flow-edge-head,
+.flow-edge-lit .flow-edge-head {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.flow-edge.flow-edge-reply:hover .flow-edge-head,
+.flow-edge-selected.flow-edge-reply .flow-edge-head,
+.flow-edge-lit.flow-edge-reply .flow-edge-head {
+  fill: none;
+}
+.flow-edge-selected .flow-edge-line {
+  stroke-width: 2.4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flow-edge-async .flow-edge-line {
+    animation: flow-drift 900ms linear infinite;
+  }
+}
+@keyframes flow-drift {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+
+.flow-chip {
+  position: absolute;
+  z-index: 1500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 20px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: all;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  transition:
+    border-color 140ms ease,
+    color 140ms ease,
+    opacity 200ms ease;
+}
+.flow-chip:hover,
+.flow-chip-selected,
+.flow-chip-lit {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.flow-chip-warn {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.flow-chip-type {
+  color: var(--ink-3);
+}
+
+/* ---- Playing, and the cast's spotlight ----
+   Colour and opacity only: nothing moves, grows or lifts. The step the walk
+   is on takes an outline; the arrow it came along fills with the accent. */
+.flow-dim .flow-node,
+.flow-dim.flow-group {
+  opacity: 0.3;
+}
+.flow-ahead .flow-node {
+  opacity: 0.55;
+}
+.flow-edge.flow-dim,
+.flow-chip.flow-dim {
+  opacity: 0.25;
+}
+.flow-been .flow-number {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.flow-now .flow-step,
+.flow-now .flow-note {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    var(--shadow-sm);
+}
+.flow-now .flow-state {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    var(--shadow-sm);
+}
+.flow-now .flow-plate path {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.flow-now .flow-cap {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.flow-trail {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flow-trail {
+    animation: flow-trail 500ms ease-out both;
+  }
+}
+@keyframes flow-trail {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---- The cast: who takes part, as a legend ---- */
+.flow-cast-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px 0 5px;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 12px;
+  white-space: nowrap;
+  transition: background 120ms ease;
+}
+.flow-cast-chip:hover {
+  background: var(--surface-2);
+}
+.flow-cast-chip[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--c) 14%, var(--surface));
+}
+.flow-cast-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--c) 16%, var(--surface));
+}
